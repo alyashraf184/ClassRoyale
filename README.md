@@ -18,6 +18,15 @@ MERN application for the GUC University Schedule Management System. Current Spri
 
 2. Configure `server/.env` from `server/.env.example`. Set a unique `SESSION_SECRET`, your `MONGODB_URI`, and SMTP settings. For Gmail, `SMTP_PASS` must be a Google App Password, not your normal account password. Keep `.env` private; it is ignored by Git.
 
+	From the project root in PowerShell:
+
+	```powershell
+	Copy-Item server/.env.example server/.env
+	node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+	```
+
+	Use the generated value for `SESSION_SECRET` in `server/.env`. The template uses `mongodb://127.0.0.1:27017/batates`, which requires a local MongoDB server. If you use MongoDB Atlas, replace `MONGODB_URI` with your Atlas connection URI. Restart `npm run dev` after changing `.env`.
+
 3. Start the React client and Express API:
 
 	```sh
