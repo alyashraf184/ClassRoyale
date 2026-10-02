@@ -36,6 +36,18 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    studentProfile: {
+      studentId: { type: String, trim: true },
+      studentType: { type: String, trim: true },
+      major: { type: String, trim: true },
+      currentSemester: { type: String, trim: true },
+      academicStanding: { type: String, trim: true },
+      assignedAdvisor: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+      },
+      scheduleStatus: { type: String, trim: true },
+    },
   },
   {
     timestamps: true,

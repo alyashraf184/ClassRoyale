@@ -9,12 +9,28 @@ const testAccounts = [
     email: 'normal.student@student.guc.edu.eg',
     role: 'normal_student',
     isActive: true,
+    studentProfile: {
+      studentId: 'S000001',
+      studentType: 'Normal Student',
+      major: 'Computer Science',
+      currentSemester: 'Semester 5',
+      academicStanding: 'Good standing',
+      scheduleStatus: 'Pending advising',
+    },
   },
   {
     fullName: 'Test Advising Student',
     email: 'advising.student@student.guc.edu.eg',
     role: 'advising_student',
     isActive: true,
+    studentProfile: {
+      studentId: 'S000002',
+      studentType: 'Advising Student',
+      major: 'Computer Science',
+      currentSemester: 'Semester 5',
+      academicStanding: 'Good standing',
+      scheduleStatus: 'Advisor review required',
+    },
   },
   {
     fullName: 'Test Advisor',
@@ -63,6 +79,14 @@ async function seedUsers() {
         { email: account.email },
         { $set: { ...account, passwordHash } },
         { upsert: true, runValidators: true },
+      );
+    }
+
+    const testAdvisor = await User.findOne({ email: 'test.advisor@guc.edu.eg' }).select('_id');
+    if (testAdvisor) {
+      await User.updateMany(
+        { email: { $in: ['normal.student@student.guc.edu.eg', 'advising.student@student.guc.edu.eg'] } },
+        { $set: { 'studentProfile.assignedAdvisor': testAdvisor._id } },
       );
     }
 

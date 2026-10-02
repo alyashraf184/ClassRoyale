@@ -1,10 +1,46 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Bell } from 'lucide-react';
 
 function roleLabel(role) {
   return role
     .split('_')
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ');
+}
+
+function notificationDate(value) {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(value));
+}
+
+function NotificationItem({ notification, onToggleRead, updating, showToggle = true }) {
+  return (
+    <article className={`notification-item ${notification.isRead ? 'is-read' : 'is-unread'}`}>
+      <div className="notification-item-copy">
+        <div className="notification-item-heading">
+          <h3>{notification.title}</h3>
+          <time dateTime={notification.createdAt}>{notificationDate(notification.createdAt)}</time>
+        </div>
+        <p>{notification.message}</p>
+      </div>
+      {showToggle && (
+        <label className="notification-read-toggle">
+          <span>{notification.isRead ? 'Read' : 'Unread'}</span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={notification.isRead}
+            disabled={updating}
+            aria-label={`${notification.isRead ? 'Mark as unread' : 'Mark as read'}: ${notification.title}`}
+            onChange={(event) => onToggleRead(notification._id, event.target.checked)}
+          />
+          <span className="notification-switch-track" aria-hidden="true" />
+        </label>
+      )}
+    </article>
+  );
 }
 
 export default function App() {
@@ -17,11 +53,88 @@ export default function App() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [resetMessage, setResetMessage] = useState('');
   const [user, setUser] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [currentView, setCurrentView] = useState('home');
   const [errorMessage, setErrorMessage] = useState('');
+  const [profileError, setProfileError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isLoadingProfile, setIsLoadingProfile] = useState(false);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
   const [apiAvailable, setApiAvailable] = useState(true);
+  const [recentNotifications, setRecentNotifications] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notificationError, setNotificationError] = useState('');
+  const [isLoadingNotifications, setIsLoadingNotifications] = useState(false);
+  const [updatingNotificationId, setUpdatingNotificationId] = useState(null);
+  const accountMenuRef = useRef(null);
+  const notificationMenuRef = useRef(null);
+
+  async function loadNotifications({ recent = false } = {}) {
+    if (!user) return;
+
+    setIsLoadingNotifications(true);
+    setNotificationError('');
+    try {
+      const url = recent ? '/api/notifications?limit=5' : '/api/notifications';
+      const response = await fetch(url, { credentials: 'include' });
+      const result = await response.json();
+
+      if (response.status === 401) {
+        setUser(null);
+        setCurrentView('home');
+        return;
+      }
+      if (!response.ok) throw new Error(result.error ?? 'Unable to load notifications.');
+
+      if (recent) setRecentNotifications(result.notifications);
+      else setNotifications(result.notifications);
+      setUnreadCount(result.unreadCount);
+    } catch {
+      setNotificationError('Notifications could not be loaded. Please try again.');
+    } finally {
+      setIsLoadingNotifications(false);
+    }
+  }
+
+  async function toggleNotificationRead(notificationId, isRead) {
+    setUpdatingNotificationId(notificationId);
+    setNotificationError('');
+    try {
+      const response = await fetch(`/api/notifications/${notificationId}/read-state`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ isRead }),
+      });
+      const result = await response.json();
+
+      if (response.status === 401) {
+        setUser(null);
+        setCurrentView('home');
+        return;
+      }
+      if (!response.ok) throw new Error(result.error ?? 'Unable to update notification.');
+
+      const updateItem = (items) => items.map((item) => (
+        item._id === notificationId ? result.notification : item
+      ));
+      setRecentNotifications(updateItem);
+      setNotifications(updateItem);
+      setUnreadCount(result.unreadCount);
+    } catch {
+      setNotificationError('The read status could not be updated. Please try again.');
+    } finally {
+      setUpdatingNotificationId(null);
+    }
+  }
+
+  function openAllNotifications() {
+    if (notificationMenuRef.current) notificationMenuRef.current.open = false;
+    setCurrentView('notifications');
+    void loadNotifications();
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -54,6 +167,17 @@ export default function App() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    if (!user) {
+      setRecentNotifications([]);
+      setNotifications([]);
+      setUnreadCount(0);
+      return;
+    }
+
+    void loadNotifications({ recent: true });
+  }, [user]);
+
   async function handleSubmit(event) {
     event.preventDefault();
     setErrorMessage('');
@@ -74,6 +198,7 @@ export default function App() {
       }
 
       setUser(result.user);
+      setCurrentView('home');
       setPassword('');
       setApiAvailable(true);
     } catch {
@@ -97,6 +222,11 @@ export default function App() {
       if (!response.ok) throw new Error('Logout request failed.');
 
       setUser(null);
+      setProfile(null);
+      setNotifications([]);
+      setRecentNotifications([]);
+      setUnreadCount(0);
+      setCurrentView('home');
       setEmail('');
       setPassword('');
     } catch {
@@ -104,6 +234,44 @@ export default function App() {
     } finally {
       setIsLoggingOut(false);
     }
+  }
+
+  async function openProfile() {
+    if (accountMenuRef.current) accountMenuRef.current.open = false;
+    setCurrentView('profile');
+    setProfile(null);
+    setProfileError('');
+    setIsLoadingProfile(true);
+
+    try {
+      const response = await fetch('/api/profile/me', { credentials: 'include' });
+      const result = await response.json();
+
+      if (response.status === 401) {
+        setUser(null);
+        setCurrentView('home');
+        return;
+      }
+      if (!response.ok) throw new Error(result.error ?? 'Unable to load your profile.');
+
+      setProfile(result.profile);
+    } catch {
+      setProfileError('Your profile could not be loaded. Please try again.');
+    } finally {
+      setIsLoadingProfile(false);
+    }
+  }
+
+  function startProfilePasswordChange() {
+    if (accountMenuRef.current) accountMenuRef.current.open = false;
+    setResetEmail(profile.email);
+    setResetMessage('');
+    setResetCode('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setErrorMessage('');
+    setCurrentView('home');
+    setAuthView('request-reset');
   }
 
   async function requestPasswordReset(event) {
@@ -171,12 +339,13 @@ export default function App() {
   }
 
   function returnToLogin() {
-    setAuthView('login');
     setErrorMessage('');
     setResetMessage('');
     setResetCode('');
     setNewPassword('');
     setConfirmPassword('');
+    setAuthView('login');
+    setCurrentView(user && profile ? 'profile' : 'home');
   }
 
   return (
@@ -184,20 +353,61 @@ export default function App() {
       <header className="topbar">
         <a className="wordmark" href="/" aria-label="Batates home">batates<span>.</span></a>
         {user ? (
-          <details className="account-menu">
-            <summary aria-label={`Account menu for ${user.fullName}`}>
-              <span className="account-avatar" aria-hidden="true">
-                {user.fullName.trim().charAt(0).toUpperCase()}
-              </span>
-              <span className="account-name">{user.fullName}</span>
-              <span className="account-chevron" aria-hidden="true" />
-            </summary>
-            <div className="account-dropdown">
-              <button type="button" onClick={handleLogout} disabled={isLoggingOut}>
-                {isLoggingOut ? 'Logging out…' : 'Log out'}
-              </button>
+            <div className="topbar-actions">
+              <details className="notification-menu" ref={notificationMenuRef}>
+                <summary
+                  className="notification-trigger"
+                  aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
+                  onClick={() => {
+                    if (!notificationMenuRef.current?.open) void loadNotifications({ recent: true });
+                  }}
+                >
+                  <Bell size={19} strokeWidth={1.8} aria-hidden="true" />
+                  {unreadCount > 0 && (
+                    <span className="notification-count" aria-hidden="true">
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
+                  )}
+                </summary>
+                <section className="notification-dropdown" aria-label="Recent notifications">
+                  <div className="notification-dropdown-heading">
+                    <h2>Recent notifications</h2>
+                    <span>{unreadCount} unread</span>
+                  </div>
+                  {notificationError && <p className="notification-error" role="alert">{notificationError}</p>}
+                  {isLoadingNotifications ? (
+                    <p className="notification-empty" role="status">Loading notifications…</p>
+                  ) : recentNotifications.length ? (
+                    <div className="notification-preview-list">
+                      {recentNotifications.map((notification) => (
+                        <NotificationItem key={notification._id} notification={notification} showToggle={false} />
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="notification-empty">You’re all caught up.</p>
+                  )}
+                  <button className="view-all-notifications" type="button" onClick={openAllNotifications}>
+                    View all notifications
+                  </button>
+                </section>
+              </details>
+
+              <details className="account-menu" ref={accountMenuRef}>
+                <summary aria-label={`Account menu for ${user.fullName}`}>
+                  <span className="account-avatar" aria-hidden="true">
+                    {user.fullName.trim().charAt(0).toUpperCase()}
+                  </span>
+                  <span className="account-name">{user.fullName}</span>
+                  <span className="account-chevron" aria-hidden="true" />
+                </summary>
+                <div className="account-dropdown">
+                  <button type="button" onClick={openProfile}>Profile</button>
+                  <button type="button" onClick={handleLogout} disabled={isLoggingOut}>
+                    {isLoggingOut ? 'Logging out…' : 'Log out'}
+                  </button>
+                </div>
+              </details>
             </div>
-          </details>
         ) : (
           <div className="portal-label">
             <span className={`service-indicator ${apiAvailable ? 'is-online' : 'is-offline'}`} />
@@ -206,180 +416,286 @@ export default function App() {
         )}
       </header>
 
-      <section className="login-layout" aria-labelledby="page-title">
-        <div className="welcome-panel">
-          <p className="eyebrow">ADVISING PORTAL · GUC</p>
-          <h1 id="page-title">Make room<br />for what’s next.</h1>
-          <p className="welcome-copy">Your schedule and advising experience, gathered in one place.</p>
-          <div className="welcome-rule" aria-hidden="true">
-            <span>PLAN</span><span>·</span><span>ADVISE</span><span>·</span><span>PROGRESS</span>
-          </div>
-        </div>
-
-        <section className="login-panel" aria-labelledby="login-title">
-          {isCheckingSession ? (
-            <div className="session-loading" role="status">Checking your session…</div>
-          ) : user ? (
-            <div className="signed-in-state" role="status">
-              <p className="section-label">SIGNED IN</p>
-              <h2 id="login-title">Welcome, {user.fullName}.</h2>
-              <p className="signed-in-email">{user.email}</p>
-              <span className="role-label">{roleLabel(user.role)}</span>
-              {errorMessage && <p className="form-error" role="alert">{errorMessage}</p>}
+      {currentView === 'profile' && user ? (
+        <section className="profile-page" aria-labelledby="profile-title">
+          <div className="profile-page-heading">
+            <div>
+              <p className="eyebrow">ACCOUNT DETAILS</p>
+              <h1 id="profile-title">My profile</h1>
             </div>
-          ) : authView === 'request-reset' ? (
+            <button className="text-button" type="button" onClick={() => setCurrentView('home')}>
+              Back to overview
+            </button>
+          </div>
+
+          {isLoadingProfile ? (
+            <p className="profile-status" role="status">Loading profile…</p>
+          ) : profileError ? (
+            <div className="profile-error" role="alert">
+              <p>{profileError}</p>
+              <button className="text-button" type="button" onClick={openProfile}>Try again</button>
+            </div>
+          ) : profile ? (
             <>
-              <p className="section-label">ACCOUNT RECOVERY</p>
-              <h2 id="login-title">Forgot password?</h2>
-              <p className="form-intro">Enter your GUC email and we’ll send a one-time verification code if the account is active.</p>
+              <div className="profile-identity">
+                <span className="profile-monogram" aria-hidden="true">
+                  {profile.fullName.trim().charAt(0).toUpperCase()}
+                </span>
+                <div>
+                  <h2>{profile.fullName}</h2>
+                  <div className="profile-email-row">
+                    <p>{profile.email}</p>
+                    <button className="profile-email-action" type="button" onClick={startProfilePasswordChange}>
+                      Change password
+                    </button>
+                  </div>
+                </div>
+                <span className="role-label">{roleLabel(profile.role)}</span>
+              </div>
 
-              <form className="login-form" onSubmit={requestPasswordReset}>
-                <label htmlFor="reset-email">GUC email</label>
-                <input
-                  id="reset-email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  autoCapitalize="none"
-                  spellCheck="false"
-                  value={resetEmail}
-                  onChange={(event) => setResetEmail(event.target.value)}
-                  required
-                />
-                {errorMessage && <p className="form-error" role="alert">{errorMessage}</p>}
-                <button className="submit-button" type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? 'Sending code…' : 'Send verification code'}
-                </button>
-              </form>
+              <section className="profile-section" aria-labelledby="identity-heading">
+                <h2 id="identity-heading">Personal information</h2>
+                <dl className="profile-grid">
+                  <div><dt>Full name</dt><dd>{profile.fullName}</dd></div>
+                  <div><dt>GUC email</dt><dd>{profile.email}</dd></div>
+                  <div><dt>Role</dt><dd>{roleLabel(profile.role)}</dd></div>
+                </dl>
+              </section>
 
-              <p className="domain-note">In local testing, the code is sent to the configured test inbox.</p>
-              <button className="text-button" type="button" onClick={returnToLogin}>Back to sign in</button>
+              {['normal_student', 'advising_student'].includes(profile.role) && (
+                <section className="profile-section" aria-labelledby="student-heading">
+                  <h2 id="student-heading">Student information</h2>
+                  <dl className="profile-grid student-profile-grid">
+                    <div><dt>Student ID</dt><dd>{profile.studentId || 'Not provided'}</dd></div>
+                    <div><dt>Student type</dt><dd>{profile.studentType || 'Not provided'}</dd></div>
+                    <div><dt>Major</dt><dd>{profile.major || 'Not provided'}</dd></div>
+                    <div><dt>Current semester</dt><dd>{profile.currentSemester || 'Not provided'}</dd></div>
+                    <div><dt>Academic standing</dt><dd>{profile.academicStanding || 'Not provided'}</dd></div>
+                    <div>
+                      <dt>Assigned advisor</dt>
+                      <dd>
+                        {profile.assignedAdvisor
+                          ? `${profile.assignedAdvisor.fullName} · ${profile.assignedAdvisor.email}`
+                          : 'Not assigned'}
+                      </dd>
+                    </div>
+                    <div><dt>Schedule status</dt><dd>{profile.scheduleStatus || 'Not provided'}</dd></div>
+                  </dl>
+                </section>
+              )}
             </>
-          ) : authView === 'confirm-reset' ? (
-            <>
-              <p className="section-label">VERIFY YOUR EMAIL</p>
-              <h2 id="login-title">Choose a new password</h2>
-              <p className="form-intro">{resetMessage} Check your inbox for the six-digit code.</p>
+          ) : null}
+        </section>
+      ) : currentView === 'notifications' && user ? (
+        <section className="notifications-page" aria-labelledby="notifications-title">
+          <div className="notifications-page-heading">
+            <div>
+              <p className="eyebrow">YOUR UPDATES</p>
+              <h1 id="notifications-title">Notifications</h1>
+              <p>{unreadCount} unread</p>
+            </div>
+            <button className="text-button" type="button" onClick={() => setCurrentView('home')}>
+              Back to overview
+            </button>
+          </div>
 
-              <form className="login-form" onSubmit={confirmPasswordReset}>
-                <label htmlFor="reset-code">One-time code</label>
-                <input
-                  id="reset-code"
-                  name="one-time-code"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                  value={resetCode}
-                  onChange={(event) => setResetCode(event.target.value.replace(/\D/g, ''))}
-                  required
+          {notificationError && <p className="notification-error" role="alert">{notificationError}</p>}
+          {isLoadingNotifications ? (
+            <p className="notification-empty" role="status">Loading notifications…</p>
+          ) : notifications.length ? (
+            <div className="notification-list">
+              {notifications.map((notification) => (
+                <NotificationItem
+                  key={notification._id}
+                  notification={notification}
+                  onToggleRead={toggleNotificationRead}
+                  updating={updatingNotificationId === notification._id}
                 />
-
-                <label htmlFor="new-password">New password</label>
-                <input
-                  id="new-password"
-                  name="new-password"
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={8}
-                  value={newPassword}
-                  onChange={(event) => setNewPassword(event.target.value)}
-                  required
-                />
-
-                <label htmlFor="confirm-password">Confirm new password</label>
-                <input
-                  id="confirm-password"
-                  name="confirm-password"
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={8}
-                  value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                  required
-                />
-
-                {errorMessage && <p className="form-error" role="alert">{errorMessage}</p>}
-                <button className="submit-button" type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? 'Updating password…' : 'Update password'}
-                </button>
-              </form>
-
-              <button
-                className="text-button"
-                type="button"
-                onClick={() => {
-                  setErrorMessage('');
-                  setAuthView('request-reset');
-                }}
-              >
-                Request a new code
-              </button>
-            </>
-          ) : authView === 'reset-complete' ? (
-            <div className="reset-complete" role="status">
-              <p className="section-label">PASSWORD UPDATED</p>
-              <h2 id="login-title">You’re all set.</h2>
-              <p className="form-intro">{resetMessage}</p>
-              <button className="submit-button" type="button" onClick={returnToLogin}>Back to sign in</button>
+              ))}
             </div>
           ) : (
-            <>
-              <p className="section-label">ACCOUNT ACCESS</p>
-              <h2 id="login-title">Sign in</h2>
-              <p className="form-intro">Use the GUC email and password associated with your account.</p>
-
-              <form className="login-form" onSubmit={handleSubmit}>
-                <label htmlFor="email">GUC email</label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  spellCheck="false"
-                  placeholder="name@student.guc.edu.eg"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  required
-                />
-
-                <label htmlFor="password">Password</label>
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  required
-                />
-
-                {errorMessage && <p className="form-error" role="alert">{errorMessage}</p>}
-
-                <button className="submit-button" type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? 'Signing in…' : 'Sign in'}
-                </button>
-              </form>
-
-              <button
-                className="text-button forgot-password"
-                type="button"
-                onClick={() => {
-                  setResetEmail(email);
-                  setErrorMessage('');
-                  setAuthView('request-reset');
-                }}
-              >
-                Forgot password?
-              </button>
-
-              <p className="domain-note">Students use @student.guc.edu.eg · Staff use @guc.edu.eg</p>
-            </>
+            <p className="notification-empty">You have no notifications yet.</p>
           )}
         </section>
-      </section>
+      ) : (
+        <section className="login-layout" aria-labelledby="page-title">
+          <div className="welcome-panel">
+            <p className="eyebrow">ADVISING PORTAL · GUC</p>
+            <h1 id="page-title">Make room<br />for what’s next.</h1>
+            <p className="welcome-copy">Your schedule and advising experience, gathered in one place.</p>
+            <div className="welcome-rule" aria-hidden="true">
+              <span>PLAN</span><span>·</span><span>ADVISE</span><span>·</span><span>PROGRESS</span>
+            </div>
+          </div>
+
+          <section className="login-panel" aria-labelledby="login-title">
+            {isCheckingSession ? (
+              <div className="session-loading" role="status">Checking your session…</div>
+            ) : user && authView === 'login' ? (
+              <div className="signed-in-state" role="status">
+                <p className="section-label">SIGNED IN</p>
+                <h2 id="login-title">Welcome, {user.fullName}.</h2>
+                <p className="signed-in-email">{user.email}</p>
+                <span className="role-label">{roleLabel(user.role)}</span>
+                {errorMessage && <p className="form-error" role="alert">{errorMessage}</p>}
+              </div>
+            ) : authView === 'request-reset' ? (
+              <>
+                <p className="section-label">ACCOUNT RECOVERY</p>
+                <h2 id="login-title">Forgot password?</h2>
+                <p className="form-intro">Enter your GUC email and we’ll send a one-time verification code if the account is active.</p>
+
+                <form className="login-form" onSubmit={requestPasswordReset}>
+                  <label htmlFor="reset-email">GUC email</label>
+                  <input
+                    id="reset-email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    spellCheck="false"
+                    value={resetEmail}
+                    onChange={(event) => setResetEmail(event.target.value)}
+                    required
+                  />
+                  {errorMessage && <p className="form-error" role="alert">{errorMessage}</p>}
+                  <button className="submit-button" type="submit" disabled={isSubmitting}>
+                    {isSubmitting ? 'Sending code…' : 'Send verification code'}
+                  </button>
+                </form>
+
+                <p className="domain-note">In local testing, the code is sent to the configured test inbox.</p>
+                <button className="text-button" type="button" onClick={returnToLogin}>
+                  {user ? 'Back to profile' : 'Back to sign in'}
+                </button>
+              </>
+            ) : authView === 'confirm-reset' ? (
+              <>
+                <p className="section-label">VERIFY YOUR EMAIL</p>
+                <h2 id="login-title">Choose a new password</h2>
+                <p className="form-intro">{resetMessage} Check your inbox for the six-digit code.</p>
+
+                <form className="login-form" onSubmit={confirmPasswordReset}>
+                  <label htmlFor="reset-code">One-time code</label>
+                  <input
+                    id="reset-code"
+                    name="one-time-code"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    value={resetCode}
+                    onChange={(event) => setResetCode(event.target.value.replace(/\D/g, ''))}
+                    required
+                  />
+
+                  <label htmlFor="new-password">New password</label>
+                  <input
+                    id="new-password"
+                    name="new-password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    required
+                  />
+
+                  <label htmlFor="confirm-password">Confirm new password</label>
+                  <input
+                    id="confirm-password"
+                    name="confirm-password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    required
+                  />
+
+                  {errorMessage && <p className="form-error" role="alert">{errorMessage}</p>}
+                  <button className="submit-button" type="submit" disabled={isSubmitting}>
+                    {isSubmitting ? 'Updating password…' : 'Update password'}
+                  </button>
+                </form>
+
+                <button
+                  className="text-button"
+                  type="button"
+                  onClick={() => {
+                    setErrorMessage('');
+                    setAuthView('request-reset');
+                  }}
+                >
+                  Request a new code
+                </button>
+              </>
+            ) : authView === 'reset-complete' ? (
+              <div className="reset-complete" role="status">
+                <p className="section-label">PASSWORD UPDATED</p>
+                <h2 id="login-title">You’re all set.</h2>
+                <p className="form-intro">{resetMessage}</p>
+                <button className="submit-button" type="button" onClick={returnToLogin}>
+                  {user ? 'Back to profile' : 'Back to sign in'}
+                </button>
+              </div>
+            ) : (
+              <>
+                <p className="section-label">ACCOUNT ACCESS</p>
+                <h2 id="login-title">Sign in</h2>
+                <p className="form-intro">Use the GUC email and password associated with your account.</p>
+
+                <form className="login-form" onSubmit={handleSubmit}>
+                  <label htmlFor="email">GUC email</label>
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck="false"
+                    placeholder="name@student.guc.edu.eg"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    required
+                  />
+
+                  <label htmlFor="password">Password</label>
+                  <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    required
+                  />
+
+                  {errorMessage && <p className="form-error" role="alert">{errorMessage}</p>}
+                  <button className="submit-button" type="submit" disabled={isSubmitting}>
+                    {isSubmitting ? 'Signing in…' : 'Sign in'}
+                  </button>
+                </form>
+
+                <button
+                  className="text-button forgot-password"
+                  type="button"
+                  onClick={() => {
+                    setResetEmail(email);
+                    setErrorMessage('');
+                    setAuthView('request-reset');
+                  }}
+                >
+                  Forgot password?
+                </button>
+
+                <p className="domain-note">Students use @student.guc.edu.eg · Staff use @guc.edu.eg</p>
+              </>
+            )}
+          </section>
+        </section>
+      )}
 
       <footer className="footer">
         <span>GERMAN UNIVERSITY IN CAIRO</span>
