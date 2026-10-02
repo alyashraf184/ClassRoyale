@@ -1,0 +1,52 @@
+import cors from 'cors';
+import express from 'express';
+import MongoStore from 'connect-mongo';
+import session from 'express-session';
+import authRoutes from './routes/authRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
+import profileRoutes from './routes/profileRoutes.js';
+
+const app = express();
+
+if (!process.env.MONGODB_URI) {
+  throw new Error('MONGODB_URI must be set before starting the API.');
+}
+
+if (!process.env.SESSION_SECRET) {
+  throw new Error('SESSION_SECRET must be set before starting the API.');
+}
+
+app.use(cors({
+  origin: process.env.CLIENT_ORIGIN ?? 'http://localhost:5173',
+  credentials: true,
+}));
+app.use(express.json());
+app.use(session({
+  name: 'batates.sid',
+  secret: process.env.SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,
+  store: MongoStore.create({
+    mongoUrl: process.env.MONGODB_URI,
+    collectionName: 'sessions',
+  }),
+  cookie: {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 8 * 60 * 60 * 1000,
+  },
+}));
+
+app.get('/api/health', (_request, response) => {
+  response.json({
+    status: 'ok',
+    database: 'configured',
+  });
+});
+
+app.use('/api/auth', authRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/profile', profileRoutes);
+
+export default app;
