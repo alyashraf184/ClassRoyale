@@ -1,6 +1,6 @@
 # Batates University Schedule Management System
 
-MERN foundation for the GUC University Schedule Management System. The current starter contains a React client, an Express API, a MongoDB connection point, and a health check. Sprint 1 features are not implemented yet.
+MERN application for the GUC University Schedule Management System. Current Sprint 1 scope includes login, logout, and email OTP password reset. Profile and notification workflows remain to be implemented.
 
 ## Requirements
 
@@ -16,7 +16,7 @@ MERN foundation for the GUC University Schedule Management System. The current s
 	npm install
 	```
 
-2. Configure `server/.env` from `server/.env.example`. Set a unique `SESSION_SECRET` and your `MONGODB_URI`. Keep `.env` private; it is ignored by Git.
+2. Configure `server/.env` from `server/.env.example`. Set a unique `SESSION_SECRET`, your `MONGODB_URI`, and SMTP settings. For Gmail, `SMTP_PASS` must be a Google App Password, not your normal account password. Keep `.env` private; it is ignored by Git.
 
 3. Start the React client and Express API:
 
@@ -45,7 +45,13 @@ All seeded accounts use that password. The script creates active accounts for ea
 - `server/` - Express API and Mongoose connection setup
 - `.env.example` - local configuration template
 
-The API includes a session-based login endpoint at `POST /api/auth/login` and a current-user endpoint at `GET /api/auth/me`. Sessions are stored in MongoDB and use an HTTP-only cookie. The login API expects users to have already been seeded; no signup endpoint is provided.
+Authentication endpoints include `POST /api/auth/login`, `POST /api/auth/logout`, and `GET /api/auth/me`. Sessions are stored in MongoDB and use an HTTP-only cookie. The login API expects existing seeded/database users; no signup endpoint is provided.
+
+## Password reset
+
+The login page's **Forgot password?** flow requests a six-digit code through `POST /api/auth/password-reset/request`, then confirms the code and new password through `POST /api/auth/password-reset/confirm`. Codes expire after 10 minutes, allow at most five verification attempts, and are stored as keyed digests. A successful reset stores a bcrypt hash as the user's new password hash. Reset requests and confirmations are rate limited.
+
+During local development, `OTP_TEST_RECIPIENT` receives codes for seeded accounts with fake GUC inboxes. In production, that override is ignored and codes are sent to the account's registered GUC email. Use a real inbox only in your private `server/.env`; never commit SMTP credentials. The profile-based, already-signed-in password-change screen is intentionally deferred until the profile workflow.
 
 ## Available scripts
 
