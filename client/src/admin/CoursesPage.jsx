@@ -1,0 +1,490 @@
+import { useEffect, useState } from 'react';
+import CourseImport from './CourseImport.jsx';
+
+const TYPES = [
+  ['core', 'Core'],
+  ['elective', 'Elective'],
+  ['huma', 'Humanities'],
+];
+const FACULTIES = ['MET', 'DMET'];
+const SEASONS = ['Winter', 'Spring', 'Summer'];
+
+const emptyForm = {
+  code: '',
+  name: '',
+  creditHours: '',
+  lectureHours: '0',
+  tutorialHours: '0',
+  labHours: '0',
+  type: 'core',
+  faculty: 'MET',
+  recommendedSemester: '1',
+  offeringSeasons: ['Winter', 'Spring'],
+  prerequisites: [],
+};
+
+const typeLabel = (type) => TYPES.find(([value]) => value === type)?.[1] ?? type;
+
+export default function CoursesPage({ onSessionExpired }) {
+  const [courses, setCourses] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [isCreating, setIsCreating] = useState(false);
+  const [detail, setDetail] = useState(null);
+  const [isLoadingDetail, setIsLoadingDetail] = useState(false);
+  const [detailError, setDetailError] = useState('');
+  const [isViewing, setIsViewing] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [editingCourse, setEditingCourse] = useState(null);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [search, setSearch] = useState('');
+  const [form, setForm] = useState(emptyForm);
+  const [prerequisiteFilter, setPrerequisiteFilter] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  async function loadCourses() {
+    setIsLoading(true);
+    setLoadError('');
+    try {
+      const response = await fetch('/api/courses', { credentials: 'include' });
+      if (response.status === 401) return onSessionExpired();
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      setCourses(result.courses);
+    } catch {
+      setLoadError('Courses could not be loaded. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  useEffect(() => { void loadCourses(); }, []);
+
+  async function openDetails(courseId) {
+    setIsViewing(true);
+    setDetail(null);
+    setDetailError('');
+    setDeleteError('');
+    setIsConfirmingDelete(false);
+    setNotice('');
+    setIsLoadingDetail(true);
+    try {
+      const response = await fetch(`/api/courses/${courseId}`, { credentials: 'include' });
+      if (response.status === 401) return onSessionExpired();
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      setDetail(result);
+    } catch {
+      setDetailError('The course details could not be loaded. Please try again.');
+    } finally {
+      setIsLoadingDetail(false);
+    }
+  }
+
+  function openDetailsByCode(code) {
+    const match = courses.find((course) => course.code === code);
+    if (match) void openDetails(match._id);
+  }
+
+  async function deleteCourse() {
+    setIsDeleting(true);
+    setDeleteError('');
+    try {
+      const response = await fetch(`/api/courses/${detail.course._id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (response.status === 401) return onSessionExpired();
+      const result = await response.json();
+      if (!response.ok) {
+        setDeleteError(result.error ?? 'The course could not be deleted.');
+        setIsConfirmingDelete(false);
+        return;
+      }
+      setIsViewing(false);
+      setNotice(`${result.deleted.code} – ${result.deleted.name} was deleted.`);
+      await loadCourses();
+    } catch {
+      setDeleteError('The server is unavailable. Please try again shortly.');
+      setIsConfirmingDelete(false);
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
+  function openForm(course = null) {
+    setEditingCourse(course);
+    setForm(course
+      ? {
+        code: course.code,
+        name: course.name,
+        creditHours: String(course.creditHours),
+        lectureHours: String(course.lectureHours),
+        tutorialHours: String(course.tutorialHours),
+        labHours: String(course.labHours),
+        type: course.type,
+        faculty: course.faculty,
+        recommendedSemester: String(course.recommendedSemester),
+        offeringSeasons: [...course.offeringSeasons],
+        prerequisites: [...course.prerequisites],
+      }
+      : emptyForm);
+    setPrerequisiteFilter('');
+    setFieldErrors({});
+    setFormError('');
+    setNotice('');
+    setIsCreating(true);
+  }
+
+  function setField(field, value) {
+    setForm((current) => ({ ...current, [field]: value }));
+    setFieldErrors((current) => ({ ...current, [field]: undefined }));
+  }
+
+  function togglePrerequisite(code) {
+    setField(
+      'prerequisites',
+      form.prerequisites.includes(code)
+        ? form.prerequisites.filter((item) => item !== code)
+        : [...form.prerequisites, code],
+    );
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setFormError('');
+    setFieldErrors({});
+    setIsSaving(true);
+    try {
+      const response = await fetch(editingCourse ? `/api/courses/${editingCourse._id}` : '/api/courses', {
+        method: editingCourse ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(form),
+      });
+      if (response.status === 401) return onSessionExpired();
+      const result = await response.json();
+      if (!response.ok) {
+        setFormError(result.error ?? `The course could not be ${editingCourse ? 'updated' : 'created'}.`);
+        setFieldErrors(result.fieldErrors ?? {});
+        return;
+      }
+      const message = `${result.course.code} – ${result.course.name} was ${editingCourse ? 'updated' : 'created'}.`;
+      setIsCreating(false);
+      await loadCourses();
+      if (editingCourse) await openDetails(editingCourse._id);
+      setNotice(message);
+    } catch {
+      setFormError('The server is unavailable. Please try again shortly.');
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  if (isImporting) {
+    return (
+      <CourseImport
+        onCancel={() => setIsImporting(false)}
+        onSessionExpired={onSessionExpired}
+        onImported={async (message) => {
+          setIsImporting(false);
+          await loadCourses();
+          setNotice(message);
+        }}
+      />
+    );
+  }
+
+  if (isViewing && !isCreating) {
+    const course = detail?.course;
+    return (
+      <div className="admin-panel">
+        <div className="admin-panel-heading">
+          <h2>{course ? `${course.code} – ${course.name}` : 'Course details'}</h2>
+          <button className="text-button" type="button" onClick={() => setIsViewing(false)}>
+            Back to course catalogue
+          </button>
+        </div>
+        {notice && <p className="admin-notice" role="status">{notice}</p>}
+        {isLoadingDetail && <p className="admin-empty" role="status">Loading course details…</p>}
+        {detailError && <p className="form-error" role="alert">{detailError}</p>}
+        {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
+        {course && (
+          <>
+            <div className="admin-form-actions detail-actions">
+              <button className="submit-button" type="button" onClick={() => openForm(course)}>
+                Edit course
+              </button>
+              {isConfirmingDelete ? (
+                <div className="delete-confirm" role="alertdialog" aria-label={`Confirm deleting ${course.code}`}>
+                  <span>Delete {course.code}? This cannot be undone.</span>
+                  <button className="danger-button" type="button" onClick={deleteCourse} disabled={isDeleting}>
+                    {isDeleting ? 'Deleting…' : 'Yes, delete'}
+                  </button>
+                  <button className="text-button" type="button" onClick={() => setIsConfirmingDelete(false)}
+                    disabled={isDeleting}>
+                    Keep course
+                  </button>
+                </div>
+              ) : (
+                <button className="danger-outline-button" type="button"
+                  onClick={() => { setDeleteError(''); setIsConfirmingDelete(true); }}>
+                  Delete course
+                </button>
+              )}
+            </div>
+            <dl className="detail-grid">
+              <div><dt>Course code</dt><dd>{course.code}</dd></div>
+              <div><dt>Course name</dt><dd>{course.name}</dd></div>
+              <div><dt>Credit hours</dt><dd>{course.creditHours}</dd></div>
+              <div><dt>Course type</dt><dd>{typeLabel(course.type)}</dd></div>
+              <div><dt>Faculty / major</dt><dd>{course.faculty}</dd></div>
+              <div><dt>Recommended semester</dt><dd>{course.recommendedSemester}</dd></div>
+              <div><dt>Offering seasons</dt><dd>{course.offeringSeasons.join(', ')}</dd></div>
+              <div>
+                <dt>Weekly hours</dt>
+                <dd>
+                  {course.lectureHours} lecture · {course.tutorialHours} tutorial · {course.labHours} lab
+                </dd>
+              </div>
+            </dl>
+            <div className="detail-lists">
+              <section>
+                <h3>Prerequisites</h3>
+                {detail.prerequisiteCourses.length ? (
+                  <ul>
+                    {detail.prerequisiteCourses.map((item) => (
+                      <li key={item.code}>
+                        <button className="link-button" type="button"
+                          onClick={() => openDetailsByCode(item.code)}>
+                          {item.code}
+                        </button>{' '}
+                        {item.name}
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="admin-empty">None.</p>}
+              </section>
+              <section>
+                <h3>Required by</h3>
+                {detail.requiredBy.length ? (
+                  <ul>
+                    {detail.requiredBy.map((item) => (
+                      <li key={item.code}>
+                        <button className="link-button" type="button"
+                          onClick={() => openDetailsByCode(item.code)}>
+                          {item.code}
+                        </button>{' '}
+                        {item.name}
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="admin-empty">No other course lists this as a prerequisite.</p>}
+              </section>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  if (isCreating) {
+    const visiblePrerequisites = courses.filter((course) => {
+      if (editingCourse && course._id === editingCourse._id) return false;
+      const needle = prerequisiteFilter.trim().toLowerCase();
+      return !needle || course.code.toLowerCase().includes(needle) || course.name.toLowerCase().includes(needle);
+    });
+
+    return (
+      <div className="admin-panel">
+        <div className="admin-panel-heading">
+          <h2>{editingCourse ? `Edit ${editingCourse.code}` : 'New course'}</h2>
+          <button className="text-button" type="button" onClick={() => setIsCreating(false)}>
+            {editingCourse ? 'Cancel and go back to course details' : 'Cancel and go back to courses'}
+          </button>
+        </div>
+        <form className="admin-form" onSubmit={handleSubmit} noValidate>
+          {formError && <p className="form-error" role="alert">{formError}</p>}
+          <div className="admin-form-grid">
+            <div className="admin-field">
+              <label htmlFor="course-code">Course code</label>
+              <input id="course-code" type="text" placeholder="CSEN 102" value={form.code}
+                onChange={(e) => setField('code', e.target.value)} />
+              {fieldErrors.code && <p className="field-error">{fieldErrors.code}</p>}
+            </div>
+            <div className="admin-field admin-field-wide">
+              <label htmlFor="course-name">Course name</label>
+              <input id="course-name" type="text" value={form.name}
+                onChange={(e) => setField('name', e.target.value)} />
+              {fieldErrors.name && <p className="field-error">{fieldErrors.name}</p>}
+            </div>
+            <div className="admin-field">
+              <label htmlFor="course-credits">Credit hours</label>
+              <input id="course-credits" type="number" min="0.5" max="12" step="0.5" value={form.creditHours}
+                onChange={(e) => setField('creditHours', e.target.value)} />
+              {fieldErrors.creditHours && <p className="field-error">{fieldErrors.creditHours}</p>}
+            </div>
+            <div className="admin-field">
+              <label htmlFor="course-type">Course type</label>
+              <select id="course-type" value={form.type} onChange={(e) => setField('type', e.target.value)}>
+                {TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+              {fieldErrors.type && <p className="field-error">{fieldErrors.type}</p>}
+            </div>
+            <div className="admin-field">
+              <label htmlFor="course-faculty">Faculty / major</label>
+              <select id="course-faculty" value={form.faculty} onChange={(e) => setField('faculty', e.target.value)}>
+                {FACULTIES.map((faculty) => <option key={faculty}>{faculty}</option>)}
+              </select>
+              {fieldErrors.faculty && <p className="field-error">{fieldErrors.faculty}</p>}
+            </div>
+            <div className="admin-field">
+              <label htmlFor="course-semester">Recommended semester</label>
+              <input id="course-semester" type="number" min="1" max="10" value={form.recommendedSemester}
+                onChange={(e) => setField('recommendedSemester', e.target.value)} />
+              {fieldErrors.recommendedSemester && <p className="field-error">{fieldErrors.recommendedSemester}</p>}
+            </div>
+            <fieldset className="admin-field season-field">
+              <legend>Offering seasons</legend>
+              <div className="season-options">
+                {SEASONS.map((season) => (
+                  <label key={season}>
+                    <input type="checkbox" checked={form.offeringSeasons.includes(season)}
+                      onChange={() => setField(
+                        'offeringSeasons',
+                        form.offeringSeasons.includes(season)
+                          ? form.offeringSeasons.filter((item) => item !== season)
+                          : [...form.offeringSeasons, season],
+                      )} />
+                    {season}
+                  </label>
+                ))}
+              </div>
+              {fieldErrors.offeringSeasons && <p className="field-error">{fieldErrors.offeringSeasons}</p>}
+            </fieldset>
+            {[
+              ['lectureHours', 'Lecture hours'],
+              ['tutorialHours', 'Tutorial hours'],
+              ['labHours', 'Lab hours'],
+            ].map(([field, label]) => (
+              <div className="admin-field" key={field}>
+                <label htmlFor={`course-${field}`}>{label}</label>
+                <input id={`course-${field}`} type="number" min="0" max="20" value={form[field]}
+                  onChange={(e) => setField(field, e.target.value)} />
+                {fieldErrors[field] && <p className="field-error">{fieldErrors[field]}</p>}
+              </div>
+            ))}
+          </div>
+
+          <fieldset className="prerequisite-picker">
+            <legend>Prerequisites ({form.prerequisites.length} selected)</legend>
+            {courses.length ? (
+              <>
+                <input type="search" placeholder="Search courses by code or name" aria-label="Search prerequisites"
+                  value={prerequisiteFilter} onChange={(e) => setPrerequisiteFilter(e.target.value)} />
+                <div className="prerequisite-list">
+                  {visiblePrerequisites.map((course) => (
+                    <label key={course._id}>
+                      <input type="checkbox" checked={form.prerequisites.includes(course.code)}
+                        onChange={() => togglePrerequisite(course.code)} />
+                      <span><strong>{course.code}</strong> {course.name}</span>
+                    </label>
+                  ))}
+                  {!visiblePrerequisites.length && <p className="admin-empty">No courses match your search.</p>}
+                </div>
+              </>
+            ) : (
+              <p className="admin-empty">No courses exist yet, so there is nothing to select.</p>
+            )}
+            {fieldErrors.prerequisites && <p className="field-error">{fieldErrors.prerequisites}</p>}
+          </fieldset>
+
+          <div className="admin-form-actions">
+            <button className="submit-button" type="submit" disabled={isSaving}>
+              {isSaving
+                ? (editingCourse ? 'Saving…' : 'Creating…')
+                : (editingCourse ? 'Save changes' : 'Create course')}
+            </button>
+            <button className="text-button" type="button" onClick={() => setIsCreating(false)}>Cancel</button>
+          </div>
+        </form>
+      </div>
+    );
+  }
+
+  return (
+    <div className="admin-panel">
+      <div className="admin-panel-heading">
+        <h2>Course catalogue</h2>
+        <div className="admin-heading-actions">
+          <button className="admin-secondary-button" type="button"
+            onClick={() => { setNotice(''); setIsImporting(true); }}>
+            Import CSV
+          </button>
+          <button className="submit-button admin-add-button" type="button" onClick={() => openForm()}>New course</button>
+        </div>
+      </div>
+      {notice && <p className="admin-notice" role="status">{notice}</p>}
+      {loadError && (
+        <p className="form-error" role="alert">
+          {loadError} <button className="text-button" type="button" onClick={loadCourses}>Try again</button>
+        </p>
+      )}
+      {isLoading ? (
+        <p className="admin-empty" role="status">Loading courses…</p>
+      ) : courses.length ? (
+        <>
+        <input className="admin-search" type="search" placeholder="Search by code or name"
+          aria-label="Search the course catalogue" value={search}
+          onChange={(e) => setSearch(e.target.value)} />
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Name</th>
+                <th>Type</th>
+                <th>Faculty</th>
+                <th>Semester</th>
+                <th>Seasons</th>
+                <th>Credits</th>
+                <th>Prerequisites</th>
+              </tr>
+            </thead>
+            <tbody>
+              {courses.filter((course) => {
+                const needle = search.trim().toLowerCase();
+                return !needle || course.code.toLowerCase().includes(needle)
+                  || course.name.toLowerCase().includes(needle);
+              }).map((course) => (
+                <tr key={course._id}>
+                  <th scope="row">
+                    <button className="link-button" type="button" onClick={() => openDetails(course._id)}
+                      aria-label={`View details of ${course.code}`}>
+                      {course.code}
+                    </button>
+                  </th>
+                  <td>{course.name}</td>
+                  <td>{typeLabel(course.type)}</td>
+                  <td>{course.faculty}</td>
+                  <td>{course.recommendedSemester}</td>
+                  <td>{course.offeringSeasons.join(', ')}</td>
+                  <td>{course.creditHours}</td>
+                  <td>{course.prerequisites.length ? course.prerequisites.join(', ') : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        </>
+      ) : (
+        !loadError && <p className="admin-empty">The catalogue is empty. Use “New course” to add the first one.</p>
+      )}
+    </div>
+  );
+}

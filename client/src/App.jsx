@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell } from 'lucide-react';
+import AdminArea from './admin/AdminArea.jsx';
 
 function roleLabel(role) {
   return role
@@ -402,6 +403,17 @@ export default function App() {
                 </summary>
                 <div className="account-dropdown">
                   <button type="button" onClick={openProfile}>Profile</button>
+                  {user.role === 'administrator' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (accountMenuRef.current) accountMenuRef.current.open = false;
+                        setCurrentView('admin');
+                      }}
+                    >
+                      Administration
+                    </button>
+                  )}
                   <button type="button" onClick={handleLogout} disabled={isLoggingOut}>
                     {isLoggingOut ? 'Logging out…' : 'Log out'}
                   </button>
@@ -416,7 +428,15 @@ export default function App() {
         )}
       </header>
 
-      {currentView === 'profile' && user ? (
+      {currentView === 'admin' && user?.role === 'administrator' ? (
+        <AdminArea
+          onExit={() => setCurrentView('home')}
+          onSessionExpired={() => {
+            setUser(null);
+            setCurrentView('home');
+          }}
+        />
+      ) : currentView === 'profile' && user ? (
         <section className="profile-page" aria-labelledby="profile-title">
           <div className="profile-page-heading">
             <div>
