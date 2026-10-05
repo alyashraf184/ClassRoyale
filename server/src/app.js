@@ -7,6 +7,7 @@ import notificationRoutes from './routes/notificationRoutes.js';
 import profileRoutes from './routes/profileRoutes.js';
 import courseRoutes from './routes/courseRoutes.js';
 import termRoutes from './routes/termRoutes.js';
+import studentDirectoryRoutes from './routes/studentDirectoryRoutes.js';
 
 const app = express();
 
@@ -52,5 +53,6 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/terms', termRoutes);
 app.use('/api/courses', courseRoutes);
+app.use('/api/students', studentDirectoryRoutes);
 
 export default app;

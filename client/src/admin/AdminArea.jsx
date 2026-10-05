@@ -1,16 +1,47 @@
 import { useState } from 'react';
 import CoursesPage from './CoursesPage.jsx';
 import TermsPage from './TermsPage.jsx';
+import StudentsPage from './StudentsPage.jsx';
 import './admin.css';
 
-const SECTIONS = [
-  { id: 'terms', label: 'Academic terms', Component: TermsPage },
-  { id: 'courses', label: 'Course catalogue', Component: CoursesPage },
-];
+export default function AdminArea({
+  userRole,
+  onExit,
+  onSessionExpired,
+}) {
+  const sections =
+    userRole === 'administrator'
+      ? [
+          {
+            id: 'students',
+            label: 'Student directory',
+            Component: StudentsPage,
+          },
+          {
+            id: 'terms',
+            label: 'Academic terms',
+            Component: TermsPage,
+          },
+          {
+            id: 'courses',
+            label: 'Course catalogue',
+            Component: CoursesPage,
+          },
+        ]
+      : [
+          {
+            id: 'students',
+            label: 'Student directory',
+            Component: StudentsPage,
+          },
+        ];
 
-export default function AdminArea({ onExit, onSessionExpired }) {
-  const [sectionId, setSectionId] = useState('terms');
-  const { Component } = SECTIONS.find((section) => section.id === sectionId);
+  const [sectionId, setSectionId] = useState('students');
+
+  const activeSection =
+    sections.find((section) => section.id === sectionId) ?? sections[0];
+
+  const { Component } = activeSection;
 
   return (
     <section className="admin-area" aria-labelledby="admin-title">
@@ -19,13 +50,18 @@ export default function AdminArea({ onExit, onSessionExpired }) {
           <p className="eyebrow">ADMINISTRATION</p>
           <h1 id="admin-title">Manage the system</h1>
         </div>
-        <button className="text-button" type="button" onClick={onExit}>
+
+        <button
+          className="text-button"
+          type="button"
+          onClick={onExit}
+        >
           Back to overview
         </button>
       </div>
 
       <nav className="admin-tabs" aria-label="Administration sections">
-        {SECTIONS.map((section) => (
+        {sections.map((section) => (
           <button
             key={section.id}
             type="button"
