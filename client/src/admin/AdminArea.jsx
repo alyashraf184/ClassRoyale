@@ -3,6 +3,7 @@ import CoursesPage from './CoursesPage.jsx';
 import TermsPage from './TermsPage.jsx';
 import StudentsPage from './StudentsPage.jsx';
 import './admin.css';
+import CourseOfferingsPage from './CourseOfferingsPage.jsx';
 
 export default function AdminArea({
   userRole,
@@ -26,6 +27,11 @@ export default function AdminArea({
             id: 'courses',
             label: 'Course catalogue',
             Component: CoursesPage,
+          },
+          {
+            id: 'course-offerings',
+            label: 'Course Offerings',
+            Component: CourseOfferingsPage,
           },
         ]
       : [
