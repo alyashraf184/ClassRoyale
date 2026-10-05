@@ -47,6 +47,7 @@ const userSchema = new mongoose.Schema(
         ref: 'User',
       },
       scheduleStatus: { type: String, trim: true },
+      blockingStep: { type: String, trim: true },
     },
   },
   {
