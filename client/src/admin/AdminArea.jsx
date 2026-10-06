@@ -4,6 +4,7 @@ import TermsPage from './TermsPage.jsx';
 import StudentsPage from './StudentsPage.jsx';
 import './admin.css';
 import CourseOfferingsPage from './CourseOfferingsPage.jsx';
+import StandardSchedulesPage from './StandardSchedulesPage.jsx';
 
 export default function AdminArea({
   userRole,
@@ -39,6 +40,11 @@ export default function AdminArea({
             id: 'students',
             label: 'Student directory',
             Component: StudentsPage,
+          },
+          {
+            id: 'standard-schedules',
+            label: 'Standard schedules',
+            Component: StandardSchedulesPage,
           },
         ];
 
