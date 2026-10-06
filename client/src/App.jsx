@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell } from 'lucide-react';
 import AdminArea from './admin/AdminArea.jsx';
+import StudentSchedulePage from './StudentSchedulePage.jsx';
 
 function roleLabel(role) {
   return role
@@ -658,6 +659,23 @@ export default function App() {
                 </button>
 
                 {[
+                  'normal_student',
+                  'advising_student',
+                ].includes(user.role) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (accountMenuRef.current) {
+                        accountMenuRef.current.open = false;
+                      }
+                      setCurrentView('schedule');
+                    }}
+                  >
+                    My schedule
+                  </button>
+                )}
+
+                {[
                   'administrator',
                   'coordinator',
                 ].includes(user.role) && (
@@ -710,6 +728,14 @@ export default function App() {
         <AdminArea
           userRole={user.role}
           onExit={() => setCurrentView('home')}
+          onSessionExpired={() => {
+            setUser(null);
+            setCurrentView('home');
+          }}
+        />
+      ) : currentView === 'schedule' && user ? (
+        <StudentSchedulePage
+          onBack={() => setCurrentView('home')}
           onSessionExpired={() => {
             setUser(null);
             setCurrentView('home');

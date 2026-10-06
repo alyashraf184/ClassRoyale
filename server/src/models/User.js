@@ -48,6 +48,50 @@ const userSchema = new mongoose.Schema(
       },
       scheduleStatus: { type: String, trim: true },
       blockingStep: { type: String, trim: true },
+
+    standardScheduleGroup: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'StandardScheduleTemplate',
+      default: null,
+    },
+    processedSchedule: {
+      processedAt: { type: Date, default: null },
+      templateId: { type: mongoose.Schema.Types.ObjectId, ref: 'StandardScheduleTemplate', default: null },
+      term: { type: mongoose.Schema.Types.ObjectId, ref: 'Term', default: null },
+      groupNumber: { type: String, default: null },
+      courses: {
+        type: [
+          {
+            course: { type: mongoose.Schema.Types.ObjectId, ref: 'Course' },
+            courseCode: String,
+            courseName: String,
+            creditHours: Number,
+            lecture: {
+              groupNumber: String,
+              day: String,
+              startTime: String,
+              endTime: String,
+              room: String,
+            },
+            tutorial: {
+              groupNumber: String,
+              day: String,
+              startTime: String,
+              endTime: String,
+              room: String,
+            },
+            lab: {
+              groupNumber: String,
+              day: String,
+              startTime: String,
+              endTime: String,
+              room: String,
+            },
+          },
+        ],
+        default: [],
+      },
+    },
     },
   },
   {

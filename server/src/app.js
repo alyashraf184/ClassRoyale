@@ -9,6 +9,8 @@ import courseRoutes from './routes/courseRoutes.js';
 import termRoutes from './routes/termRoutes.js';
 import studentDirectoryRoutes from './routes/studentDirectoryRoutes.js';
 import courseOfferingRoutes from './routes/courseOfferingRoutes.js';
+import standardScheduleRoutes from './routes/standardScheduleRoutes.js';
+import studentScheduleRoutes from './routes/studentScheduleRoutes.js';
 
 const app = express();
 
@@ -56,4 +58,6 @@ app.use('/api/terms', termRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/students', studentDirectoryRoutes);
 app.use('/api/course-offerings', courseOfferingRoutes);
+app.use('/api/standard-schedules', standardScheduleRoutes);
+app.use('/api/student-schedule', studentScheduleRoutes);
 export default app;
