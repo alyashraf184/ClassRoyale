@@ -25,6 +25,10 @@
 .advising-directory-table tbody tr:last-child th, .advising-directory-table tbody tr:last-child td { border-bottom: 0; }
 .advising-advisor-email { color: var(--muted); font-size: 12px; }
 .advising-directory-caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.advising-detail-button { padding: 8px 12px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--green); font: inherit; cursor: pointer; }
+.advising-detail-button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.advising-detail-section { padding: 24px 0; border-bottom: 1px solid var(--line); }
+.advising-detail-section h2 { margin: 0 0 16px; font-size: 22px; }
 @media (max-width: 640px) {
   .advising-directory-heading { align-items: flex-start; flex-direction: column; }
   .advising-directory-heading h1 { font-size: 34px; }

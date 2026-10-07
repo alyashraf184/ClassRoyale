@@ -10,7 +10,7 @@ import AdvisorMembership from '../src/models/AdvisorMembership.js';
 import AdvisingRequest from '../src/models/AdvisingRequest.js';
 import advisingStudentRouter from '../src/routes/advisingStudentRoutes.js';
 
-test('requirements 50–52 and their comments: browse, search and filter all advising students', async (t) => {
+test('requirements 50–53 and their comments: browse, search, filter and open advising students', async (t) => {
   const databaseName = `batates_req50_test_${randomUUID().replaceAll('-', '')}`;
   let server;
   try {
@@ -48,6 +48,10 @@ test('requirements 50–52 and their comments: browse, search and filter all adv
       const response = await fetch(`${base}/api/advising-students${query}`, { headers: auth ? { Cookie: auth } : {} });
       return { status: response.status, body: await response.json() };
     }
+    async function details(id, auth = cookie) {
+      const response = await fetch(`${base}/api/advising-students/${id}`, { headers: auth ? { Cookie: auth } : {} });
+      return { status: response.status, body: await response.json() };
+    }
     await t.test('requires an active Advisor account and active advising membership', async () => {
       for (const [user, expected] of [[null, 401], [admin, 403], [coordinator, 403], [normal, 403], [removed, 403], [outside, 403], [inactive, 401]]) {
         assert.equal((await list(user ? await cookieFor(user) : null)).status, expected);
@@ -69,10 +73,66 @@ test('requirements 50–52 and their comments: browse, search and filter all adv
     const unassigned = await create('Gamma Student', 'advising_student', { studentProfile: { studentId: '64-34567', assignedAdvisor: null } });
     const incomplete = await create('Missing Profile Student', 'advising_student');
     const inactiveStudent = await create('Inactive Student', 'advising_student', { isActive: false, studentProfile: { assignedAdvisor: removed._id } });
+    await t.test('requirement 53: active Advisors may open other Advisors, unassigned and inactive advising students', async () => {
+      for (const target of [own, other, unassigned, incomplete, inactiveStudent]) {
+        const result = await details(target._id);
+        assert.equal(result.status, 200);
+        assert.equal(result.body.student.id, String(target._id));
+      }
+      assert.equal((await details(own._id, await cookieFor(second))).status, 200);
+      assert.equal((await details(normal._id)).status, 404);
+      assert.equal((await details(first._id)).status, 404);
+      assert.equal((await details(new mongoose.Types.ObjectId())).status, 404);
+      assert.equal((await details('invalid')).status, 404);
+      for (const [user, expected] of [[null, 401], [admin, 403], [coordinator, 403], [normal, 403], [removed, 403], [outside, 403], [inactive, 401]]) {
+        assert.equal((await details(other._id, user ? await cookieFor(user) : null)).status, expected);
+      }
+    });
+    await t.test('details handle missing information and do not expose unprocessed schedule data', async () => {
+      const missing = (await details(incomplete._id)).body.student;
+      for (const key of ['studentId', 'major', 'academicStanding', 'advisingReasons', 'assignedAdvisor', 'workflowStatus', 'processedSchedule']) assert.equal(missing[key], null);
+      const ownDetails = (await details(own._id)).body.student;
+      assert.equal(ownDetails.assignedAdvisor.email, first.email);
+      assert.equal(ownDetails.processedSchedule, null);
+      assert.ok(!JSON.stringify(ownDetails).includes('PRIVATE'));
+    });
     const searchList = (value, auth = cookie) => list(auth, `?${new URLSearchParams({ search: value })}`);
     const filtered = (values, auth = cookie) => list(auth, `?${new URLSearchParams(values)}`);
     await User.updateOne({ _id: own._id }, { $set: { 'studentProfile.advisingReasons': ['probation', 'unattended_courses'] } });
     await User.updateOne({ _id: other._id }, { $set: { 'studentProfile.major': 'DMET', 'studentProfile.advisingReasons': ['transfer'] } });
+    await t.test('details show academic/advising fields and the processed snapshot while preserving private data and result queries', async () => {
+      const term = await mongoose.model('Term').create({ name: 'Winter 2026', season: 'Winter', year: 2026,
+        termStart: new Date('2026-10-01'), termEnd: new Date('2027-01-31'), teachingStart: new Date('2026-10-01'), teachingEnd: new Date('2027-01-01'),
+        advisingDeadline: new Date('2026-10-15'), swapDeadline: new Date('2026-10-15'),
+      });
+      const processedAt = new Date('2026-10-01');
+      await User.updateOne({ _id: other._id }, { $set: {
+        'studentProfile.academicStanding': 'Good standing',
+        'studentProfile.processedSchedule': { processedAt, term: term._id, groupNumber: 'G2', courses: [
+          { courseCode: 'CSEN401', courseName: 'Computer Programming', creditHours: 6, lecture: { day: 'Sunday', startTime: '08:00', endTime: '10:00', room: 'C1' } },
+        ] },
+      } });
+      await User.collection.updateOne({ _id: other._id }, { $set: {
+        privateGraduationPlan: { secret: 'draft-only-to-creator' },
+        'studentProfile.privatePlan': { author: second._id },
+        'studentProfile.processedSchedule.courses.0.internalNotes': 'not-for-directory',
+      } });
+      const before = await User.collection.findOne({ _id: other._id });
+      const resultsBefore = await list(cookie, '?search=Beta&major=DMET');
+      const result = await details(other._id);
+      assert.equal(result.status, 200);
+      const studentDetails = result.body.student;
+      assert.equal(studentDetails.academicStanding, 'Good standing');
+      assert.deepEqual(studentDetails.advisingReasons, [{ value: 'transfer', label: 'Transfer from another major or university' }]);
+      assert.equal(studentDetails.assignedAdvisor.email, second.email);
+      assert.equal(studentDetails.processedSchedule.processedAt, processedAt.toISOString());
+      assert.equal(studentDetails.processedSchedule.term.name, 'Winter 2026');
+      assert.equal(studentDetails.processedSchedule.courses[0].lecture.day, 'Sunday');
+      for (const key of ['passwordHash', 'privateGraduationPlan', 'studentProfile', 'advisorAssignmentHistory', 'advisorAssignmentVersion']) assert.equal(studentDetails[key], undefined);
+      assert.equal(studentDetails.processedSchedule.courses[0].internalNotes, undefined);
+      assert.deepEqual(await User.collection.findOne({ _id: other._id }), before);
+      assert.deepEqual(await list(cookie, '?search=Beta&major=DMET'), resultsBefore);
+    });
     // Real request summaries, not guessed from the workflow status; terminal
     // requests do not match and private drafts cannot enter this shared projection.
     await AdvisingRequest.create([
@@ -198,10 +258,12 @@ test('requirements 50–52 and their comments: browse, search and filter all adv
     await t.test('revokes directory access when membership is removed, including existing sessions', async () => {
       await AdvisorMembership.updateOne({ advisor: first._id }, { $set: { status: 'removed' } });
       assert.equal((await list(cookie)).status, 403);
+      assert.equal((await details(other._id, cookie)).status, 403);
       await AdvisorMembership.updateOne({ advisor: first._id }, { $set: { status: 'active' } });
       assert.equal((await list(cookie)).status, 200);
       await User.updateOne({ _id: first._id }, { $set: { isActive: false } });
       assert.equal((await list(cookie)).status, 401);
+      assert.equal((await details(other._id, cookie)).status, 401);
     });
   } finally {
     if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

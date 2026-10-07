@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import AdvisorMembership from '../models/AdvisorMembership.js';
 import AdvisingRequest, { ADVISING_REQUEST_TYPES } from '../models/AdvisingRequest.js';
 import { ADVISING_REASONS } from '../models/advisingReasons.js';
+import '../models/Term.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 
 const router = Router();
@@ -95,6 +96,43 @@ router.get('/', async (request, response) => {
     };
   });
   return response.json({ count: result.length, students: result });
+});
+
+router.get('/:id', async (request, response) => {
+  if (!mongoose.isValidObjectId(request.params.id)) return response.status(404).json({ error: 'Advising student not found.' });
+  // Opening another Advisor's student permits these reads, not request decisions,
+  // Coordinator reassignment or access to another author's private plan drafts.
+  const student = await User.findOne({ _id: request.params.id, role: 'advising_student' })
+    .select('fullName email studentProfile.studentId studentProfile.major studentProfile.currentSemester studentProfile.academicStanding studentProfile.advisingReasons studentProfile.assignedAdvisor studentProfile.scheduleStatus studentProfile.blockingStep studentProfile.processedSchedule updatedAt')
+    .populate({ path: 'studentProfile.assignedAdvisor', select: 'fullName email' })
+    .populate({ path: 'studentProfile.processedSchedule.term', select: 'name season year' }).lean();
+  if (!student) return response.status(404).json({ error: 'Advising student not found.' });
+  const profile = student.studentProfile ?? {};
+  const processed = profile.processedSchedule;
+  const slot = (value) => value ? {
+    groupNumber: value.groupNumber ?? null, day: value.day ?? null,
+    startTime: value.startTime ?? null, endTime: value.endTime ?? null, room: value.room ?? null,
+  } : null;
+  const processedSchedule = processed?.processedAt ? {
+    processedAt: processed.processedAt,
+    term: processed.term ? { name: processed.term.name, season: processed.term.season, year: processed.term.year } : null,
+    groupNumber: processed.groupNumber ?? null,
+    courses: (processed.courses ?? []).map((course) => ({
+      courseCode: course.courseCode ?? null, courseName: course.courseName ?? null, creditHours: course.creditHours ?? null,
+      lecture: slot(course.lecture), tutorial: slot(course.tutorial), lab: slot(course.lab),
+    })),
+  } : null;
+  return response.json({ student: {
+    id: student._id, fullName: student.fullName, email: student.email,
+    studentId: profile.studentId ?? null, major: profile.major ?? null,
+    currentSemester: profile.currentSemester ?? null, academicStanding: profile.academicStanding ?? null,
+    advisingReasons: profile.advisingReasons == null ? null : profile.advisingReasons.map((value) => ({ value, label: ADVISING_REASONS[value] ?? value })),
+    assignedAdvisor: profile.assignedAdvisor ? {
+      id: profile.assignedAdvisor._id, fullName: profile.assignedAdvisor.fullName, email: profile.assignedAdvisor.email,
+    } : null,
+    workflowStatus: profile.scheduleStatus ?? null, blockingStep: profile.blockingStep ?? null,
+    lastUpdated: student.updatedAt ?? null, processedSchedule,
+  } });
 });
 
 router.use((error, _request, response, _next) => {

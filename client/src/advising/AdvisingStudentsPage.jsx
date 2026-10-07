@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import AdvisingStudentDetails from './AdvisingStudentDetails.jsx';
 import './advising.css';
 
 function updateTime(value) {
@@ -17,8 +18,20 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
   const [filterInput, setFilterInput] = useState({});
   const [filters, setFilters] = useState({});
   const [options, setOptions] = useState({ advisors: [], majors: [], workflowStatuses: [], advisingReasons: [], pendingRequestTypes: [] });
+  const [selectedStudentId, setSelectedStudentId] = useState(null);
+  const returnPosition = useRef(null);
   const hasFilters = Object.values(filters).some(Boolean);
   const hasInputFilters = Object.values(filterInput).some(Boolean);
+
+  useEffect(() => {
+    if (selectedStudentId || !returnPosition.current) return;
+    const position = returnPosition.current;
+    const frame = requestAnimationFrame(() => {
+      window.scrollTo(0, position.scroll);
+      document.getElementById(`advising-open-${position.id}`)?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selectedStudentId]);
 
   function changeFilter(key, value) {
     setFilterInput((current) => ({ ...current, [key]: value }));
@@ -75,6 +88,8 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
     load();
     return () => controller.abort();
   }, [refresh, search, filters]);
+
+  if (selectedStudentId) return <AdvisingStudentDetails studentId={selectedStudentId} onBack={() => setSelectedStudentId(null)} onSessionExpired={onSessionExpired} />;
 
   return (
     <section className="advising-students-page" aria-labelledby="advising-students-title">
@@ -138,6 +153,7 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
                   <th scope="col">Full name</th><th scope="col">GUC email</th><th scope="col">Student ID</th>
                   <th scope="col">Major</th><th scope="col">Semester</th><th scope="col">Assigned advisor</th>
                   <th scope="col">Workflow status</th><th scope="col">Blocking step</th><th scope="col">Last updated</th>
+                  <th scope="col">Details</th>
                 </tr></thead>
                 <tbody>{students.map((student) => <tr key={student.id}>
                   <th scope="row">{student.fullName}</th><td>{student.email}</td><td>{student.studentId || 'Not provided'}</td>
@@ -145,6 +161,10 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
                   <td>{student.assignedAdvisor ? <><span>{student.assignedAdvisor.fullName}</span><br /><span className="advising-advisor-email">{student.assignedAdvisor.email}</span></> : 'Not assigned'}</td>
                   <td>{student.workflowStatus || 'Not available'}</td><td>{student.blockingStep || 'None recorded'}</td>
                   <td>{student.lastUpdated ? <time dateTime={student.lastUpdated}>{updateTime(student.lastUpdated)}</time> : 'Not available'}</td>
+                  <td><button className="advising-detail-button" id={`advising-open-${student.id}`} type="button" aria-label={`View advising details for ${student.fullName}`} onClick={() => {
+                    returnPosition.current = { id: student.id, scroll: window.scrollY };
+                    setSelectedStudentId(student.id);
+                  }}>View details</button></td>
                 </tr>)}</tbody>
               </table>
             </div>

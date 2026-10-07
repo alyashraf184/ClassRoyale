@@ -114,6 +114,16 @@ Pending-request filtering uses the new `AdvisingRequest` summary model in `advis
 
 **Integration dependency:** this repo has no request-creation workflows yet. Their future implementations must upsert this projection from an actual submitted request and update it on every decision/withdrawal/expiry. The reason field must likewise be populated by the academic/advising data producer. Legacy students without these records remain visible in the unfiltered list but cannot match reason/pending-type filters. Missing request data does not establish that a student has no pending requests; consequently there is no inferred “no pending requests” filter. The integration tests supply explicit reason and request records to verify all five filters, combinations, clearing, cross-Advisor access and request lifecycle changes without modifying the application DB.
 
+## Open advising-student details (requirement 53)
+
+On **Advising students**, click **View details** on any result, including a student assigned to another Advisor or an unassigned student. The page shows identity, academic student ID, major, current semester, academic standing, advising reasons, assigned Advisor's name/email, workflow status, blocking step and last update time. When available, the **Last processed schedule** shows the recorded term, processing date, group, courses, credit hours and component slots. It is a processed snapshot, not an unfinished draft or a transcript. Missing data is stated explicitly.
+
+**Back to results** restores the retained list, applied search/filters and unsaved input selections, with scroll position and keyboard focus returned to the student's button. **Refresh details** reloads the selected student. Detail loading uses cancellation when leaving or changing students, and errors preserve the Back action.
+
+`GET /api/advising-students/:id` uses the same active Advisor-account and membership checks as the list and requires an Advising Student target. Access does not depend on current assignment. The response explicitly selects and maps permitted fields, excluding credentials, assignment-change history, request content, private plans and internal schedule metadata. There are no reassignment, status-change or request-decision controls here; their independent authorization rules continue to apply.
+
+The academic-history/transcript, scheduling-preference and graduation-plan modules are not implemented in this checkout. Their future read pages should connect here under their own role, assignment and creator-privacy rules; requirement 53 does not invent their data, credit-hour calculations or bachelor-project eligibility. The shared integration tests verify cross-Advisor opening, prohibited targets and callers, missing information, processed schedules, private-field exclusion, read-only behavior and membership revocation.
+
 ## Password reset
 
 The login page's **Forgot password?** flow requests a six-digit code through `POST /api/auth/password-reset/request`, then confirms the code and new password through `POST /api/auth/password-reset/confirm`. Codes expire after 10 minutes, allow at most five verification attempts, and are stored as keyed digests. A successful reset stores a bcrypt hash as the user's new password hash. Reset requests and confirmations are rate limited.
