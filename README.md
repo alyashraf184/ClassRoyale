@@ -90,6 +90,14 @@ As an Advising Student, open the account menu and choose **My profile**. **Stude
 
 The existing `GET /api/profile/me` endpoint resolves identity from the active session and returns only the current user's profile. Student-supplied IDs cannot select another student's advisor. No additional account, roster membership or assignment history is exposed to the student. The advisor integration tests cover unassigned students, assignment and reassignment details, authentication and session ownership.
 
+## Advisor's advising-student list (requirement 50)
+
+As an Advisor with active advising membership, open **Account menu → Advising students**. The list includes all Advising Students, including other Advisors' students, unassigned students and inactive student accounts; Normal Students are excluded. It shows full name, GUC email, academic student ID (including IDs such as `64-12345`), major, semester, assigned Advisor's name/email, workflow status, blocking step and last update time. **Refresh list** fetches current assignment and workflow data.
+
+`GET /api/advising-students` requires an active Advisor account and active advising membership. It returns a summary only, without credentials, schedules or private plan/history data. Workflow status and blocking step are read from existing workflow fields; this directory does not calculate new transitions or let Advisors overwrite status. Missing status is **Not available**, missing assignment is **Not assigned**, and missing blocking step is **None recorded**. The list does not restrict results to the signed-in Advisor's students. Search, combined filters and opening advising details belong to requirements 51–53.
+
+Run the shared `test:advisors` command to verify directory authorization, cross-Advisor visibility, required fields, missing data, refresh behavior and membership revocation alongside requirements 11–15.
+
 ## Password reset
 
 The login page's **Forgot password?** flow requests a six-digit code through `POST /api/auth/password-reset/request`, then confirms the code and new password through `POST /api/auth/password-reset/confirm`. Codes expire after 10 minutes, allow at most five verification attempts, and are stored as keyed digests. A successful reset stores a bcrypt hash as the user's new password hash. Reset requests and confirmations are rate limited.

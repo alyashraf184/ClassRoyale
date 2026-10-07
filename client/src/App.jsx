@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell } from 'lucide-react';
 import AdminArea from './admin/AdminArea.jsx';
+import AdvisingStudentsPage from './advising/AdvisingStudentsPage.jsx';
 import StudentSchedulePage from './StudentSchedulePage.jsx';
 
 function roleLabel(role) {
@@ -675,6 +676,13 @@ export default function App() {
                   </button>
                 )}
 
+                {user.role === 'advisor' && (
+                  <button type="button" onClick={() => {
+                    if (accountMenuRef.current) accountMenuRef.current.open = false;
+                    setCurrentView('advising-students');
+                  }}>Advising students</button>
+                )}
+
                 {[
                   'administrator',
                   'coordinator',
@@ -733,6 +741,11 @@ export default function App() {
             setCurrentView('home');
           }}
         />
+      ) : currentView === 'advising-students' && user?.role === 'advisor' ? (
+        <AdvisingStudentsPage onBack={() => setCurrentView('home')} onSessionExpired={() => {
+          setUser(null);
+          setCurrentView('home');
+        }} />
       ) : currentView === 'schedule' && user ? (
         <StudentSchedulePage
           onBack={() => setCurrentView('home')}

@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import test from 'node:test';
+import express from 'express';
+import session from 'express-session';
+import mongoose from 'mongoose';
+import User from '../src/models/User.js';
+import AdvisorMembership from '../src/models/AdvisorMembership.js';
+import advisingStudentRouter from '../src/routes/advisingStudentRoutes.js';
+
+test('requirement 50 and its comments: Advisors browse all advising students', async (t) => {
+  const databaseName = `batates_req50_test_${randomUUID().replaceAll('-', '')}`;
+  let server;
+  try {
+    await mongoose.connect(`mongodb://127.0.0.1:27017/${databaseName}`, { serverSelectionTimeoutMS: 5000 });
+    await Promise.all([User.init(), AdvisorMembership.init()]);
+    const create = (name, role, extra = {}) => User.create({
+      fullName: name, email: `${name.toLowerCase().replaceAll(' ', '.')}@guc.edu.eg`, passwordHash: 'private', role, ...extra,
+    });
+    const first = await create('Advisor One', 'advisor');
+    const second = await create('Advisor Two', 'advisor');
+    const removed = await create('Removed Advisor', 'advisor');
+    const outside = await create('Outside Advisor', 'advisor');
+    const inactive = await create('Inactive Advisor', 'advisor', { isActive: false });
+    const coordinator = await create('Coordinator', 'coordinator');
+    const admin = await create('Admin', 'administrator');
+    const normal = await create('Normal Student', 'normal_student', { studentProfile: { assignedAdvisor: first._id, studentId: '64-99999' } });
+    await AdvisorMembership.create([
+      { advisor: first._id, status: 'active' }, { advisor: second._id, status: 'active' },
+      { advisor: removed._id, status: 'removed' }, { advisor: inactive._id, status: 'active' },
+    ]);
+    const app = express();
+    app.use(express.json());
+    app.use(session({ secret: randomUUID(), resave: false, saveUninitialized: false }));
+    app.post('/test-session/:id', (req, res) => { req.session.userId = req.params.id; res.sendStatus(204); });
+    app.use('/api/advising-students', advisingStudentRouter);
+    server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const base = `http://127.0.0.1:${server.address().port}`;
+    async function cookieFor(user) {
+      const response = await fetch(`${base}/test-session/${user._id}`, { method: 'POST' });
+      return response.headers.get('set-cookie').split(';')[0];
+    }
+    const cookie = await cookieFor(first);
+    async function list(auth = cookie, query = '') {
+      const response = await fetch(`${base}/api/advising-students${query}`, { headers: auth ? { Cookie: auth } : {} });
+      return { status: response.status, body: await response.json() };
+    }
+    await t.test('requires an active Advisor account and active advising membership', async () => {
+      for (const [user, expected] of [[null, 401], [admin, 403], [coordinator, 403], [normal, 403], [removed, 403], [outside, 403], [inactive, 401]]) {
+        assert.equal((await list(user ? await cookieFor(user) : null)).status, expected);
+      }
+    });
+    await t.test('returns an empty list when only non-advising accounts exist', async () => {
+      const result = await list();
+      assert.equal(result.status, 200);
+      assert.deepEqual(result.body, { count: 0, students: [] });
+    });
+    const own = await create('Alpha Student', 'advising_student', { studentProfile: {
+      studentId: '64-12345', major: 'MET', currentSemester: 'Semester 5', assignedAdvisor: first._id,
+      scheduleStatus: 'Change Request Pending', blockingStep: 'Advisor review',
+      processedSchedule: { courses: [{ courseCode: 'PRIVATE' }] },
+    } });
+    const other = await create('Beta Student', 'advising_student', { studentProfile: {
+      studentId: '64-23456', assignedAdvisor: second._id, scheduleStatus: 'Processed', blockingStep: '',
+    } });
+    const unassigned = await create('Gamma Student', 'advising_student', { studentProfile: { studentId: '64-34567', assignedAdvisor: null } });
+    const incomplete = await create('Missing Profile Student', 'advising_student');
+    const inactiveStudent = await create('Inactive Student', 'advising_student', { isActive: false, studentProfile: { assignedAdvisor: removed._id } });
+    await t.test('includes own, other Advisors, unassigned and inactive advising students; excludes normal students', async () => {
+      const result = await list();
+      assert.equal(result.status, 200);
+      assert.equal(result.body.count, 5);
+      assert.deepEqual(result.body.students.map((student) => student.fullName), ['Alpha Student', 'Beta Student', 'Gamma Student', 'Inactive Student', 'Missing Profile Student']);
+      assert.deepEqual(new Set(result.body.students.map((student) => student.id)), new Set([own, other, unassigned, incomplete, inactiveStudent].map((student) => String(student._id))));
+      assert.ok(!result.body.students.some((student) => student.id === String(normal._id)));
+      const secondView = await list(await cookieFor(second));
+      assert.deepEqual(secondView.body, result.body);
+      assert.equal(result.body.students.find((student) => student.id === String(unassigned._id)).assignedAdvisor, null);
+      assert.equal(result.body.students.find((student) => student.id === String(incomplete._id)).workflowStatus, null);
+      assert.equal(result.body.students.find((student) => student.id === String(inactiveStudent._id)).assignedAdvisor.fullName, removed.fullName);
+    });
+    await t.test('shows required stored workflow fields and current advisor identity without private data', async () => {
+      const row = (await list()).body.students.find((student) => student.id === String(own._id));
+      assert.equal(row.studentId, '64-12345');
+      assert.equal(row.workflowStatus, 'Change Request Pending');
+      assert.equal(row.blockingStep, 'Advisor review');
+      assert.equal(row.lastUpdated, own.updatedAt.toISOString());
+      assert.deepEqual(row.assignedAdvisor, { id: String(first._id), fullName: first.fullName, email: first.email });
+      assert.deepEqual(Object.keys(row).sort(), ['id', 'fullName', 'email', 'studentId', 'major', 'currentSemester', 'assignedAdvisor', 'workflowStatus', 'blockingStep', 'lastUpdated'].sort());
+      assert.equal(row.passwordHash, undefined);
+      assert.equal(row.studentProfile, undefined);
+      assert.equal(row.advisorAssignmentHistory, undefined);
+      const before = await User.findById(own._id).lean();
+      // Supplied workflow data cannot overwrite system state through this read endpoint.
+      assert.equal((await list(cookie, '?workflowStatus=Processed')).body.count, 5);
+      assert.deepEqual(await User.findById(own._id).lean(), before);
+    });
+    await t.test('refresh exposes reassignment and source workflow updates', async () => {
+      await User.updateOne({ _id: own._id }, { $set: {
+        'studentProfile.assignedAdvisor': second._id, 'studentProfile.scheduleStatus': 'Ready to Process', 'studentProfile.blockingStep': '',
+      } });
+      const saved = await User.findById(own._id);
+      const row = (await list()).body.students.find((student) => student.id === String(own._id));
+      assert.equal(row.assignedAdvisor.email, second.email);
+      assert.equal(row.workflowStatus, 'Ready to Process');
+      assert.equal(row.blockingStep, '');
+      assert.equal(row.lastUpdated, saved.updatedAt.toISOString());
+    });
+    await t.test('revokes directory access when membership is removed, including existing sessions', async () => {
+      await AdvisorMembership.updateOne({ advisor: first._id }, { $set: { status: 'removed' } });
+      assert.equal((await list(cookie)).status, 403);
+      await AdvisorMembership.updateOne({ advisor: first._id }, { $set: { status: 'active' } });
+      assert.equal((await list(cookie)).status, 200);
+      await User.updateOne({ _id: first._id }, { $set: { isActive: false } });
+      assert.equal((await list(cookie)).status, 401);
+    });
+  } finally {
+    if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    if (mongoose.connection.readyState === 1) {
+      assert.equal(mongoose.connection.name, databaseName);
+      assert.match(databaseName, /^batates_req50_test_[a-f0-9]{32}$/);
+      await mongoose.connection.dropDatabase();
+    }
+    await mongoose.disconnect();
+  }
+});

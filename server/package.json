@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:advisors": "node --test test/advisorRoutes.test.js test/advisorAssignment.test.js",
+    "test:advisors": "node --test test/advisorRoutes.test.js test/advisorAssignment.test.js test/advisingStudents.test.js",
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "seed": "node src/scripts/seedUsers.js",
