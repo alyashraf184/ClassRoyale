@@ -2,6 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import MongoStore from 'connect-mongo';
 import session from 'express-session';
+import mongoose from 'mongoose';
 import authRoutes from './routes/authRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import profileRoutes from './routes/profileRoutes.js';
@@ -33,7 +34,7 @@ app.use(session({
   resave: false,
   saveUninitialized: false,
   store: MongoStore.create({
-    mongoUrl: process.env.MONGODB_URI,
+    client: mongoose.connection.getClient(),
     collectionName: 'sessions',
   }),
   cookie: {

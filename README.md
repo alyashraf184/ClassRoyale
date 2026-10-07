@@ -37,6 +37,8 @@ MERN application for the GUC University Schedule Management System. Current Spri
 
 In PowerShell, use `npm.cmd` instead of `npm` if script execution policy blocks `npm.ps1`.
 
+If Atlas startup fails with `querySrv ECONNREFUSED`, the DNS resolver is refusing the cluster lookup. Set `DNS_SERVERS=1.1.1.1,8.8.8.8` in `server/.env` to use those resolvers for the API's DNS queries, then restart `npm run dev`. Omit this setting to use your system DNS (or use your network's approved DNS server addresses).
+
 ## Local test accounts
 
 With MongoDB running, set a temporary development password and seed the test users from the project root:
