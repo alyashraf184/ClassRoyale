@@ -32,7 +32,7 @@ export default function AdminArea({
           },
           {
             id: 'course-offerings',
-            label: 'Course Offerings',
+            label: 'Course offerings',
             Component: CourseOfferingsPage,
           },
         ]
@@ -92,7 +92,9 @@ export default function AdminArea({
         ))}
       </nav>
 
-      <Component onSessionExpired={onSessionExpired} userRole={userRole} />
+      <div className="admin-section" key={activeSection.id}>
+        <Component onSessionExpired={onSessionExpired} userRole={userRole} />
+      </div>
     </section>
   );
 }

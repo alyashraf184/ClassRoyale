@@ -11,6 +11,10 @@ function roleLabel(role) {
     .join(' ');
 }
 
+function signedInView(user) {
+  return ['administrator', 'coordinator'].includes(user.role) ? 'admin' : 'home';
+}
+
 function notificationDate(value) {
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: 'medium',
@@ -237,6 +241,7 @@ export default function App() {
         const result = await response.json();
 
         setUser(result.user);
+        setCurrentView(signedInView(result.user));
         setApiAvailable(true);
       } catch (error) {
         if (error.name !== 'AbortError') {
@@ -296,7 +301,7 @@ export default function App() {
       }
 
       setUser(result.user);
-      setCurrentView('home');
+      setCurrentView(signedInView(result.user));
       setPassword('');
       setApiAvailable(true);
     } catch {
@@ -729,6 +734,7 @@ export default function App() {
         )}
       </header>
 
+      <div className={`portal-view ${currentView === 'home' ? 'portal-view-home' : ''}`} key={currentView}>
       {currentView === 'admin' &&
       ['administrator', 'coordinator'].includes(
         user?.role
@@ -1441,6 +1447,8 @@ export default function App() {
           </section>
         </section>
       )}
+
+      </div>
 
       <footer className="footer">
         <span>

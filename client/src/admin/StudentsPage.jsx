@@ -90,11 +90,12 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   }, []);
 
   return (
-    <section>
-      <h2>Student Directory</h2>
+    <section className="student-directory">
+      <div className="admin-panel-heading"><h2>Student directory</h2></div>
 
-      <div>
+      <div className="student-directory-filters">
         <input
+          aria-label="Search students"
           type="text"
           placeholder="Search by name, email or student ID"
           value={search}
@@ -102,6 +103,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
         />
 
         <select
+          aria-label="Student type"
           value={studentType}
           onChange={(event) => setStudentType(event.target.value)}
         >
@@ -111,6 +113,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
         </select>
 
         <select
+          aria-label="Semester"
           value={semester}
           onChange={(event) => setSemester(event.target.value)}
         >
@@ -119,6 +122,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
         </select>
 
         <select
+          aria-label="Account status"
           value={accountStatus}
           onChange={(event) => setAccountStatus(event.target.value)}
         >
@@ -127,17 +131,18 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
           <option value="inactive">Inactive</option>
         </select>
 
-        <button type="button" onClick={loadStudents}>
+        <button className="submit-button" type="button" onClick={loadStudents}>
           Search
         </button>
       </div>
 
-      {error && <p>{error}</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
 
       {loading ? (
-        <p>Loading students...</p>
+        <p className="profile-status" role="status">Loading students…</p>
       ) : (
-        <table>
+        <div className="admin-table-wrap">
+        <table className="admin-table">
           <thead>
             <tr>
               <th>Name</th>
@@ -149,7 +154,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
               <th>Advisor</th>
               <th>Status</th>
               <th>Account</th>
-              <th></th>
+              <th><span className="visually-hidden">Actions</span></th>
             </tr>
           </thead>
 
@@ -167,6 +172,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
                 <td>{student.isActive ? 'Active' : 'Inactive'}</td>
                 <td>
                   <button
+                    className="table-action"
                     type="button"
                     onClick={() => openStudent(student.id)}
                   >
@@ -175,12 +181,14 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
                 </td>
               </tr>
             ))}
+            {students.length === 0 && <tr><td colSpan="10" className="admin-empty">No students match these filters.</td></tr>}
           </tbody>
         </table>
+        </div>
       )}
 
       {selectedStudent && (
-        <section>
+        <section className="student-directory-detail">
           <h3>{selectedStudent.fullName}</h3>
 
           <p>Student ID: {selectedStudent.studentId || '-'}</p>
@@ -210,6 +218,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
           )}
 
           <button
+            className="admin-secondary-button"
             type="button"
             onClick={() => setSelectedStudent(null)}
           >
