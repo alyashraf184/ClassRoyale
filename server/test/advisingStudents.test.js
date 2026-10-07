@@ -9,7 +9,7 @@ import User from '../src/models/User.js';
 import AdvisorMembership from '../src/models/AdvisorMembership.js';
 import advisingStudentRouter from '../src/routes/advisingStudentRoutes.js';
 
-test('requirement 50 and its comments: Advisors browse all advising students', async (t) => {
+test('requirements 50–51 and their comments: browse and search all advising students', async (t) => {
   const databaseName = `batates_req50_test_${randomUUID().replaceAll('-', '')}`;
   let server;
   try {
@@ -68,6 +68,37 @@ test('requirement 50 and its comments: Advisors browse all advising students', a
     const unassigned = await create('Gamma Student', 'advising_student', { studentProfile: { studentId: '64-34567', assignedAdvisor: null } });
     const incomplete = await create('Missing Profile Student', 'advising_student');
     const inactiveStudent = await create('Inactive Student', 'advising_student', { isActive: false, studentProfile: { assignedAdvisor: removed._id } });
+    const searchList = (value, auth = cookie) => list(auth, `?${new URLSearchParams({ search: value })}`);
+    await t.test('requirement 51: searches academic ID, full name and email with partial, case-insensitive matching', async () => {
+      for (const term of ['64-12345', '12345', '  aLpHa StUdEnT  ', 'ALPHA.STUDENT@GUC.EDU.EG', 'alpha.student']) {
+        const result = await searchList(term);
+        assert.equal(result.status, 200);
+        assert.equal(result.body.count, 1);
+        assert.equal(result.body.students[0].id, String(own._id));
+      }
+      assert.equal((await searchList(String(own._id))).body.count, 0);
+      assert.equal((await searchList('not-a-real-student')).body.count, 0);
+    });
+    await t.test('search spans other Advisors and unassigned students but excludes Normal Students', async () => {
+      assert.equal((await searchList('beta')).body.students[0].id, String(other._id));
+      assert.equal((await searchList('64-34567')).body.students[0].id, String(unassigned._id));
+      for (const term of [normal.fullName, normal.email, '64-99999']) {
+        assert.equal((await searchList(term)).body.count, 0);
+      }
+      assert.equal((await searchList('beta', await cookieFor(second))).body.students[0].id, String(other._id));
+    });
+    await t.test('empty or whitespace searches restore all students; punctuation is literal and invalid query shapes fail', async () => {
+      for (const term of ['', '  ']) assert.equal((await searchList(term)).body.count, 5);
+      for (const term of ['.*', '^Alpha', '[', '(Alpha|Beta)']) {
+        const result = await searchList(term);
+        assert.equal(result.status, 200);
+        assert.equal(result.body.count, 0);
+      }
+      assert.equal((await searchList('a'.repeat(201))).status, 400);
+      assert.equal((await list(cookie, '?search=Alpha&search=Beta')).status, 400);
+      assert.equal((await searchList('Alpha', null)).status, 401);
+      assert.equal((await searchList('Alpha', await cookieFor(normal))).status, 403);
+    });
     await t.test('includes own, other Advisors, unassigned and inactive advising students; excludes normal students', async () => {
       const result = await list();
       assert.equal(result.status, 200);

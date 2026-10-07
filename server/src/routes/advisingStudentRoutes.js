@@ -6,8 +6,22 @@ const router = Router();
 
 // Requirement 50 permits any active advising-system Advisor to browse ALL
 // advising students. Assignment constrains some later actions, not this list.
-router.get('/', requireAuth, requireRole('advisor'), async (_request, response) => {
-  const students = await User.find({ role: 'advising_student' })
+router.get('/', requireAuth, requireRole('advisor'), async (request, response) => {
+  const { search } = request.query;
+  if (search !== undefined && (typeof search !== 'string' || search.length > 200)) {
+    return response.status(400).json({ error: 'Enter a search term of at most 200 characters.' });
+  }
+  const query = { role: 'advising_student' };
+  if (search?.trim()) {
+    // Treat user input as literal text, never as a regex or MongoDB query.
+    const pattern = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    query.$or = [
+      { 'studentProfile.studentId': pattern },
+      { fullName: pattern },
+      { email: pattern },
+    ];
+  }
+  const students = await User.find(query)
     .select('fullName email studentProfile.studentId studentProfile.major studentProfile.currentSemester studentProfile.assignedAdvisor studentProfile.scheduleStatus studentProfile.blockingStep updatedAt')
     .populate({ path: 'studentProfile.assignedAdvisor', select: 'fullName email' })
     .sort({ fullName: 1, _id: 1 }).lean();

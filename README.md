@@ -98,6 +98,12 @@ As an Advisor with active advising membership, open **Account menu → Advising 
 
 Run the shared `test:advisors` command to verify directory authorization, cross-Advisor visibility, required fields, missing data, refresh behavior and membership revocation alongside requirements 11–15.
 
+## Advisor searches advising students (requirement 51)
+
+On **Advising students**, enter an academic student ID (for example `64-12345`), full name or GUC email, then click **Search** or press Enter. Partial and case-insensitive matching covers all Advising Students, including students assigned to other Advisors and unassigned students. It never includes Normal Students. Results retain the directory's Advisor and workflow columns; **Refresh list** keeps the applied search. **Clear search** restores the full list. Empty results provide a clear message.
+
+The directory endpoint accepts `?search=...` (up to 200 characters). Blank/whitespace input returns the full list. Search uses the stored academic student ID, not MongoDB's internal ID, and treats regex punctuation as literal text. No strict ID-format restriction is imposed because the workbook's `XX-XXXX` label and `64-12345` example differ. Combined filters and opening advising details remain requirements 52–53.
+
 ## Password reset
 
 The login page's **Forgot password?** flow requests a six-digit code through `POST /api/auth/password-reset/request`, then confirms the code and new password through `POST /api/auth/password-reset/confirm`. Codes expire after 10 minutes, allow at most five verification attempts, and are stored as keyed digests. A successful reset stores a bcrypt hash as the user's new password hash. Reset requests and confirmations are rate limited.

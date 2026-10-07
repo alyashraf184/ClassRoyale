@@ -5,6 +5,15 @@
 .advising-directory-actions .text-button { margin: 0; }
 .advising-directory-actions .text-button:disabled { cursor: wait; opacity: 0.65; }
 .advising-directory-intro { color: var(--muted); max-width: 75ch; line-height: 1.6; }
+.advising-directory-search { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; margin: 24px 0; }
+.advising-search-field { display: grid; gap: 8px; flex: 1 1 320px; }
+.advising-search-field label { font-size: 13px; font-weight: 700; }
+.advising-search-field input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 4px; font: inherit; }
+.advising-search-field input:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.advising-search-button { min-height: 44px; padding: 10px 24px; border: 0; border-radius: 4px; background: var(--green); color: #fff; font: inherit; cursor: pointer; }
+.advising-search-button:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
+.advising-directory-search .text-button { margin: 0; min-height: 44px; }
+.advising-directory-search .text-button:disabled { cursor: not-allowed; opacity: 0.6; }
 .advising-directory-error { color: #a5392c; }
 .advising-directory-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
 .advising-directory-table { width: 100%; border-collapse: collapse; font-size: 14px; }
