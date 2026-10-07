@@ -1,0 +1,178 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import test from 'node:test';
+import express from 'express';
+import session from 'express-session';
+import mongoose from 'mongoose';
+import User from '../src/models/User.js';
+import AdvisorMembership from '../src/models/AdvisorMembership.js';
+import advisorRoutes from '../src/routes/advisorRoutes.js';
+import { requireAuth, requireRole } from '../src/middleware/auth.js';
+
+// Uses only a fresh local test database, never server/.env or the application's DB.
+test('requirements 11–12: advisor membership and history preservation', async (t) => {
+  const databaseName = `batates_req11_test_${randomUUID().replaceAll('-', '')}`;
+  let server;
+  try {
+    await mongoose.connect(`mongodb://127.0.0.1:27017/${databaseName}`, { serverSelectionTimeoutMS: 5000 });
+    await Promise.all([User.init(), AdvisorMembership.init()]);
+    const users = await User.create([
+      { fullName: 'Coordinator', email: 'coordinator@guc.edu.eg', role: 'coordinator', passwordHash: 'untouched' },
+      { fullName: 'Administrator', email: 'admin@guc.edu.eg', role: 'administrator', passwordHash: 'untouched' },
+      { fullName: 'Advisor One', email: 'one@guc.edu.eg', role: 'advisor', passwordHash: 'untouched' },
+      { fullName: 'Advisor Two', email: 'two@guc.edu.eg', role: 'advisor', passwordHash: 'untouched' },
+      { fullName: 'Inactive Advisor', email: 'inactive@guc.edu.eg', role: 'advisor', isActive: false, passwordHash: 'untouched' },
+      { fullName: 'Student', email: 'student@student.guc.edu.eg', role: 'advising_student', passwordHash: 'untouched', studentProfile: { studentId: '64-12345', assignedAdvisor: null, scheduleStatus: 'Draft' } },
+      { fullName: 'Inactive Coordinator', email: 'inactive.coordinator@guc.edu.eg', role: 'coordinator', isActive: false, passwordHash: 'untouched' },
+    ]);
+    const [coordinator, administrator, advisorOne, advisorTwo, inactiveAdvisor, student, inactiveCoordinator] = users;
+    const app = express();
+    app.use(express.json());
+    app.use(session({ secret: randomUUID(), resave: false, saveUninitialized: false }));
+    // Test-only session entry point. The production router uses the real auth guards.
+    app.post('/test-session/:id', (request, response) => {
+      request.session.userId = request.params.id;
+      response.sendStatus(204);
+    });
+    app.use('/api/advisors', advisorRoutes);
+    app.get('/test-advising', requireAuth, requireRole('advisor'), (_request, response) => response.json({ allowed: true }));
+    app.use((error, _request, response, _next) => response.status(500).json({ error: error.message }));
+    server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const base = `http://127.0.0.1:${server.address().port}`;
+    async function cookieFor(user) {
+      const response = await fetch(`${base}/test-session/${user._id}`, { method: 'POST' });
+      return response.headers.get('set-cookie').split(';')[0];
+    }
+    const cookie = await cookieFor(coordinator);
+    async function request(path = '', { method = 'GET', body, auth = cookie } = {}) {
+      const response = await fetch(`${base}/api/advisors${path}`, {
+        method,
+        headers: { ...(auth ? { Cookie: auth } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      });
+      return { status: response.status, body: await response.json() };
+    }
+    await t.test('requires an active Coordinator for every endpoint', async () => {
+      for (const [auth, expected] of [[null, 401], [await cookieFor(administrator), 403], [await cookieFor(advisorOne), 403], [await cookieFor(student), 403], [await cookieFor(inactiveCoordinator), 401]]) {
+        // Inactive users fail authentication; active non-Coordinators fail authorization.
+        for (const [path, options] of [['', {}], ['/lookup?email=one@guc.edu.eg', {}], ['', { method: 'POST', body: { email: 'one@guc.edu.eg' } }], ['/remove', { method: 'PATCH', body: { email: 'one@guc.edu.eg' } }]]) {
+          const result = await request(path, { ...options, auth });
+          assert.equal(result.status, expected);
+        }
+      }
+      assert.equal(await AdvisorMembership.countDocuments(), 0);
+    });
+    await t.test('validates email, existing identity, role and account activation', async () => {
+      for (const email of ['', 'bad', 'student@student.guc.edu.eg', 'one@guc.edu.eg.attacker.test', ['one@guc.edu.eg']]) {
+        assert.equal((await request('', { method: 'POST', body: { email } })).status, 400);
+      }
+      assert.equal((await request('/lookup?email=unknown@guc.edu.eg')).status, 404);
+      assert.equal((await request('/lookup?email=admin@guc.edu.eg')).status, 404);
+      assert.equal((await request('', { method: 'POST', body: { email: administrator.email } })).status, 404);
+      const inactiveLookup = await request(`/lookup?email=${inactiveAdvisor.email}`);
+      assert.equal(inactiveLookup.body.advisor.fullName, 'Inactive Advisor');
+      assert.equal(inactiveLookup.body.advisor.isActive, false);
+      assert.equal((await request('', { method: 'POST', body: { email: inactiveAdvisor.email } })).status, 409);
+      assert.equal(await AdvisorMembership.countDocuments(), 0);
+    });
+    await t.test('displays the DB full name before addition and persists membership without changing User', async () => {
+      const before = await User.findById(advisorOne._id).select('+passwordHash').lean();
+      const lookup = await request(`/lookup?${new URLSearchParams({ email: ' ONE@GUC.EDU.EG ' })}`);
+      assert.equal(lookup.status, 200);
+      assert.equal(lookup.body.advisor.fullName, 'Advisor One');
+      assert.equal(lookup.body.advisor.inAdvisingSystem, false);
+      assert.equal(lookup.body.advisor.passwordHash, undefined);
+      const added = await request('', { method: 'POST', body: { email: ' ONE@GUC.EDU.EG ', fullName: 'Forged name', role: 'administrator' } });
+      assert.equal(added.status, 201);
+      assert.equal(added.body.advisor.fullName, 'Advisor One');
+      const membership = await AdvisorMembership.findOne({ advisor: advisorOne._id }).lean();
+      assert.equal(membership.status, 'active');
+      assert.equal(String(membership.history[0].performedBy), String(coordinator._id));
+      assert.equal(membership.history[0].action, 'added');
+      assert.ok(membership.history[0].performedAt instanceof Date);
+      assert.deepEqual(await User.findById(advisorOne._id).select('+passwordHash').lean(), before);
+      assert.equal((await request(`/lookup?email=${advisorOne.email}`)).body.advisor.inAdvisingSystem, true);
+      assert.equal((await request()).body.advisors[0].fullName, 'Advisor One');
+      assert.equal((await request('', { method: 'POST', body: { email: advisorOne.email } })).status, 409);
+      assert.equal((await AdvisorMembership.findOne({ advisor: advisorOne._id })).history.length, 1);
+    });
+    await t.test('rechecks account activation when adding after a successful lookup', async () => {
+      assert.equal((await request(`/lookup?email=${advisorTwo.email}`)).body.advisor.isActive, true);
+      await User.updateOne({ _id: advisorTwo._id }, { $set: { isActive: false } });
+      assert.equal((await request('', { method: 'POST', body: { email: advisorTwo.email } })).status, 409);
+      assert.equal(await AdvisorMembership.countDocuments({ advisor: advisorTwo._id }), 0);
+      await User.updateOne({ _id: advisorTwo._id }, { $set: { isActive: true } });
+    });
+    await t.test('concurrent additions create exactly one membership and history entry', async () => {
+      const responses = await Promise.all(Array.from({ length: 4 }, () => request('', { method: 'POST', body: { email: advisorTwo.email } })));
+      assert.deepEqual(responses.map((response) => response.status).sort(), [201, 409, 409, 409]);
+      assert.equal(await AdvisorMembership.countDocuments({ advisor: advisorTwo._id }), 1);
+      assert.equal((await AdvisorMembership.findOne({ advisor: advisorTwo._id })).history.length, 1);
+    });
+    await t.test('removal validates email, role and current membership', async () => {
+      for (const email of ['', 'bad', 'student@student.guc.edu.eg', ['one@guc.edu.eg']]) {
+        assert.equal((await request('/remove', { method: 'PATCH', body: { email } })).status, 400);
+      }
+      for (const email of ['unknown@guc.edu.eg', administrator.email]) {
+        assert.equal((await request('/remove', { method: 'PATCH', body: { email } })).status, 404);
+      }
+      assert.equal((await request('/remove', { method: 'PATCH', body: { email: inactiveAdvisor.email } })).status, 409);
+      assert.equal(await AdvisorMembership.countDocuments({ status: 'active' }), 2);
+    });
+    await t.test('removing by normalized email preserves identity, assignment, schedule and past actions', async () => {
+      await User.updateOne({ _id: student._id }, { $set: {
+        'studentProfile.assignedAdvisor': advisorOne._id,
+        'studentProfile.processedSchedule': { processedAt: new Date(), courses: [{ courseCode: 'CSEN 102', courseName: 'Computer Science', creditHours: 6 }] },
+      } });
+      // Existing activity records retain their actor references; removal must not delete them.
+      const historyCollection = mongoose.connection.collection('schedule_activity_history');
+      await historyCollection.insertOne({ student: student._id, staff: advisorOne._id, action: 'processed', scheduleVersion: 1 });
+      const previousActions = await historyCollection.find().toArray();
+      const before = await User.findById(student._id).lean();
+      const advisorBefore = await User.findById(advisorOne._id).select('+passwordHash').lean();
+      const advisorCookie = await cookieFor(advisorOne);
+      assert.equal((await fetch(`${base}/test-advising`, { headers: { Cookie: advisorCookie } })).status, 200);
+      assert.equal((await request(`/lookup?email=${advisorOne.email}`)).body.advisor.assignedStudentCount, 1);
+      const removed = await request('/remove', { method: 'PATCH', body: { email: ' ONE@GUC.EDU.EG ' } });
+      assert.equal(removed.status, 200);
+      assert.equal(removed.body.advisor.inAdvisingSystem, false);
+      assert.equal((await request()).body.advisors.length, 1);
+      assert.equal((await request(`/lookup?email=${advisorOne.email}`)).body.advisor.inAdvisingSystem, false);
+      assert.equal((await fetch(`${base}/test-advising`, { headers: { Cookie: advisorCookie } })).status, 403);
+      let membership = await AdvisorMembership.findOne({ advisor: advisorOne._id });
+      assert.equal(membership.status, 'removed');
+      assert.deepEqual(membership.history.map((entry) => entry.action), ['added', 'removed']);
+      assert.equal(String(membership.history.at(-1).performedBy), String(coordinator._id));
+      assert.deepEqual(await User.findById(advisorOne._id).select('+passwordHash').lean(), advisorBefore);
+      assert.deepEqual(await User.findById(student._id).lean(), before);
+      assert.deepEqual(await historyCollection.find().toArray(), previousActions);
+      assert.equal((await request('/remove', { method: 'PATCH', body: { email: advisorOne.email } })).status, 409);
+      assert.equal((await request('', { method: 'POST', body: { email: advisorOne.email } })).status, 201);
+      membership = await AdvisorMembership.findOne({ advisor: advisorOne._id });
+      assert.deepEqual(membership.history.map((entry) => entry.action), ['added', 'removed', 'added']);
+      assert.deepEqual(await User.findById(student._id).lean(), before);
+      assert.equal((await fetch(`${base}/test-advising`, { headers: { Cookie: advisorCookie } })).status, 200);
+    });
+    await t.test('concurrent removals record exactly one transition', async () => {
+      const responses = await Promise.all(Array.from({ length: 4 }, () => request('/remove', { method: 'PATCH', body: { email: advisorTwo.email } })));
+      assert.deepEqual(responses.map((response) => response.status).sort(), [200, 409, 409, 409]);
+      const membership = await AdvisorMembership.findOne({ advisor: advisorTwo._id });
+      assert.deepEqual(membership.history.map((entry) => entry.action), ['added', 'removed']);
+    });
+    await t.test('inactive accounts can still be removed from the advising roster', async () => {
+      await AdvisorMembership.create({ advisor: inactiveAdvisor._id, status: 'active', history: [{ action: 'added', performedBy: coordinator._id, performedAt: new Date() }] });
+      assert.equal((await request('/remove', { method: 'PATCH', body: { email: inactiveAdvisor.email } })).status, 200);
+      assert.equal((await User.findById(inactiveAdvisor._id)).isActive, false);
+    });
+  } finally {
+    if (server) await new Promise((resolve) => server.close(resolve));
+    if (mongoose.connection.readyState === 1) {
+      assert.equal(mongoose.connection.name, databaseName);
+      assert.match(databaseName, /^batates_req11_test_[a-f0-9]{32}$/);
+      await mongoose.connection.dropDatabase();
+    }
+    await mongoose.disconnect();
+  }
+});

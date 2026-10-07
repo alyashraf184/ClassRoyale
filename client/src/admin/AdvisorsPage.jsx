@@ -1,0 +1,204 @@
+import { useEffect, useState } from 'react';
+
+const normalizeEmail = (value) => value.trim().toLowerCase();
+const validEmail = (value) => value.length <= 254 && /^[^\s@]+@guc\.edu\.eg$/.test(value);
+
+export default function AdvisorsPage({ onSessionExpired }) {
+  const [advisors, setAdvisors] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [listError, setListError] = useState('');
+  const [isAdding, setIsAdding] = useState(false);
+  const [isRemoving, setIsRemoving] = useState(false);
+  const [email, setEmail] = useState('');
+  const [lookup, setLookup] = useState(null);
+  const [lookupState, setLookupState] = useState('idle');
+  const [lookupError, setLookupError] = useState('');
+  const [lookupAttempt, setLookupAttempt] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [notice, setNotice] = useState('');
+  const normalizedEmail = normalizeEmail(email);
+  const isManaging = isAdding || isRemoving;
+
+  async function loadAdvisors(signal) {
+    setLoading(true);
+    setListError('');
+    try {
+      const response = await fetch('/api/advisors', { credentials: 'include', signal });
+      if (response.status === 401) return onSessionExpired();
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Advisors could not be loaded.');
+      setAdvisors(result.advisors);
+    } catch (error) {
+      if (error.name !== 'AbortError') setListError(error.message);
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadAdvisors(controller.signal);
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!isManaging || !validEmail(normalizedEmail)) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setLookupState('loading');
+      try {
+        const response = await fetch(`/api/advisors/lookup?${new URLSearchParams({ email: normalizedEmail })}`, {
+          credentials: 'include', signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        if (response.status === 401) return onSessionExpired();
+        const result = await response.json();
+        if (controller.signal.aborted) return;
+        if (!response.ok) throw new Error(result.error || 'The advisor could not be found.');
+        setLookup(result.advisor);
+        setLookupState('found');
+      } catch (error) {
+        if (error.name !== 'AbortError' && !controller.signal.aborted) {
+          setLookupError(error.message);
+          setLookupState('error');
+        }
+      }
+    }, 350);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [email, isManaging, lookupAttempt]);
+
+  function changeEmail(value) {
+    setEmail(value);
+    setLookup(null);
+    setLookupState('idle');
+    setLookupError('');
+    setFormError('');
+  }
+
+  const currentAdvisor = lookup?.email === normalizedEmail ? lookup : null;
+  const canAdd = currentAdvisor?.isActive && !currentAdvisor.inAdvisingSystem && !saving;
+  const canRemove = currentAdvisor?.inAdvisingSystem && !saving;
+
+  function closeForm() {
+    setIsAdding(false);
+    setIsRemoving(false);
+    changeEmail('');
+  }
+
+  function openRemove(advisor) {
+    setIsAdding(false);
+    setIsRemoving(true);
+    setNotice('');
+    changeEmail(advisor?.email || '');
+  }
+
+  async function addAdvisor(event) {
+    event.preventDefault();
+    if (!(isRemoving ? canRemove : canAdd)) return;
+    setSaving(true);
+    setFormError('');
+    try {
+      const response = await fetch(isRemoving ? '/api/advisors/remove' : '/api/advisors', {
+        method: isRemoving ? 'PATCH' : 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: normalizedEmail }),
+      });
+      if (response.status === 401) return onSessionExpired();
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || `The advisor could not be ${isRemoving ? 'removed' : 'added'}.`);
+      setNotice(result.message);
+      setAdvisors((current) => [...current.filter((advisor) => advisor.id !== result.advisor.id), ...(isRemoving ? [] : [result.advisor])]
+        .sort((left, right) => left.fullName.localeCompare(right.fullName)));
+      closeForm();
+    } catch (error) {
+      setFormError(error.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="admin-panel">
+      <div className="admin-panel-heading">
+        <h2>{isAdding ? 'Add an advisor' : isRemoving ? 'Remove an advisor' : 'Advisors'}</h2>
+        {isManaging ? (
+          <button className="text-button" type="button" disabled={saving}
+            onClick={closeForm}>
+            Cancel and go back to advisors
+          </button>
+        ) : (
+          <div className="admin-heading-actions">
+          <button className="danger-outline-button advisor-remove-button" type="button" onClick={() => openRemove()}>Remove by email</button>
+          <button className="submit-button admin-add-button" type="button"
+            onClick={() => { changeEmail(''); setNotice(''); setIsAdding(true); }}>
+            Add advisor
+          </button>
+          </div>
+        )}
+      </div>
+      {notice && <p className="admin-notice" role="status">{notice}</p>}
+      {isManaging ? (
+        <form className="admin-form advisor-form" onSubmit={addAdvisor}>
+          <p className="admin-empty">Enter an existing advisor's GUC email. Their full name will appear before you {isRemoving ? 'remove' : 'add'} them.</p>
+          <div className="admin-field">
+            <label htmlFor="advisor-email">Advisor GUC email</label>
+            <input id="advisor-email" type="email" value={email} disabled={saving} required
+              autoComplete="off" autoCapitalize="none" spellCheck="false"
+              placeholder="advisor@guc.edu.eg" aria-describedby="advisor-lookup-status"
+              onChange={(event) => changeEmail(event.target.value)} />
+          </div>
+          <div id="advisor-lookup-status" aria-live="polite" aria-atomic="true">
+            {email && !validEmail(normalizedEmail) && <p className="field-error">Enter a valid email ending in @guc.edu.eg.</p>}
+            {validEmail(normalizedEmail) && ['idle', 'loading'].includes(lookupState) && <p className="admin-empty">Looking up advisor…</p>}
+            {lookupError && <p className="field-error">{lookupError}{' '}
+              <button className="text-button" type="button" onClick={() => {
+                setLookupError(''); setLookupState('idle'); setLookupAttempt((current) => current + 1);
+              }}>Try again</button>
+            </p>}
+            {currentAdvisor && <>
+              <dl className="detail-grid">
+                <div><dt>Full name</dt><dd>{currentAdvisor.fullName}</dd></div>
+                <div><dt>GUC email</dt><dd>{currentAdvisor.email}</dd></div>
+              </dl>
+              {isAdding && currentAdvisor.inAdvisingSystem && <p className="admin-empty">This advisor is already in the advising system.</p>}
+              {isAdding && !currentAdvisor.isActive && <p className="field-error">This account is inactive. An Administrator must activate it before it can be added.</p>}
+              {isRemoving && !currentAdvisor.inAdvisingSystem && <p className="admin-empty">This advisor is not currently in the advising system.</p>}
+              {isRemoving && currentAdvisor.inAdvisingSystem && <p className="advisor-removal-summary">
+                Remove {currentAdvisor.fullName} from active advising? Their account and previous actions will be retained.
+                {' '}{currentAdvisor.assignedStudentCount} advising student(s) remain assigned; you can reassign them separately.
+              </p>}
+            </>}
+          </div>
+          {formError && <p className="form-error" role="alert">{formError}</p>}
+          <div className="admin-form-actions">
+            <button className={isRemoving ? 'danger-button advisor-remove-button' : 'submit-button'} type="submit" disabled={!(isRemoving ? canRemove : canAdd)}>
+              {saving ? (isRemoving ? 'Removing…' : 'Adding…') : (isRemoving ? 'Confirm removal' : 'Add to advising system')}
+            </button>
+            <button className="text-button" type="button" disabled={saving}
+              onClick={closeForm}>Cancel</button>
+          </div>
+        </form>
+      ) : <>
+        <p className="admin-empty">Advisors added to the advising system.</p>
+        {listError && <p className="form-error" role="alert">{listError}{' '}
+          <button className="text-button" type="button" onClick={() => void loadAdvisors()}>Try again</button>
+        </p>}
+        {loading ? <p className="admin-empty" role="status">Loading advisors…</p> : advisors.length ? (
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead><tr><th>Full name</th><th>GUC email</th><th>Account</th><th>Added</th><th>Actions</th></tr></thead>
+              <tbody>{advisors.map((advisor) => <tr key={advisor.id}>
+                <th scope="row">{advisor.fullName}</th><td>{advisor.email}</td>
+                <td>{advisor.isActive ? 'Active' : 'Inactive'}</td>
+                <td>{new Date(advisor.addedAt).toLocaleString()}</td>
+                <td><button className="danger-outline-button advisor-remove-button" type="button" onClick={() => openRemove(advisor)}
+                  aria-label={`Remove ${advisor.fullName}`}>Remove</button></td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+        ) : !listError && <p className="admin-empty">No advisors have been added yet. Use “Add advisor” to add the first one.</p>}
+      </>}
+    </div>
+  );
+}

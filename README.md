@@ -62,6 +62,16 @@ Signed-in users can open their own profile from the account menu. `GET /api/prof
 
 Signed-in users can open recent notifications from the bell or view all notifications on the notifications page. `GET /api/notifications?limit=5` returns the recent list; `GET /api/notifications` returns all of the signed-in user's notifications; `PATCH /api/notifications/:notificationId/read-state` changes one notification's read state. Notification queries and updates are scoped to the active session. Seed local demo notifications with `npm.cmd run seed:notifications --workspace=server`; this command preserves existing read states.
 
+## Advisor membership (requirements 11–12)
+
+Coordinators can open **Administration → Advisors**, between Student directory and Standard schedules, and choose **Add advisor**. Enter an existing Advisor's `@guc.edu.eg` email; the stored full name appears automatically before adding. Unknown accounts, incorrect roles, inactive accounts and duplicate memberships cannot be added. Accounts and credentials must already exist; this flow does not create login accounts.
+
+The Coordinator-only API exposes `GET /api/advisors`, `GET /api/advisors/lookup?email=...`, `POST /api/advisors`, and `PATCH /api/advisors/remove`. Both mutations accept `{ "email": "advisor@guc.edu.eg" }`. Membership lives in `advisor_memberships`, separately from account activation, and records each adding/removing Coordinator and time. Existing Advisor accounts and seeded assignments do not automatically become roster memberships; add them through this flow.
+
+Choose **Remove by email**, or **Remove** on an Advisor's row, to look up their name and confirm removal. The confirmation shows their assigned advising-student count. Removal retains the account, role, current student references, schedules and historical actions; the Coordinator can reassign those students separately under requirement 14. It removes the Advisor from the active roster and blocks Advisor actions protected by the shared `requireRole('advisor', ...)` guard. Login and personal account access remain governed by account activation. Re-adding restores membership without erasing earlier entries. Inactive accounts can also be removed. Membership email and student reassignment are subsequent requirements.
+
+Run `npm.cmd run test:advisors --workspace=server` with local MongoDB on port 27017. The integration tests create and remove a uniquely named temporary database; they do not load `server/.env` or modify the application database.
+
 ## Password reset
 
 The login page's **Forgot password?** flow requests a six-digit code through `POST /api/auth/password-reset/request`, then confirms the code and new password through `POST /api/auth/password-reset/confirm`. Codes expire after 10 minutes, allow at most five verification attempts, and are stored as keyed digests. A successful reset stores a bcrypt hash as the user's new password hash. Reset requests and confirmations are rate limited.
