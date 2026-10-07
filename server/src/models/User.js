@@ -36,6 +36,29 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    advisorAssignmentVersion: { type: Number, default: 0 },
+    advisorAssignmentHistory: {
+      type: [{
+        previousAdvisor: {
+          id: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+          fullName: String,
+          email: String,
+        },
+        assignedAdvisor: {
+          id: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+          fullName: String,
+          email: String,
+        },
+        performedBy: {
+          id: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+          fullName: String,
+          email: String,
+          role: String,
+        },
+        performedAt: { type: Date, required: true },
+      }],
+      default: [],
+    },
     studentProfile: {
       studentId: { type: String, trim: true },
       studentType: { type: String, trim: true },

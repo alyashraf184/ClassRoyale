@@ -92,7 +92,7 @@ export default function AdminArea({
         ))}
       </nav>
 
-      <Component onSessionExpired={onSessionExpired} />
+      <Component onSessionExpired={onSessionExpired} userRole={userRole} />
     </section>
   );
 }

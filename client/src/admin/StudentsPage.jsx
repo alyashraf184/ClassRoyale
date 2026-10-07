@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import StudentAdvisorAssignment from './StudentAdvisorAssignment.jsx';
 
-export default function StudentsPage({ onSessionExpired }) {
+export default function StudentsPage({ onSessionExpired, userRole }) {
   const [students, setStudents] = useState([]);
   const [search, setSearch] = useState('');
   const [studentType, setStudentType] = useState('');
@@ -145,6 +146,7 @@ export default function StudentsPage({ onSessionExpired }) {
               <th>Type</th>
               <th>Major</th>
               <th>Semester</th>
+              <th>Advisor</th>
               <th>Status</th>
               <th>Account</th>
               <th></th>
@@ -160,6 +162,7 @@ export default function StudentsPage({ onSessionExpired }) {
                 <td>{student.studentType || '-'}</td>
                 <td>{student.major || '-'}</td>
                 <td>{student.currentSemester || '-'}</td>
+                <td>{student.assignedAdvisor?.fullName || 'Not assigned'}</td>
                 <td>{student.workflowStatus || '-'}</td>
                 <td>{student.isActive ? 'Active' : 'Inactive'}</td>
                 <td>
@@ -197,6 +200,14 @@ export default function StudentsPage({ onSessionExpired }) {
           <p>
             Account: {selectedStudent.isActive ? 'Active' : 'Inactive'}
           </p>
+
+          {userRole === 'coordinator' && selectedStudent.role === 'advising_student' && (
+            <StudentAdvisorAssignment key={selectedStudent.id} student={selectedStudent} onSessionExpired={onSessionExpired}
+              onAssigned={(result) => {
+                setSelectedStudent((current) => current?.id === selectedStudent.id ? { ...current, assignedAdvisor: result.assignedAdvisor, advisorAssignmentVersion: result.advisorAssignmentVersion, lastUpdated: result.lastUpdated ?? current.lastUpdated } : current);
+                setStudents((current) => current.map((student) => student.id === selectedStudent.id ? { ...student, assignedAdvisor: result.assignedAdvisor, lastUpdated: result.lastUpdated ?? student.lastUpdated } : student));
+              }} />
+          )}
 
           <button
             type="button"
