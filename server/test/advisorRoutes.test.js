@@ -7,13 +7,24 @@ import session from 'express-session';
 import mongoose from 'mongoose';
 import User from '../src/models/User.js';
 import AdvisorMembership from '../src/models/AdvisorMembership.js';
-import advisorRoutes from '../src/routes/advisorRoutes.js';
+import { createAdvisorRouter } from '../src/routes/advisorRoutes.js';
+import { sendAdvisorMembershipEmail } from '../src/services/advisorMembershipEmailService.js';
 import { requireAuth, requireRole } from '../src/middleware/auth.js';
 
 // Uses only a fresh local test database, never server/.env or the application's DB.
-test('requirements 11–12: advisor membership and history preservation', async (t) => {
+test('requirements 11–13: advisor membership, history and email delivery', async (t) => {
   const databaseName = `batates_req11_test_${randomUUID().replaceAll('-', '')}`;
   let server;
+  const mail = [];
+  let failMail = false;
+  const sendEmail = (entry) => sendAdvisorMembershipEmail(entry, {
+    async sendMail(message) {
+      mail.push(message);
+      if (failMail) throw new Error('Simulated SMTP failure');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return { accepted: [message.to], rejected: [] };
+    },
+  });
   try {
     await mongoose.connect(`mongodb://127.0.0.1:27017/${databaseName}`, { serverSelectionTimeoutMS: 5000 });
     await Promise.all([User.init(), AdvisorMembership.init()]);
@@ -35,7 +46,7 @@ test('requirements 11–12: advisor membership and history preservation', async 
       request.session.userId = request.params.id;
       response.sendStatus(204);
     });
-    app.use('/api/advisors', advisorRoutes);
+    app.use('/api/advisors', createAdvisorRouter({ sendEmail }));
     app.get('/test-advising', requireAuth, requireRole('advisor'), (_request, response) => response.json({ allowed: true }));
     app.use((error, _request, response, _next) => response.status(500).json({ error: error.message }));
     server = app.listen(0, '127.0.0.1');
@@ -57,12 +68,13 @@ test('requirements 11–12: advisor membership and history preservation', async 
     await t.test('requires an active Coordinator for every endpoint', async () => {
       for (const [auth, expected] of [[null, 401], [await cookieFor(administrator), 403], [await cookieFor(advisorOne), 403], [await cookieFor(student), 403], [await cookieFor(inactiveCoordinator), 401]]) {
         // Inactive users fail authentication; active non-Coordinators fail authorization.
-        for (const [path, options] of [['', {}], ['/lookup?email=one@guc.edu.eg', {}], ['', { method: 'POST', body: { email: 'one@guc.edu.eg' } }], ['/remove', { method: 'PATCH', body: { email: 'one@guc.edu.eg' } }]]) {
+        for (const [path, options] of [['', {}], ['/lookup?email=one@guc.edu.eg', {}], ['', { method: 'POST', body: { email: 'one@guc.edu.eg' } }], ['/remove', { method: 'PATCH', body: { email: 'one@guc.edu.eg' } }], ['/email-notifications', {}], ['/email-notifications/012345678901234567890123/retry', { method: 'POST' }]]) {
           const result = await request(path, { ...options, auth });
           assert.equal(result.status, expected);
         }
       }
       assert.equal(await AdvisorMembership.countDocuments(), 0);
+      assert.equal(mail.length, 0);
     });
     await t.test('validates email, existing identity, role and account activation', async () => {
       for (const email of ['', 'bad', 'student@student.guc.edu.eg', 'one@guc.edu.eg.attacker.test', ['one@guc.edu.eg']]) {
@@ -87,6 +99,11 @@ test('requirements 11–12: advisor membership and history preservation', async 
       const added = await request('', { method: 'POST', body: { email: ' ONE@GUC.EDU.EG ', fullName: 'Forged name', role: 'administrator' } });
       assert.equal(added.status, 201);
       assert.equal(added.body.advisor.fullName, 'Advisor One');
+      assert.equal(added.body.emailNotification.status, 'sent');
+      assert.equal(mail.length, 1);
+      assert.equal(mail[0].to, advisorOne.email);
+      assert.match(mail[0].subject, /added/);
+      assert.match(mail[0].text, /Hello Advisor One/);
       const membership = await AdvisorMembership.findOne({ advisor: advisorOne._id }).lean();
       assert.equal(membership.status, 'active');
       assert.equal(String(membership.history[0].performedBy), String(coordinator._id));
@@ -96,6 +113,7 @@ test('requirements 11–12: advisor membership and history preservation', async 
       assert.equal((await request(`/lookup?email=${advisorOne.email}`)).body.advisor.inAdvisingSystem, true);
       assert.equal((await request()).body.advisors[0].fullName, 'Advisor One');
       assert.equal((await request('', { method: 'POST', body: { email: advisorOne.email } })).status, 409);
+      assert.equal(mail.length, 1);
       assert.equal((await AdvisorMembership.findOne({ advisor: advisorOne._id })).history.length, 1);
     });
     await t.test('rechecks account activation when adding after a successful lookup', async () => {
@@ -106,10 +124,12 @@ test('requirements 11–12: advisor membership and history preservation', async 
       await User.updateOne({ _id: advisorTwo._id }, { $set: { isActive: true } });
     });
     await t.test('concurrent additions create exactly one membership and history entry', async () => {
+      const mailCount = mail.length;
       const responses = await Promise.all(Array.from({ length: 4 }, () => request('', { method: 'POST', body: { email: advisorTwo.email } })));
       assert.deepEqual(responses.map((response) => response.status).sort(), [201, 409, 409, 409]);
       assert.equal(await AdvisorMembership.countDocuments({ advisor: advisorTwo._id }), 1);
       assert.equal((await AdvisorMembership.findOne({ advisor: advisorTwo._id })).history.length, 1);
+      assert.equal(mail.length, mailCount + 1);
     });
     await t.test('removal validates email, role and current membership', async () => {
       for (const email of ['', 'bad', 'student@student.guc.edu.eg', ['one@guc.edu.eg']]) {
@@ -138,6 +158,9 @@ test('requirements 11–12: advisor membership and history preservation', async 
       const removed = await request('/remove', { method: 'PATCH', body: { email: ' ONE@GUC.EDU.EG ' } });
       assert.equal(removed.status, 200);
       assert.equal(removed.body.advisor.inAdvisingSystem, false);
+      assert.equal(removed.body.emailNotification.status, 'sent');
+      assert.match(mail.at(-1).subject, /removed/);
+      assert.match(mail.at(-1).text, /previous advising actions have been preserved/);
       assert.equal((await request()).body.advisors.length, 1);
       assert.equal((await request(`/lookup?email=${advisorOne.email}`)).body.advisor.inAdvisingSystem, false);
       assert.equal((await fetch(`${base}/test-advising`, { headers: { Cookie: advisorCookie } })).status, 403);
@@ -156,15 +179,73 @@ test('requirements 11–12: advisor membership and history preservation', async 
       assert.equal((await fetch(`${base}/test-advising`, { headers: { Cookie: advisorCookie } })).status, 200);
     });
     await t.test('concurrent removals record exactly one transition', async () => {
+      const mailCount = mail.length;
       const responses = await Promise.all(Array.from({ length: 4 }, () => request('/remove', { method: 'PATCH', body: { email: advisorTwo.email } })));
       assert.deepEqual(responses.map((response) => response.status).sort(), [200, 409, 409, 409]);
       const membership = await AdvisorMembership.findOne({ advisor: advisorTwo._id });
       assert.deepEqual(membership.history.map((entry) => entry.action), ['added', 'removed']);
+      assert.equal(mail.length, mailCount + 1);
     });
     await t.test('inactive accounts can still be removed from the advising roster', async () => {
       await AdvisorMembership.create({ advisor: inactiveAdvisor._id, status: 'active', history: [{ action: 'added', performedBy: coordinator._id, performedAt: new Date() }] });
       assert.equal((await request('/remove', { method: 'PATCH', body: { email: inactiveAdvisor.email } })).status, 200);
       assert.equal((await User.findById(inactiveAdvisor._id)).isActive, false);
+    });
+    await t.test('failed mail preserves addition; retry sends once without repeating membership', async () => {
+      failMail = true;
+      const added = await request('', { method: 'POST', body: { email: advisorTwo.email } });
+      assert.equal(added.status, 201);
+      assert.equal(added.body.emailNotification.status, 'failed');
+      let membership = await AdvisorMembership.findOne({ advisor: advisorTwo._id });
+      assert.equal(membership.status, 'active');
+      const historyLength = membership.history.length;
+      const eventId = added.body.emailNotification.id;
+      const messageId = mail.at(-1).messageId;
+      assert.equal((await request('/email-notifications')).body.notifications[0].id, eventId);
+      failMail = false;
+      const mailCount = mail.length;
+      const responses = await Promise.all(Array.from({ length: 3 }, () => request(`/email-notifications/${eventId}/retry`, { method: 'POST' })));
+      assert.deepEqual(responses.map((response) => response.status).sort(), [200, 409, 409]);
+      assert.equal(mail.length, mailCount + 1);
+      assert.equal(mail.at(-1).messageId, messageId);
+      membership = await AdvisorMembership.findOne({ advisor: advisorTwo._id });
+      assert.equal(membership.history.length, historyLength);
+      assert.equal(membership.history.id(eventId).email.status, 'sent');
+      assert.equal(membership.history.id(eventId).email.attempts, 2);
+      assert.equal((await request(`/email-notifications/${eventId}/retry`, { method: 'POST' })).status, 409);
+      assert.equal((await request('/email-notifications')).body.notifications.length, 0);
+    });
+    await t.test('failed removal email remains retryable after the Advisor leaves the roster', async () => {
+      failMail = true;
+      const removed = await request('/remove', { method: 'PATCH', body: { email: advisorTwo.email } });
+      assert.equal(removed.status, 200);
+      assert.equal(removed.body.emailNotification.status, 'failed');
+      assert.equal((await AdvisorMembership.findOne({ advisor: advisorTwo._id })).status, 'removed');
+      const eventId = removed.body.emailNotification.id;
+      assert.equal((await request('/email-notifications')).body.notifications[0].action, 'removed');
+      failMail = false;
+      const retried = await request(`/email-notifications/${eventId}/retry`, { method: 'POST' });
+      assert.equal(retried.body.notification.status, 'sent');
+      assert.equal((await AdvisorMembership.findOne({ advisor: advisorTwo._id })).status, 'removed');
+      assert.equal((await request('/email-notifications/bad/retry', { method: 'POST' })).status, 404);
+    });
+    await t.test('development recipient override never applies in production', async () => {
+      const previous = { mode: process.env.NODE_ENV, recipient: process.env.ADVISOR_EMAIL_TEST_RECIPIENT };
+      try {
+        const membership = await AdvisorMembership.findOne({ advisor: advisorTwo._id });
+        const entry = membership.history.at(-1);
+        process.env.ADVISOR_EMAIL_TEST_RECIPIENT = 'test-inbox@example.test';
+        process.env.NODE_ENV = 'development';
+        await sendEmail(entry);
+        assert.equal(mail.at(-1).to, 'test-inbox@example.test');
+        process.env.NODE_ENV = 'production';
+        await sendEmail(entry);
+        assert.equal(mail.at(-1).to, advisorTwo.email);
+      } finally {
+        for (const [key, value] of [['NODE_ENV', previous.mode], ['ADVISOR_EMAIL_TEST_RECIPIENT', previous.recipient]]) {
+          if (value === undefined) delete process.env[key]; else process.env[key] = value;
+        }
+      }
     });
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));

@@ -17,8 +17,41 @@ export default function AdvisorsPage({ onSessionExpired }) {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
+  const [emailNotifications, setEmailNotifications] = useState([]);
+  const [emailError, setEmailError] = useState('');
+  const [retryingEmail, setRetryingEmail] = useState(null);
   const normalizedEmail = normalizeEmail(email);
   const isManaging = isAdding || isRemoving;
+
+  async function loadEmailNotifications(signal) {
+    try {
+      const response = await fetch('/api/advisors/email-notifications', { credentials: 'include', signal });
+      if (response.status === 401) return onSessionExpired();
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Membership emails could not be loaded.');
+      setEmailNotifications(result.notifications);
+    } catch (error) {
+      if (error.name !== 'AbortError') setEmailError(error.message);
+    }
+  }
+
+  async function retryMembershipEmail(id) {
+    setRetryingEmail(id);
+    setEmailError('');
+    try {
+      const response = await fetch(`/api/advisors/email-notifications/${id}/retry`, { method: 'POST', credentials: 'include' });
+      if (response.status === 401) return onSessionExpired();
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'The email could not be retried.');
+      if (result.notification.status === 'failed') setEmailError('The email could not be sent. Check the server mail settings and try again.');
+      else setNotice('Membership notification email sent.');
+    } catch (error) {
+      setEmailError(error.message);
+    } finally {
+      await loadEmailNotifications();
+      setRetryingEmail(null);
+    }
+  }
 
   async function loadAdvisors(signal) {
     setLoading(true);
@@ -39,6 +72,7 @@ export default function AdvisorsPage({ onSessionExpired }) {
   useEffect(() => {
     const controller = new AbortController();
     void loadAdvisors(controller.signal);
+    void loadEmailNotifications(controller.signal);
     return () => controller.abort();
   }, []);
 
@@ -107,10 +141,12 @@ export default function AdvisorsPage({ onSessionExpired }) {
       if (response.status === 401) return onSessionExpired();
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || `The advisor could not be ${isRemoving ? 'removed' : 'added'}.`);
-      setNotice(result.message);
+      setNotice(`${result.message}${result.emailNotification?.status === 'sent' ? ' Notification email sent.' : ''}`);
+      setEmailError(result.emailNotification?.status === 'sent' ? '' : 'The membership change was saved, but its notification email could not be sent. Retry it below.');
       setAdvisors((current) => [...current.filter((advisor) => advisor.id !== result.advisor.id), ...(isRemoving ? [] : [result.advisor])]
         .sort((left, right) => left.fullName.localeCompare(right.fullName)));
       closeForm();
+      void loadEmailNotifications();
     } catch (error) {
       setFormError(error.message);
     } finally {
@@ -199,6 +235,32 @@ export default function AdvisorsPage({ onSessionExpired }) {
           </div>
         ) : !listError && <p className="admin-empty">No advisors have been added yet. Use “Add advisor” to add the first one.</p>}
       </>}
+      {!isManaging && (emailNotifications.length > 0 || emailError) && (
+        <section className="advisor-email-section" aria-labelledby="advisor-emails-title">
+          <div className="admin-panel-heading">
+            <h3 id="advisor-emails-title">Membership emails awaiting delivery</h3>
+            <button className="text-button" type="button" onClick={() => { setEmailError(''); void loadEmailNotifications(); }}>Refresh emails</button>
+          </div>
+          {emailError && <p className="form-error" role="alert">{emailError}{' '}
+            <button className="text-button" type="button" onClick={() => { setEmailError(''); void loadEmailNotifications(); }}>Refresh</button>
+          </p>}
+          {emailNotifications.length > 0 && <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead><tr><th>Advisor</th><th>GUC email</th><th>Change</th><th>Date</th><th>Email status</th><th>Action</th></tr></thead>
+              <tbody>{emailNotifications.map((notification) => <tr key={notification.id}>
+                <th scope="row">{notification.fullName}</th><td>{notification.email}</td>
+                <td>{notification.action === 'added' ? 'Added' : 'Removed'}</td>
+                <td>{new Date(notification.performedAt).toLocaleString()}</td>
+                <td>{notification.status === 'failed' ? 'Failed' : notification.status === 'sending' ? 'Sending' : 'Pending'}</td>
+                <td><button className="table-action" type="button" disabled={!notification.canRetry || Boolean(retryingEmail)}
+                  onClick={() => void retryMembershipEmail(notification.id)}>
+                  {retryingEmail === notification.id ? 'Sending…' : 'Retry email'}
+                </button></td>
+              </tr>)}</tbody>
+            </table>
+          </div>}
+        </section>
+      )}
     </div>
   );
 }
