@@ -1,5 +1,5 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
-import nodemailer from 'nodemailer';
+import { createMailTransport } from './mailTransport.js';
 import PasswordResetChallenge from '../models/PasswordResetChallenge.js';
 
 const OTP_TTL_MS = 10 * 60 * 1000;
@@ -10,23 +10,6 @@ function digestOtp(code) {
   if (!secret) throw new Error('OTP_SECRET or SESSION_SECRET must be configured.');
 
   return createHmac('sha256', secret).update(code).digest('hex');
-}
-
-function createTransporter() {
-  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM } = process.env;
-  if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASS || !MAIL_FROM) {
-    throw new Error('SMTP settings are incomplete.');
-  }
-
-  return nodemailer.createTransport({
-    host: SMTP_HOST,
-    port: Number(SMTP_PORT),
-    secure: process.env.SMTP_SECURE === 'true',
-    auth: {
-      user: SMTP_USER,
-      pass: SMTP_PASS,
-    },
-  });
 }
 
 function getRecipient(user) {
@@ -49,7 +32,7 @@ export async function sendPasswordOtp(user, purpose = 'password_reset') {
   });
 
   try {
-    await createTransporter().sendMail({
+    await createMailTransport().sendMail({
       from: process.env.MAIL_FROM,
       to: getRecipient(user),
       subject: purpose === 'password_reset' ? 'Password reset code' : 'Password change code',
@@ -88,5 +71,5 @@ export async function verifyAndConsumePasswordOtp(userId, purpose, code) {
 }
 
 export async function verifyEmailTransport() {
-  await createTransporter().verify();
+  await createMailTransport().verify();
 }

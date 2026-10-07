@@ -5,6 +5,7 @@ import StudentsPage from './StudentsPage.jsx';
 import './admin.css';
 import CourseOfferingsPage from './CourseOfferingsPage.jsx';
 import StandardSchedulesPage from './StandardSchedulesPage.jsx';
+import AdvisorsPage from './AdvisorsPage.jsx';
 
 export default function AdminArea({
   userRole,
@@ -31,7 +32,7 @@ export default function AdminArea({
           },
           {
             id: 'course-offerings',
-            label: 'Course Offerings',
+            label: 'Course offerings',
             Component: CourseOfferingsPage,
           },
         ]
@@ -40,6 +41,11 @@ export default function AdminArea({
             id: 'students',
             label: 'Student directory',
             Component: StudentsPage,
+          },
+          {
+            id: 'advisors',
+            label: 'Advisors',
+            Component: AdvisorsPage,
           },
           {
             id: 'standard-schedules',
@@ -86,7 +92,9 @@ export default function AdminArea({
         ))}
       </nav>
 
-      <Component onSessionExpired={onSessionExpired} />
+      <div className="admin-section" key={activeSection.id}>
+        <Component onSessionExpired={onSessionExpired} userRole={userRole} />
+      </div>
     </section>
   );
 }

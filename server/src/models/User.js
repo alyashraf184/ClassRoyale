@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { ADVISING_REASONS } from './advisingReasons.js';
 
 export const USER_ROLES = [
   'normal_student',
@@ -36,12 +37,36 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    advisorAssignmentVersion: { type: Number, default: 0 },
+    advisorAssignmentHistory: {
+      type: [{
+        previousAdvisor: {
+          id: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+          fullName: String,
+          email: String,
+        },
+        assignedAdvisor: {
+          id: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+          fullName: String,
+          email: String,
+        },
+        performedBy: {
+          id: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+          fullName: String,
+          email: String,
+          role: String,
+        },
+        performedAt: { type: Date, required: true },
+      }],
+      default: [],
+    },
     studentProfile: {
       studentId: { type: String, trim: true },
       studentType: { type: String, trim: true },
       major: { type: String, trim: true },
       currentSemester: { type: String, trim: true },
       academicStanding: { type: String, trim: true },
+      advisingReasons: { type: [{ type: String, enum: Object.keys(ADVISING_REASONS) }], default: undefined },
       assignedAdvisor: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',

@@ -69,7 +69,7 @@ export default function StudentSchedulePage({ onBack, onSessionExpired }) {
     <section className="student-schedule-page" aria-labelledby="schedule-title">
       <div className="page-heading-row no-print">
         <div>
-          <p className="eyebrow">REQUIREMENTS 32 · 33 · 49</p>
+          <p className="eyebrow">MY SCHEDULE</p>
           <h1 id="schedule-title">My processed schedule</h1>
           <p>{data.student.fullName} · {data.student.studentId || 'Student'} · {schedule.groupNumber ? `Group ${schedule.groupNumber}` : ''}</p>
         </div>
@@ -93,7 +93,7 @@ export default function StudentSchedulePage({ onBack, onSessionExpired }) {
 
       <section className="registered-courses-section" aria-labelledby="registered-courses-title">
         <div className="section-heading">
-          <div><p className="eyebrow">REQUIREMENT 32</p><h2 id="registered-courses-title">Registered courses</h2></div>
+          <div><p className="eyebrow">COURSE REGISTRATION</p><h2 id="registered-courses-title">Registered courses</h2></div>
         </div>
         <div className="schedule-table-wrap">
           <table className="schedule-table">
@@ -117,7 +117,7 @@ export default function StudentSchedulePage({ onBack, onSessionExpired }) {
 
       <section className="course-details-section" aria-labelledby="course-details-title">
         <div className="section-heading">
-          <div><p className="eyebrow">REQUIREMENT 33</p><h2 id="course-details-title">Course details</h2></div>
+          <div><p className="eyebrow">COURSE INFORMATION</p><h2 id="course-details-title">Course details</h2></div>
           <label className="course-picker">Select a registered course
             <select value={selectedCourse?.courseCode || ''} onChange={(event) => setSelectedCourseCode(event.target.value)}>
               {schedule.courses.map((course) => <option key={course.courseCode} value={course.courseCode}>{course.courseCode} — {course.courseName}</option>)}

@@ -37,6 +37,8 @@ MERN application for the GUC University Schedule Management System. Current Spri
 
 In PowerShell, use `npm.cmd` instead of `npm` if script execution policy blocks `npm.ps1`.
 
+If Atlas startup fails with `querySrv ECONNREFUSED`, the DNS resolver is refusing the cluster lookup. Set `DNS_SERVERS=1.1.1.1,8.8.8.8` in `server/.env` to use those resolvers for the API's DNS queries, then restart `npm run dev`. Omit this setting to use your system DNS (or use your network's approved DNS server addresses).
+
 ## Local test accounts
 
 With MongoDB running, set a temporary development password and seed the test users from the project root:
@@ -59,6 +61,68 @@ Authentication endpoints include `POST /api/auth/login`, `POST /api/auth/logout`
 Signed-in users can open their own profile from the account menu. `GET /api/profile/me` resolves the profile only from the current session. Student fields live under `studentProfile`; non-student profiles omit those fields. To populate the existing local demo students without changing their passwords, run `npm.cmd run seed:profiles --workspace=server`.
 
 Signed-in users can open recent notifications from the bell or view all notifications on the notifications page. `GET /api/notifications?limit=5` returns the recent list; `GET /api/notifications` returns all of the signed-in user's notifications; `PATCH /api/notifications/:notificationId/read-state` changes one notification's read state. Notification queries and updates are scoped to the active session. Seed local demo notifications with `npm.cmd run seed:notifications --workspace=server`; this command preserves existing read states.
+
+## Advisor membership (requirements 11–13)
+
+Coordinators can open **Administration → Advisors**, between Student directory and Standard schedules, and choose **Add advisor**. Enter an existing Advisor's `@guc.edu.eg` email; the stored full name appears automatically before adding. Unknown accounts, incorrect roles, inactive accounts and duplicate memberships cannot be added. Accounts and credentials must already exist; this flow does not create login accounts.
+
+The Coordinator-only API exposes `GET /api/advisors`, `GET /api/advisors/lookup?email=...`, `POST /api/advisors`, and `PATCH /api/advisors/remove`. Both mutations accept `{ "email": "advisor@guc.edu.eg" }`. Membership lives in `advisor_memberships`, separately from account activation, and records each adding/removing Coordinator and time. Existing Advisor accounts and seeded assignments do not automatically become roster memberships; add them through this flow.
+
+Choose **Remove by email**, or **Remove** on an Advisor's row, to look up their name and confirm removal. The confirmation shows their assigned advising-student count. Removal retains the account, role, current student references, schedules and historical actions; the Coordinator can reassign those students separately in Student directory. It removes the Advisor from the active roster and blocks Advisor actions protected by the shared `requireRole('advisor', ...)` guard. Login and personal account access remain governed by account activation. Re-adding restores membership without erasing earlier entries. Inactive accounts can also be removed.
+
+Every successful addition or removal sends the Advisor a membership email using the existing SMTP configuration. Delivery status is stored in the same history entry as the membership change. A mail failure does not undo the change: **Membership emails awaiting delivery** displays pending/failed messages, including removal messages, with **Retry email** and **Refresh emails** actions. Coordinator-only endpoints are `GET /api/advisors/email-notifications` and `POST /api/advisors/email-notifications/:eventId/retry`. Already-sent emails and duplicate membership requests do not send again; concurrent retry attempts share an atomic delivery claim. After an interrupted send, a claim can be retried after one minute. Retries are explicit, not a background job. SMTP acceptance is recorded as sent; it does not prove inbox delivery, and a process interruption after SMTP acceptance but before saving can require a resend with the same Message-ID.
+
+For local tests with fake GUC addresses, set `ADVISOR_EMAIL_TEST_RECIPIENT=your-test-inbox@example.com` in your private `server/.env` and restart the server. It redirects membership emails only in development; production always sends to the Advisor's GUC email. `OTP_TEST_RECIPIENT` continues to affect password emails only. Without the membership override, membership mail goes to the Advisor's registered GUC address. Automated tests capture mail without contacting an SMTP server.
+
+Run `npm.cmd run test:advisors --workspace=server` with local MongoDB on port 27017. The integration tests create and remove a uniquely named temporary database; they do not load `server/.env` or modify the application database.
+
+## Advisor assignment (requirement 14)
+
+As a Coordinator, open **Administration → Student directory → View** on an Advising Student. **Advisor assignment** displays the current Advisor's name and email, lets you select an active account on the advising roster, and provides **Assign advisor** or **Reassign advisor**. Add eligible Advisors through the Advisors tab first. Normal Students and Administrators do not receive assignment controls. The directory's Advisor column updates after saving.
+
+Assignment history records the previous Advisor, new Advisor, acting Coordinator and timestamp, with name/email snapshots. Updating the current Advisor and appending history are one atomic student-document update. Only `studentProfile.assignedAdvisor` changes within the profile: schedules, workflow state, requests, plans and historical authorship are preserved. Existing profile views resolve the new Advisor automatically. Legacy assignments are supported; their previous Advisor is recorded on the first change, but earlier unrecorded dates/actions cannot be reconstructed.
+
+Coordinator-only endpoints are `GET /api/students/:id/advisor-history` (newest first) and `PATCH /api/students/:id/advisor`. The mutation accepts `{ "advisorId": "...", "expectedAdvisorId": null, "expectedAssignmentVersion": 0 }`. Use the current Advisor ID (or null) and version from `GET /api/students/:id`. Conflicting changes return 409; **Reload student details** refreshes the current assignment before trying again. Choosing the same Advisor is a no-op. The shared advisor integration command above also checks assignment permissions, eligibility, preservation, concurrency, legacy records and the student's profile.
+
+## Student views assigned advisor (requirement 15)
+
+As an Advising Student, open the account menu and choose **My profile**. **Student information** displays **Advisor name** and **Advisor GUC email**; the email is a mail link. Unassigned students see **No advisor assigned yet**. Opening the profile fetches the current assignment; use **Refresh profile** to see a Coordinator's reassignment while already viewing the page.
+
+The existing `GET /api/profile/me` endpoint resolves identity from the active session and returns only the current user's profile. Student-supplied IDs cannot select another student's advisor. No additional account, roster membership or assignment history is exposed to the student. The advisor integration tests cover unassigned students, assignment and reassignment details, authentication and session ownership.
+
+## Advisor's advising-student list (requirement 50)
+
+As an Advisor with active advising membership, open **Account menu → Advising students**. The list includes all Advising Students, including other Advisors' students, unassigned students and inactive student accounts; Normal Students are excluded. It shows full name, GUC email, academic student ID (including IDs such as `64-12345`), major, semester, assigned Advisor's name/email, workflow status, blocking step and last update time. **Refresh list** fetches current assignment and workflow data.
+
+`GET /api/advising-students` requires an active Advisor account and active advising membership. It returns a summary only, without credentials, schedules or private plan/history data. Workflow status and blocking step are read from existing workflow fields; this directory does not calculate new transitions or let Advisors overwrite status. Missing status is **Not available**, missing assignment is **Not assigned**, and missing blocking step is **None recorded**. The list does not restrict results to the signed-in Advisor's students. Search, combined filters and opening advising details belong to requirements 51–53.
+
+Run the shared `test:advisors` command to verify directory authorization, cross-Advisor visibility, required fields, missing data, refresh behavior and membership revocation alongside requirements 11–15.
+
+## Advisor searches advising students (requirement 51)
+
+On **Advising students**, enter an academic student ID (for example `64-12345`), full name or GUC email, then click **Search** or press Enter. Partial and case-insensitive matching covers all Advising Students, including students assigned to other Advisors and unassigned students. It never includes Normal Students. Results retain the directory's Advisor and workflow columns; **Refresh list** keeps the applied search. **Clear search** restores the full list. Empty results provide a clear message.
+
+The directory endpoint accepts `?search=...` (up to 200 characters). Blank/whitespace input returns the full list. Search uses the stored academic student ID, not MongoDB's internal ID, and treats regex punctuation as literal text. No strict ID-format restriction is imposed because the workbook's `XX-XXXX` label and `64-12345` example differ. Combined filters and opening advising details remain requirements 52–53.
+
+## Combined advising-student filters (requirement 52)
+
+Choose **Advisor**, **Major**, **Advising reason**, **Schedule status** and/or **Pending-request type**, then click **Apply search and filters**. All active selections and search are combined using AND. The Advisor dropdown supports **My assigned students**, any listed Advisor (including removed Advisors with current assignments), and **Unassigned students**. No selection restricts the list to the signed-in Advisor by default. **Clear search** keeps applied filters; **Clear all search and filters** clears both the search and all filters. Refresh retains applied selections.
+
+`GET /api/advising-students/filter-options` returns options across the full advising population, not just the current results. The directory accepts `advisor` (User ID, `me`, or `unassigned`), `major`, `advisingReason`, `workflowStatus` and `pendingRequestType`. Major and status use exact stored values. Reasons use `studentProfile.advisingReasons`, an array with `probation`, `failed_courses`, `unattended_courses`, `undeclared_major` and/or `transfer`, following requirement 59's comments. Missing reasons are not inferred from academic-standing text.
+
+Pending-request filtering uses the new `AdvisingRequest` summary model in `advising_requests`: `student`, `type`, `status`, `sourceModel`, `sourceId`. Types are `slot_change`, `mandatory_course_removal`, `extra_credit_hours`, `graduation_plan`, and `exit_exam`. Only `status: 'pending'` matches; terminal statuses are `approved`, `rejected`, `withdrawn`, and `expired`. The unique source identity prevents duplicate projections, and each student appears once even with multiple matching requests. Private graduation-plan drafts must not enter this shared projection. No request content or authorship is exposed by the directory.
+
+**Integration dependency:** this repo has no request-creation workflows yet. Their future implementations must upsert this projection from an actual submitted request and update it on every decision/withdrawal/expiry. The reason field must likewise be populated by the academic/advising data producer. Legacy students without these records remain visible in the unfiltered list but cannot match reason/pending-type filters. Missing request data does not establish that a student has no pending requests; consequently there is no inferred “no pending requests” filter. The integration tests supply explicit reason and request records to verify all five filters, combinations, clearing, cross-Advisor access and request lifecycle changes without modifying the application DB.
+
+## Open advising-student details (requirement 53)
+
+On **Advising students**, click **View details** on any result, including a student assigned to another Advisor or an unassigned student. The page shows identity, academic student ID, major, current semester, academic standing, advising reasons, assigned Advisor's name/email, workflow status, blocking step and last update time. When available, the **Last processed schedule** shows the recorded term, processing date, group, courses, credit hours and component slots. It is a processed snapshot, not an unfinished draft or a transcript. Missing data is stated explicitly.
+
+**Back to results** restores the retained list, applied search/filters and unsaved input selections, with scroll position and keyboard focus returned to the student's button. **Refresh details** reloads the selected student. Detail loading uses cancellation when leaving or changing students, and errors preserve the Back action.
+
+`GET /api/advising-students/:id` uses the same active Advisor-account and membership checks as the list and requires an Advising Student target. Access does not depend on current assignment. The response explicitly selects and maps permitted fields, excluding credentials, assignment-change history, request content, private plans and internal schedule metadata. There are no reassignment, status-change or request-decision controls here; their independent authorization rules continue to apply.
+
+The academic-history/transcript, scheduling-preference and graduation-plan modules are not implemented in this checkout. Their future read pages should connect here under their own role, assignment and creator-privacy rules; requirement 53 does not invent their data, credit-hour calculations or bachelor-project eligibility. The shared integration tests verify cross-Advisor opening, prohibited targets and callers, missing information, processed schedules, private-field exclusion, read-only behavior and membership revocation.
 
 ## Password reset
 

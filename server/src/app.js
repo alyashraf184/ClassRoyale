@@ -2,6 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import MongoStore from 'connect-mongo';
 import session from 'express-session';
+import mongoose from 'mongoose';
 import authRoutes from './routes/authRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import profileRoutes from './routes/profileRoutes.js';
@@ -11,6 +12,8 @@ import studentDirectoryRoutes from './routes/studentDirectoryRoutes.js';
 import courseOfferingRoutes from './routes/courseOfferingRoutes.js';
 import standardScheduleRoutes from './routes/standardScheduleRoutes.js';
 import studentScheduleRoutes from './routes/studentScheduleRoutes.js';
+import advisorRoutes from './routes/advisorRoutes.js';
+import advisingStudentRoutes from './routes/advisingStudentRoutes.js';
 
 const app = express();
 
@@ -33,7 +36,7 @@ app.use(session({
   resave: false,
   saveUninitialized: false,
   store: MongoStore.create({
-    mongoUrl: process.env.MONGODB_URI,
+    client: mongoose.connection.getClient(),
     collectionName: 'sessions',
   }),
   cookie: {
@@ -60,4 +63,6 @@ app.use('/api/students', studentDirectoryRoutes);
 app.use('/api/course-offerings', courseOfferingRoutes);
 app.use('/api/standard-schedules', standardScheduleRoutes);
 app.use('/api/student-schedule', studentScheduleRoutes);
+app.use('/api/advisors', advisorRoutes);
+app.use('/api/advising-students', advisingStudentRoutes);
 export default app;

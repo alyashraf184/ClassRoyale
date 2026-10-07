@@ -12,6 +12,16 @@
 .admin-tabs button:hover { color: var(--ink); }
 .admin-tabs button.is-active { color: var(--green); border-bottom-color: var(--green); }
 .admin-tabs button:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+.admin-tabs { overflow-x: auto; }
+.admin-tabs button { flex-shrink: 0; }
+.advisor-form { max-width: 680px; }
+.advisor-remove-button { padding: 10px 16px; min-height: 40px; }
+.advisor-remove-button:disabled { opacity: 0.6; cursor: not-allowed; }
+.advisor-removal-summary { padding: 14px; border: 1px solid #e3b4ad; border-radius: 6px; background: #fbeceb; font-size: 14px; line-height: 1.5; }
+.advisor-email-section { margin-top: 28px; }
+.student-advisor-assignment { margin: 24px 0; padding: 20px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.student-advisor-assignment .submit-button:disabled { cursor: not-allowed; }
+.student-advisor-assignment .submit-button[aria-busy="true"] { cursor: wait; }
 
 .admin-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
 .admin-panel-heading h2 { margin: 0; font: 700 20px/1.3 'Manrope', sans-serif; }

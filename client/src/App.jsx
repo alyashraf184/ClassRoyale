@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell } from 'lucide-react';
 import AdminArea from './admin/AdminArea.jsx';
+import AdvisingStudentsPage from './advising/AdvisingStudentsPage.jsx';
 import StudentSchedulePage from './StudentSchedulePage.jsx';
 
 function roleLabel(role) {
@@ -8,6 +9,10 @@ function roleLabel(role) {
     .split('_')
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ');
+}
+
+function signedInView(user) {
+  return ['administrator', 'coordinator'].includes(user.role) ? 'admin' : 'home';
 }
 
 function notificationDate(value) {
@@ -236,6 +241,7 @@ export default function App() {
         const result = await response.json();
 
         setUser(result.user);
+        setCurrentView(signedInView(result.user));
         setApiAvailable(true);
       } catch (error) {
         if (error.name !== 'AbortError') {
@@ -295,7 +301,7 @@ export default function App() {
       }
 
       setUser(result.user);
-      setCurrentView('home');
+      setCurrentView(signedInView(result.user));
       setPassword('');
       setApiAvailable(true);
     } catch {
@@ -675,6 +681,13 @@ export default function App() {
                   </button>
                 )}
 
+                {user.role === 'advisor' && (
+                  <button type="button" onClick={() => {
+                    if (accountMenuRef.current) accountMenuRef.current.open = false;
+                    setCurrentView('advising-students');
+                  }}>Advising students</button>
+                )}
+
                 {[
                   'administrator',
                   'coordinator',
@@ -721,6 +734,7 @@ export default function App() {
         )}
       </header>
 
+      <div className={`portal-view ${currentView === 'home' ? 'portal-view-home' : ''}`} key={currentView}>
       {currentView === 'admin' &&
       ['administrator', 'coordinator'].includes(
         user?.role
@@ -733,6 +747,11 @@ export default function App() {
             setCurrentView('home');
           }}
         />
+      ) : currentView === 'advising-students' && user?.role === 'advisor' ? (
+        <AdvisingStudentsPage onBack={() => setCurrentView('home')} onSessionExpired={() => {
+          setUser(null);
+          setCurrentView('home');
+        }} />
       ) : currentView === 'schedule' && user ? (
         <StudentSchedulePage
           onBack={() => setCurrentView('home')}
@@ -757,15 +776,18 @@ export default function App() {
               </h1>
             </div>
 
-            <button
-              className="text-button"
-              type="button"
-              onClick={() =>
-                setCurrentView('home')
-              }
-            >
-              Back to overview
-            </button>
+            <div className="profile-heading-actions">
+              <button className="text-button" type="button" disabled={isLoadingProfile} onClick={openProfile}>
+                Refresh profile
+              </button>
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => setCurrentView('home')}
+              >
+                Back to overview
+              </button>
+            </div>
           </div>
 
           {isLoadingProfile ? (
@@ -909,15 +931,31 @@ export default function App() {
                       </dd>
                     </div>
 
-                    <div>
-                      <dt>Assigned advisor</dt>
-
-                      <dd>
-                        {profile.assignedAdvisor
-                          ? `${profile.assignedAdvisor.fullName} · ${profile.assignedAdvisor.email}`
-                          : 'Not assigned'}
-                      </dd>
-                    </div>
+                    {profile.role === 'advising_student' && profile.assignedAdvisor ? (
+                      <>
+                        <div>
+                          <dt>Advisor name</dt>
+                          <dd>{profile.assignedAdvisor.fullName}</dd>
+                        </div>
+                        <div>
+                          <dt>Advisor GUC email</dt>
+                          <dd>
+                            <a className="profile-advisor-email" href={`mailto:${profile.assignedAdvisor.email}`}>
+                              {profile.assignedAdvisor.email}
+                            </a>
+                          </dd>
+                        </div>
+                      </>
+                    ) : (
+                      <div>
+                        <dt>Assigned advisor</dt>
+                        <dd>
+                          {profile.assignedAdvisor
+                            ? `${profile.assignedAdvisor.fullName} · ${profile.assignedAdvisor.email}`
+                            : 'No advisor assigned yet'}
+                        </dd>
+                      </div>
+                    )}
 
                     <div>
                       <dt>Schedule status</dt>
@@ -1409,6 +1447,8 @@ export default function App() {
           </section>
         </section>
       )}
+
+      </div>
 
       <footer className="footer">
         <span>

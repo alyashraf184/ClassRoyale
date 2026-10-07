@@ -103,57 +103,60 @@ export default function CourseOfferingsPage() {
     }
   };
 
-  if (loading) return <p>Loading offerings...</p>;
+  if (loading) return <p className="profile-status" role="status">Loading offerings…</p>;
 
   return (
     <div className="course-offerings-page">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2>Course Offerings</h2>
-        <button onClick={() => setIsCreating(!isCreating)}>
+      <div className="admin-panel-heading">
+        <h2>Course offerings</h2>
+        <button type="button" className="submit-button admin-add-button" onClick={() => setIsCreating(!isCreating)}>
           {isCreating ? 'Cancel' : 'Create New Offering'}
         </button>
       </div>
 
-      {error && <p style={{ color: 'red' }}>{error}</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
 
       {isCreating && (
-        <form onSubmit={handleCreate} style={{ border: '1px solid #ccc', padding: '15px', marginBottom: '20px' }}>
-          <h3>Create Course Offering</h3>
-          <div>
-            <label>Course: </label>
-            <select value={newOffering.course} onChange={e => setNewOffering({...newOffering, course: e.target.value})} required>
+        <form className="admin-form offering-form" onSubmit={handleCreate}>
+          <h3>Create course offering</h3>
+          <div className="admin-form-grid">
+          <div className="admin-field">
+            <label htmlFor="offering-course">Course</label>
+            <select id="offering-course" value={newOffering.course} onChange={e => setNewOffering({...newOffering, course: e.target.value})} required>
               <option value="">Select Course</option>
               {courses.length === 0 && <option disabled>No courses found in database</option>}
               {courses.map(c => <option key={c._id} value={c._id}>{c.code} - {c.name}</option>)}
             </select>
           </div>
-          <div>
-            <label>Term: </label>
-            <select value={newOffering.term} onChange={e => setNewOffering({...newOffering, term: e.target.value})} required>
+          <div className="admin-field">
+            <label htmlFor="offering-term">Term</label>
+            <select id="offering-term" value={newOffering.term} onChange={e => setNewOffering({...newOffering, term: e.target.value})} required>
               <option value="">Select Term</option>
               {terms.length === 0 && <option disabled>No terms found in database</option>}
               {terms.map(t => <option key={t._id} value={t._id}>{t.name}</option>)}
             </select>
           </div>
-          <div>
-            <label>Instructors (comma separated): </label>
-            <input value={newOffering.instructors} onChange={e => setNewOffering({...newOffering, instructors: e.target.value})} required />
+          <div className="admin-field">
+            <label htmlFor="offering-instructors">Instructors (comma separated)</label>
+            <input id="offering-instructors" value={newOffering.instructors} onChange={e => setNewOffering({...newOffering, instructors: e.target.value})} required />
           </div>
-          <div>
-            <label>Eligible Majors (comma separated): </label>
-            <input value={newOffering.eligibleMajors} onChange={e => setNewOffering({...newOffering, eligibleMajors: e.target.value})} required />
+          <div className="admin-field">
+            <label htmlFor="offering-majors">Eligible majors (comma separated)</label>
+            <input id="offering-majors" value={newOffering.eligibleMajors} onChange={e => setNewOffering({...newOffering, eligibleMajors: e.target.value})} required />
           </div>
-          <div>
-            <label>Eligible Semesters (comma separated): </label>
-            <input value={newOffering.eligibleSemesters} onChange={e => setNewOffering({...newOffering, eligibleSemesters: e.target.value})} required />
+          <div className="admin-field">
+            <label htmlFor="offering-semesters">Eligible semesters (comma separated)</label>
+            <input id="offering-semesters" value={newOffering.eligibleSemesters} onChange={e => setNewOffering({...newOffering, eligibleSemesters: e.target.value})} required />
           </div>
-          <button type="submit" style={{ marginTop: '10px' }}>Save Offering</button>
+          </div>
+          <div className="admin-form-actions"><button type="submit" className="submit-button">Save offering</button></div>
         </form>
       )}
 
-      <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '10px' }}>
+      <div className="admin-table-wrap">
+      <table className="admin-table">
         <thead>
-          <tr style={{ borderBottom: '1px solid #ccc', textAlign: 'left' }}>
+          <tr>
             <th>Course</th>
             <th>Term</th>
             <th>Status</th>
@@ -163,22 +166,24 @@ export default function CourseOfferingsPage() {
         </thead>
         <tbody>
           {offerings.map(off => (
-            <tr key={off._id} style={{ borderBottom: '1px solid #eee' }}>
+            <tr key={off._id}>
               <td>{off.course?.code} - {off.course?.name}</td>
               <td>{off.term?.name}</td>
               <td>
-                <span style={{ color: off.isPublished ? 'green' : 'orange' }}>
+                <span className={`status-badge ${off.isPublished ? 'is-published' : 'is-draft'}`}>
                   {off.isPublished ? 'Published' : 'Draft'}
                 </span>
               </td>
               <td>{off.groups?.length || 0} slots</td>
               <td>
-                <button onClick={() => handleTogglePublish(off._id, off.isPublished)}>
+                <div className="table-actions">
+                <button type="button" className="table-action" onClick={() => handleTogglePublish(off._id, off.isPublished)}>
                   {off.isPublished ? 'Unpublish' : 'Publish'}
                 </button>
-                <button onClick={() => handleDelete(off._id)} style={{ marginLeft: '5px', color: 'red' }}>
+                <button type="button" className="table-action table-action-danger" onClick={() => handleDelete(off._id)}>
                   Delete
                 </button>
+                </div>
               </td>
             </tr>
           ))}
@@ -187,6 +192,7 @@ export default function CourseOfferingsPage() {
           )}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

@@ -240,6 +240,9 @@ body {
   letter-spacing: 0;
 }
 .profile-page-heading .text-button { flex: 0 0 auto; margin: 0 0 5px; }
+.profile-heading-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.profile-heading-actions .text-button:disabled { cursor: wait; opacity: 0.65; }
+.profile-advisor-email { color: var(--green); text-underline-offset: 3px; }
 .profile-identity {
   display: grid;
   grid-template-columns: 54px minmax(0, 1fr) auto;
