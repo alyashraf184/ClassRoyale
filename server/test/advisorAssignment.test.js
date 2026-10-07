@@ -10,7 +10,7 @@ import AdvisorMembership from '../src/models/AdvisorMembership.js';
 import studentRouter from '../src/routes/studentDirectoryRoutes.js';
 import profileRouter from '../src/routes/profileRoutes.js';
 
-test('requirement 14: assignment, reassignment and preserved student work', async (t) => {
+test('requirements 14–15: assignment, preserved student work and own advisor details', async (t) => {
   const databaseName = `batates_req14_test_${randomUUID().replaceAll('-', '')}`;
   let server;
   try {
@@ -67,6 +67,19 @@ test('requirement 14: assignment, reassignment and preserved student work', asyn
     const path = `/api/students/${student._id}/advisor`;
     const historyPath = `/api/students/${student._id}/advisor-history`;
     const assignment = (advisor, previous = null, version = 0) => ({ advisorId: String(advisor._id), expectedAdvisorId: previous ? String(previous._id) : null, expectedAssignmentVersion: version });
+    await t.test('requirement 15: own profile requires authentication, handles no advisor and ignores another user ID', async () => {
+      assert.equal((await request('/api/profile/me', { auth: null })).status, 401);
+      const studentCookie = await cookieFor(student);
+      const result = await request(`/api/profile/me?userId=${first._id}&studentId=${normal._id}`, { auth: studentCookie });
+      assert.equal(result.status, 200);
+      assert.equal(result.body.profile.fullName, student.fullName);
+      assert.equal(result.body.profile.assignedAdvisor, null);
+      assert.equal(result.body.profile.passwordHash, undefined);
+      assert.equal(result.body.profile.advisorAssignmentHistory, undefined);
+      assert.equal((await request('/api/profile/me', { auth: await cookieFor(inactiveCoordinator) })).status, 401);
+      const staff = await request('/api/profile/me', { auth: cookie });
+      assert.equal(staff.body.profile.assignedAdvisor, undefined);
+    });
     await t.test('only active Coordinators can assign or inspect history', async () => {
       for (const [auth, expected] of [[null, 401], [await cookieFor(admin), 403], [await cookieFor(first), 403], [await cookieFor(student), 403], [await cookieFor(inactiveCoordinator), 401]]) {
         assert.equal((await request(path, { body: assignment(first), auth })).status, expected);
@@ -99,6 +112,7 @@ test('requirement 14: assignment, reassignment and preserved student work', asyn
       assert.equal(history[0].performedBy.role, 'coordinator');
       assert.ok(Number.isFinite(Date.parse(history[0].performedAt)));
       const profile = await request('/api/profile/me', { auth: await cookieFor(student) });
+      assert.equal(profile.body.profile.assignedAdvisor.fullName, first.fullName);
       assert.equal(profile.body.profile.assignedAdvisor.email, first.email);
       const details = await request(`/api/students/${student._id}`);
       assert.equal(details.body.student.role, 'advising_student');
@@ -115,6 +129,7 @@ test('requirement 14: assignment, reassignment and preserved student work', asyn
       assert.equal(history[0].previousAdvisor.fullName, first.fullName);
       assert.equal(history[0].assignedAdvisor.id, String(second._id));
       const profile = await request('/api/profile/me', { auth: await cookieFor(student) });
+      assert.equal(profile.body.profile.assignedAdvisor.fullName, second.fullName);
       assert.equal(profile.body.profile.assignedAdvisor.email, second.email);
     });
     await t.test('preserves student work, credentials, authors and historical names', async () => {

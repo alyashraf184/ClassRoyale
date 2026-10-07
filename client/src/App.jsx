@@ -757,15 +757,18 @@ export default function App() {
               </h1>
             </div>
 
-            <button
-              className="text-button"
-              type="button"
-              onClick={() =>
-                setCurrentView('home')
-              }
-            >
-              Back to overview
-            </button>
+            <div className="profile-heading-actions">
+              <button className="text-button" type="button" disabled={isLoadingProfile} onClick={openProfile}>
+                Refresh profile
+              </button>
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => setCurrentView('home')}
+              >
+                Back to overview
+              </button>
+            </div>
           </div>
 
           {isLoadingProfile ? (
@@ -909,15 +912,31 @@ export default function App() {
                       </dd>
                     </div>
 
-                    <div>
-                      <dt>Assigned advisor</dt>
-
-                      <dd>
-                        {profile.assignedAdvisor
-                          ? `${profile.assignedAdvisor.fullName} · ${profile.assignedAdvisor.email}`
-                          : 'Not assigned'}
-                      </dd>
-                    </div>
+                    {profile.role === 'advising_student' && profile.assignedAdvisor ? (
+                      <>
+                        <div>
+                          <dt>Advisor name</dt>
+                          <dd>{profile.assignedAdvisor.fullName}</dd>
+                        </div>
+                        <div>
+                          <dt>Advisor GUC email</dt>
+                          <dd>
+                            <a className="profile-advisor-email" href={`mailto:${profile.assignedAdvisor.email}`}>
+                              {profile.assignedAdvisor.email}
+                            </a>
+                          </dd>
+                        </div>
+                      </>
+                    ) : (
+                      <div>
+                        <dt>Assigned advisor</dt>
+                        <dd>
+                          {profile.assignedAdvisor
+                            ? `${profile.assignedAdvisor.fullName} · ${profile.assignedAdvisor.email}`
+                            : 'No advisor assigned yet'}
+                        </dd>
+                      </div>
+                    )}
 
                     <div>
                       <dt>Schedule status</dt>
