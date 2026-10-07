@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { ADVISING_REASONS } from './advisingReasons.js';
 
 export const USER_ROLES = [
   'normal_student',
@@ -65,6 +66,7 @@ const userSchema = new mongoose.Schema(
       major: { type: String, trim: true },
       currentSemester: { type: String, trim: true },
       academicStanding: { type: String, trim: true },
+      advisingReasons: { type: [{ type: String, enum: Object.keys(ADVISING_REASONS) }], default: undefined },
       assignedAdvisor: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',

@@ -1,17 +1,66 @@
 import { Router } from 'express';
 import User from '../models/User.js';
+import mongoose from 'mongoose';
+import AdvisorMembership from '../models/AdvisorMembership.js';
+import AdvisingRequest, { ADVISING_REQUEST_TYPES } from '../models/AdvisingRequest.js';
+import { ADVISING_REASONS } from '../models/advisingReasons.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 
 const router = Router();
+router.use(requireAuth, requireRole('advisor'));
+
+router.get('/filter-options', async (request, response) => {
+  const studentQuery = { role: 'advising_student' };
+  const [assignedIds, memberships, majors, statuses] = await Promise.all([
+    User.distinct('studentProfile.assignedAdvisor', studentQuery),
+    AdvisorMembership.find({ status: 'active' }).select('advisor').lean(),
+    User.distinct('studentProfile.major', studentQuery),
+    User.distinct('studentProfile.scheduleStatus', studentQuery),
+  ]);
+  const ids = [...new Set([...assignedIds, ...memberships.map((entry) => entry.advisor)].filter(Boolean).map(String))];
+  const advisors = await User.find({ _id: { $in: ids }, role: 'advisor' }).select('fullName email').sort({ fullName: 1, _id: 1 }).lean();
+  const options = (values) => values.filter((value) => typeof value === 'string' && value.trim()).sort();
+  const labels = (values) => Object.entries(values).map(([value, label]) => ({ value, label }));
+  response.json({
+    currentAdvisorId: request.authenticatedUserId,
+    advisors: advisors.map((advisor) => ({ id: advisor._id, fullName: advisor.fullName, email: advisor.email })),
+    majors: options(majors), workflowStatuses: options(statuses),
+    advisingReasons: labels(ADVISING_REASONS), pendingRequestTypes: labels(ADVISING_REQUEST_TYPES),
+  });
+});
 
 // Requirement 50 permits any active advising-system Advisor to browse ALL
 // advising students. Assignment constrains some later actions, not this list.
-router.get('/', requireAuth, requireRole('advisor'), async (request, response) => {
+router.get('/', async (request, response) => {
   const { search } = request.query;
   if (search !== undefined && (typeof search !== 'string' || search.length > 200)) {
     return response.status(400).json({ error: 'Enter a search term of at most 200 characters.' });
   }
   const query = { role: 'advising_student' };
+  for (const key of ['advisor', 'major', 'advisingReason', 'workflowStatus', 'pendingRequestType']) {
+    const value = request.query[key];
+    if (value !== undefined && (typeof value !== 'string' || value.length > 200)) {
+      return response.status(400).json({ error: `Invalid ${key} filter.` });
+    }
+  }
+  const filter = (key) => request.query[key]?.trim();
+  const advisor = filter('advisor');
+  if (advisor) {
+    if (advisor === 'unassigned') query['studentProfile.assignedAdvisor'] = null;
+    else if (advisor === 'me') query['studentProfile.assignedAdvisor'] = request.authenticatedUserId;
+    else if (mongoose.isValidObjectId(advisor)) query['studentProfile.assignedAdvisor'] = new mongoose.Types.ObjectId(advisor);
+    else return response.status(400).json({ error: 'Select a valid Advisor filter.' });
+  }
+  if (filter('major')) query['studentProfile.major'] = filter('major');
+  if (filter('workflowStatus')) query['studentProfile.scheduleStatus'] = filter('workflowStatus');
+  if (filter('advisingReason')) {
+    if (!Object.hasOwn(ADVISING_REASONS, filter('advisingReason'))) return response.status(400).json({ error: 'Select a valid advising reason.' });
+    query['studentProfile.advisingReasons'] = filter('advisingReason');
+  }
+  if (filter('pendingRequestType')) {
+    if (!Object.hasOwn(ADVISING_REQUEST_TYPES, filter('pendingRequestType'))) return response.status(400).json({ error: 'Select a valid pending-request type.' });
+    query._id = { $in: await AdvisingRequest.distinct('student', { status: 'pending', type: filter('pendingRequestType') }) };
+  }
   if (search?.trim()) {
     // Treat user input as literal text, never as a regex or MongoDB query.
     const pattern = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');

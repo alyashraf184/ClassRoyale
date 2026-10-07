@@ -8,8 +8,11 @@
 .advising-directory-search { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; margin: 24px 0; }
 .advising-search-field { display: grid; gap: 8px; flex: 1 1 320px; }
 .advising-search-field label { font-size: 13px; font-weight: 700; }
-.advising-search-field input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 4px; font: inherit; }
-.advising-search-field input:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.advising-search-field input, .advising-search-field select { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font: inherit; }
+.advising-search-field input:focus-visible, .advising-search-field select:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.advising-directory-filters { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.advising-directory-filters legend { font-size: 14px; font-weight: 700; padding: 0 6px; }
+.advising-filter-note { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .advising-search-button { min-height: 44px; padding: 10px 24px; border: 0; border-radius: 4px; background: var(--green); color: #fff; font: inherit; cursor: pointer; }
 .advising-search-button:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
 .advising-directory-search .text-button { margin: 0; min-height: 44px; }

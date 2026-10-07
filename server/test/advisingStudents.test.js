@@ -7,14 +7,15 @@ import session from 'express-session';
 import mongoose from 'mongoose';
 import User from '../src/models/User.js';
 import AdvisorMembership from '../src/models/AdvisorMembership.js';
+import AdvisingRequest from '../src/models/AdvisingRequest.js';
 import advisingStudentRouter from '../src/routes/advisingStudentRoutes.js';
 
-test('requirements 50–51 and their comments: browse and search all advising students', async (t) => {
+test('requirements 50–52 and their comments: browse, search and filter all advising students', async (t) => {
   const databaseName = `batates_req50_test_${randomUUID().replaceAll('-', '')}`;
   let server;
   try {
     await mongoose.connect(`mongodb://127.0.0.1:27017/${databaseName}`, { serverSelectionTimeoutMS: 5000 });
-    await Promise.all([User.init(), AdvisorMembership.init()]);
+    await Promise.all([User.init(), AdvisorMembership.init(), AdvisingRequest.init()]);
     const create = (name, role, extra = {}) => User.create({
       fullName: name, email: `${name.toLowerCase().replaceAll(' ', '.')}@guc.edu.eg`, passwordHash: 'private', role, ...extra,
     });
@@ -69,6 +70,61 @@ test('requirements 50–51 and their comments: browse and search all advising st
     const incomplete = await create('Missing Profile Student', 'advising_student');
     const inactiveStudent = await create('Inactive Student', 'advising_student', { isActive: false, studentProfile: { assignedAdvisor: removed._id } });
     const searchList = (value, auth = cookie) => list(auth, `?${new URLSearchParams({ search: value })}`);
+    const filtered = (values, auth = cookie) => list(auth, `?${new URLSearchParams(values)}`);
+    await User.updateOne({ _id: own._id }, { $set: { 'studentProfile.advisingReasons': ['probation', 'unattended_courses'] } });
+    await User.updateOne({ _id: other._id }, { $set: { 'studentProfile.major': 'DMET', 'studentProfile.advisingReasons': ['transfer'] } });
+    // Real request summaries, not guessed from the workflow status; terminal
+    // requests do not match and private drafts cannot enter this shared projection.
+    await AdvisingRequest.create([
+      { student: own._id, type: 'slot_change', status: 'pending', sourceModel: 'SlotChangeRequest', sourceId: new mongoose.Types.ObjectId() },
+      { student: own._id, type: 'slot_change', status: 'pending', sourceModel: 'SlotChangeRequest', sourceId: new mongoose.Types.ObjectId() },
+      { student: other._id, type: 'extra_credit_hours', status: 'pending', sourceModel: 'ExtraHoursRequest', sourceId: new mongoose.Types.ObjectId() },
+      { student: unassigned._id, type: 'slot_change', status: 'approved', sourceModel: 'SlotChangeRequest', sourceId: new mongoose.Types.ObjectId() },
+      { student: normal._id, type: 'slot_change', status: 'pending', sourceModel: 'SlotChangeRequest', sourceId: new mongoose.Types.ObjectId() },
+    ]);
+    await t.test('requirement 52: supports every filter and combines all filters with search', async () => {
+      for (const values of [
+        { advisor: 'me' }, { advisor: String(first._id) }, { major: 'MET' }, { advisingReason: 'probation' },
+        { advisingReason: 'unattended_courses' }, { workflowStatus: 'Change Request Pending' }, { pendingRequestType: 'slot_change' },
+        { search: '64-12345', advisor: 'me', major: 'MET', advisingReason: 'probation', workflowStatus: 'Change Request Pending', pendingRequestType: 'slot_change' },
+      ]) {
+        const result = await filtered(values);
+        assert.equal(result.status, 200);
+        assert.deepEqual(result.body.students.map((row) => row.id), [String(own._id)]);
+      }
+      assert.equal((await filtered({ advisor: 'me', major: 'DMET' })).body.count, 0);
+      assert.equal((await filtered({ advisor: 'me' }, await cookieFor(second))).body.students[0].id, String(other._id));
+      assert.equal((await filtered({ advisor: String(second._id), major: 'DMET', advisingReason: 'transfer', pendingRequestType: 'extra_credit_hours' })).body.students[0].id, String(other._id));
+      assert.equal((await filtered({ advisor: String(removed._id) })).body.students[0].id, String(inactiveStudent._id));
+      assert.equal((await filtered({ advisor: 'unassigned' })).body.count, 2);
+      assert.equal((await filtered({ major: 'M.*' })).body.count, 0);
+      assert.equal((await filtered({ advisor: '', major: '', advisingReason: '', workflowStatus: '', pendingRequestType: '', search: '' })).body.count, 5);
+    });
+    await t.test('pending filters use unresolved records; resolved, withdrawn and unrecorded requests do not match', async () => {
+      assert.equal((await filtered({ pendingRequestType: 'graduation_plan' })).body.count, 0);
+      assert.equal((await filtered({ advisor: 'unassigned', pendingRequestType: 'slot_change' })).body.count, 0);
+      await AdvisingRequest.updateMany({ student: own._id }, { $set: { status: 'withdrawn' } });
+      assert.equal((await filtered({ pendingRequestType: 'slot_change' })).body.count, 0);
+      await AdvisingRequest.updateMany({ student: own._id }, { $set: { status: 'pending' } });
+      await assert.rejects(AdvisingRequest.create({ student: own._id, type: 'graduation_plan', status: 'draft', sourceModel: 'GraduationPlan', sourceId: new mongoose.Types.ObjectId() }));
+    });
+    await t.test('filter options cover all students and other/removed Advisors; malformed filters are rejected', async () => {
+      const optionsResponse = await fetch(`${base}/api/advising-students/filter-options`, { headers: { Cookie: cookie } });
+      assert.equal(optionsResponse.status, 200);
+      const options = await optionsResponse.json();
+      assert.equal(options.currentAdvisorId, String(first._id));
+      assert.ok(options.advisors.some((advisor) => advisor.id === String(second._id)));
+      assert.ok(options.advisors.some((advisor) => advisor.id === String(removed._id)));
+      assert.deepEqual(options.majors, ['DMET', 'MET']);
+      assert.ok(options.workflowStatuses.includes('Processed'));
+      assert.equal(options.advisingReasons.length, 5);
+      assert.equal(options.pendingRequestTypes.length, 5);
+      for (const query of ['?advisor=bad', '?major=MET&major=DMET', '?advisingReason=unknown', '?pendingRequestType=unknown', `?workflowStatus=${'x'.repeat(201)}`]) {
+        assert.equal((await list(cookie, query)).status, 400);
+      }
+      const denied = await fetch(`${base}/api/advising-students/filter-options`, { headers: { Cookie: await cookieFor(normal) } });
+      assert.equal(denied.status, 403);
+    });
     await t.test('requirement 51: searches academic ID, full name and email with partial, case-insensitive matching', async () => {
       for (const term of ['64-12345', '12345', '  aLpHa StUdEnT  ', 'ALPHA.STUDENT@GUC.EDU.EG', 'alpha.student']) {
         const result = await searchList(term);
@@ -117,7 +173,7 @@ test('requirements 50–51 and their comments: browse and search all advising st
       assert.equal(row.studentId, '64-12345');
       assert.equal(row.workflowStatus, 'Change Request Pending');
       assert.equal(row.blockingStep, 'Advisor review');
-      assert.equal(row.lastUpdated, own.updatedAt.toISOString());
+      assert.equal(row.lastUpdated, (await User.findById(own._id)).updatedAt.toISOString());
       assert.deepEqual(row.assignedAdvisor, { id: String(first._id), fullName: first.fullName, email: first.email });
       assert.deepEqual(Object.keys(row).sort(), ['id', 'fullName', 'email', 'studentId', 'major', 'currentSemester', 'assignedAdvisor', 'workflowStatus', 'blockingStep', 'lastUpdated'].sort());
       assert.equal(row.passwordHash, undefined);
@@ -125,7 +181,7 @@ test('requirements 50–51 and their comments: browse and search all advising st
       assert.equal(row.advisorAssignmentHistory, undefined);
       const before = await User.findById(own._id).lean();
       // Supplied workflow data cannot overwrite system state through this read endpoint.
-      assert.equal((await list(cookie, '?workflowStatus=Processed')).body.count, 5);
+      assert.equal((await list(cookie, '?workflowStatus=Processed')).body.count, 1);
       assert.deepEqual(await User.findById(own._id).lean(), before);
     });
     await t.test('refresh exposes reassignment and source workflow updates', async () => {
