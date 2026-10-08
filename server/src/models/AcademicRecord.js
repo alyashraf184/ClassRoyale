@@ -1,6 +1,9 @@
 import mongoose from 'mongoose';
 
-export const ACADEMIC_RECORD_STATUSES = ['completed', 'current'];
+// Requirement 61 added 'unattended': the student was registered for the course in a past
+// term but did not attend it. It has no grade and must say which term it was.
+export const ACADEMIC_RECORD_STATUSES = ['completed', 'current', 'unattended'];
+const TERM_NAME_PATTERN = /^\s*(winter|spring|summer)\s+\d{4}\s*$/i;
 // GUC grade scale: 0.7 is the best grade and 5.0 the worst.
 export const GRADE_MIN = 0.7;
 export const GRADE_MAX = 5.0;
@@ -29,9 +32,15 @@ const schema = new mongoose.Schema({
     required: [function gradeRequired() { return this.status === 'completed'; }, 'A completed course needs a grade.'],
     validate: {
       validator(value) { return value == null || this.status === 'completed'; },
-      message: 'A current course cannot have a grade yet.',
+      message: 'Only a completed course can have a grade.',
     },
   },
 }, { timestamps: true, collection: 'academic_records' });
 schema.index({ student: 1, status: 1 });
+// An unattended course is placed in time by its term: a Term reference or a "Season Year" name.
+schema.pre('validate', function requireTermWhenUnattended() {
+  if (this.status === 'unattended' && !this.term && !TERM_NAME_PATTERN.test(this.termName ?? '')) {
+    this.invalidate('termName', 'An unattended course needs its term, as a term reference or a name such as "Winter 2025".');
+  }
+});
 export default mongoose.model('AcademicRecord', schema);

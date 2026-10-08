@@ -2,6 +2,7 @@ import 'dotenv/config';
 import mongoose from 'mongoose';
 import AcademicRecord from '../models/AcademicRecord.js';
 import Course from '../models/Course.js';
+import MandatoryCourseRemoval from '../models/MandatoryCourseRemoval.js';
 import Term from '../models/Term.js';
 import User from '../models/User.js';
 
@@ -23,6 +24,10 @@ const demoCourses = [
   { code: 'CSEN 601', name: 'Computer System Architecture', creditHours: 6, recommendedSemester: 6, offeringSeasons: ['Spring'], prerequisites: [] },
   { code: 'CSEN 603', name: 'Software Engineering', creditHours: 5, recommendedSemester: 6, offeringSeasons: ['Spring'], prerequisites: ['CSEN 501'] },
   { code: 'CSEN 701', name: 'Embedded Systems', creditHours: 5, recommendedSemester: 7, offeringSeasons: ['Winter'], prerequisites: ['CSEN 601'] },
+  // Requirement 61: courses for the mandatory-course candidate examples below.
+  { code: 'CHEM 102', name: 'Engineering Chemistry', creditHours: 4, recommendedSemester: 1, offeringSeasons: ['Winter'], prerequisites: [] },
+  { code: 'PHYS 202', name: 'Physics II', creditHours: 5, recommendedSemester: 2, offeringSeasons: ['Spring'], prerequisites: ['PHYS 101'] },
+  { code: 'ELCT 201', name: 'Digital Logic Design', creditHours: 6, recommendedSemester: 3, offeringSeasons: ['Winter'], prerequisites: [] },
 ];
 
 // MATH 103 is failed once (grade above 4.0) and passed on the retake.
@@ -42,7 +47,15 @@ const demoRecords = [
   { code: 'CSEN 403', termName: 'Spring 2025', status: 'completed', grade: 3.7, examPeriod: 'second_makeup' },
   { code: 'CSEN 501', termName: 'Winter 2025', status: 'current' },
   { code: 'CSEN 503', termName: 'Winter 2025', status: 'current' },
+  // Requirement 61: PHYS 202 is failed and never passed, and ELCT 201 was not attended, so
+  // both are mandatory. CHEM 102 is failed too, but its removal is approved below.
+  // MATH 103 (failed, then passed) and CSEN 403 (passed in a makeup) are not candidates.
+  { code: 'PHYS 202', termName: 'Spring 2024', status: 'completed', grade: 5.0 },
+  { code: 'ELCT 201', termName: 'Winter 2024', status: 'unattended' },
+  { code: 'CHEM 102', termName: 'Winter 2023', status: 'completed', grade: 4.7 },
 ];
+
+const DEMO_REMOVAL = { code: 'CHEM 102', approverEmail: 'test.coordinator@guc.edu.eg', reason: 'Replaced by another course in the updated study plan.' };
 
 async function seedAcademicHistory() {
   if (process.env.NODE_ENV === 'production') {
@@ -91,6 +104,21 @@ async function seedAcademicHistory() {
     }
 
     console.log(`Created ${courseCount} demo course(s) and ${recordCount} academic record(s); existing courses and records were preserved.`);
+
+    // One approved mandatory-course removal. A decision that already exists for this student
+    // and course, approved or revoked, is left as it is.
+    const removalCourse = await Course.findOne({ code: DEMO_REMOVAL.code }).select('code');
+    const approver = await User.findOne({ email: DEMO_REMOVAL.approverEmail, role: 'coordinator' }).select('fullName role');
+    if (!approver) {
+      console.log(`${DEMO_REMOVAL.approverEmail} was not found; the demo removal approval was skipped.`);
+    } else if (!await MandatoryCourseRemoval.exists({ student: student._id, course: removalCourse._id })) {
+      await MandatoryCourseRemoval.create({
+        student: student._id, course: removalCourse._id, courseCode: removalCourse.code, status: 'approved',
+        approvedBy: { user: approver._id, fullName: approver.fullName, role: approver.role },
+        approvedAt: new Date(), reason: DEMO_REMOVAL.reason,
+      });
+      console.log(`Recorded an approved mandatory-course removal for ${removalCourse.code}.`);
+    }
   } finally {
     await mongoose.disconnect();
   }

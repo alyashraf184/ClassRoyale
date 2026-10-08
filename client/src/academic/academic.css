@@ -26,3 +26,9 @@
   .transcript-page :is(.advising-directory-table-wrap, .transcript-totals) { break-inside: avoid; }
   .transcript-page .transcript-makeup-heading { break-after: avoid; }
 }
+
+/* Mandatory-course candidates (requirement 61). */
+.mandatory-rule { max-width: 85ch; margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: var(--radius-control); background: var(--surface-soft); color: var(--ink); font-size: 14px; line-height: 1.6; }
+.mandatory-totals { margin: 0; font-size: 16px; font-weight: 700; }
+.mandatory-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.advising-directory-table td.mandatory-reason { white-space: normal; min-width: 220px; }

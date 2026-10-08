@@ -16,6 +16,7 @@ import advisorRoutes from './routes/advisorRoutes.js';
 import advisingStudentRoutes from './routes/advisingStudentRoutes.js';
 import academicHistoryRoutes from './routes/academicHistoryRoutes.js';
 import schedulingPreferenceRoutes from './routes/schedulingPreferenceRoutes.js';
+import mandatoryCandidateRoutes from './routes/mandatoryCandidateRoutes.js';
 
 const app = express();
 
@@ -69,4 +70,5 @@ app.use('/api/advisors', advisorRoutes);
 app.use('/api/advising-students', advisingStudentRoutes);
 app.use('/api/academic-history', academicHistoryRoutes);
 app.use('/api/scheduling-preferences', schedulingPreferenceRoutes);
+app.use('/api/mandatory-candidates', mandatoryCandidateRoutes);
 export default app;

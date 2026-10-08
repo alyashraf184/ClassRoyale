@@ -159,6 +159,19 @@ function recordSeason(record) {
   return { season: match[1].charAt(0).toUpperCase() + match[1].slice(1).toLowerCase(), year: Number(match[2]) };
 }
 
+const EXAM_PERIOD_ORDER = { regular: 0, first_makeup: 1, second_makeup: 2 };
+
+// Requirement 61: a sortable position in time for one record, or null when its season and
+// year cannot be determined. Order follows the academic-year rule above (Winter, then Spring,
+// then Summer), and within one term a makeup exam comes after the exam it makes up for.
+// The record's `term` must be populated with `season` and `year` when it has one.
+export function termOrderOf(record) {
+  const term = recordSeason(record);
+  if (!term) return null;
+  const startYear = term.season === 'Winter' ? term.year : term.year - 1;
+  return startYear * 100 + TRANSCRIPT_SEASONS.indexOf(term.season) * 10 + (EXAM_PERIOD_ORDER[record.examPeriod] ?? 0);
+}
+
 // Only completed records reach a transcript; current courses have no result yet.
 async function loadTranscriptRecords(studentId) {
   if (!mongoose.isValidObjectId(studentId)) return null;

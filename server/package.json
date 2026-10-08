@@ -16,7 +16,8 @@
     "test:transcript-pdf": "node --test test/transcriptPdf.test.js",
     "seed:scheduling-preferences": "node src/scripts/seedSchedulingPreferences.js",
     "test:scheduling-preferences": "node --test test/schedulingPreferences.test.js",
-    "test:staff-scheduling-preferences": "node --test test/staffSchedulingPreferences.test.js"
+    "test:staff-scheduling-preferences": "node --test test/staffSchedulingPreferences.test.js",
+    "test:mandatory-candidates": "node --test test/mandatoryCandidates.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

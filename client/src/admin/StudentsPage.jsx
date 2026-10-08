@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import StudentAdvisorAssignment from './StudentAdvisorAssignment.jsx';
 import AcademicHistoryView from '../academic/AcademicHistoryView.jsx';
 import StudentPreferencesPanel from '../preferences/StudentPreferencesPanel.jsx';
+import MandatoryCandidatesPanel from '../academic/MandatoryCandidatesPanel.jsx';
 
 export default function StudentsPage({ onSessionExpired, userRole }) {
   const [students, setStudents] = useState([]);
@@ -14,6 +15,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   const [error, setError] = useState('');
   const [historyStudentId, setHistoryStudentId] = useState(null);
   const [preferencesStudentId, setPreferencesStudentId] = useState(null);
+  const [candidatesStudentId, setCandidatesStudentId] = useState(null);
 
   async function loadStudents() {
     setLoading(true);
@@ -92,6 +94,19 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   useEffect(() => {
     loadStudents();
   }, []);
+
+  if (candidatesStudentId && userRole === 'coordinator') {
+    return (
+      <section className="student-directory">
+        <MandatoryCandidatesPanel
+          studentId={candidatesStudentId}
+          backLabel="Back to student directory"
+          onBack={() => setCandidatesStudentId(null)}
+          onSessionExpired={onSessionExpired}
+        />
+      </section>
+    );
+  }
 
   if (preferencesStudentId && userRole === 'coordinator') {
     return (
@@ -264,6 +279,16 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
               onClick={() => setPreferencesStudentId(selectedStudent.id)}
             >
               View scheduling preferences
+            </button>
+          )}
+
+          {userRole === 'coordinator' && selectedStudent.role === 'advising_student' && (
+            <button
+              className="admin-secondary-button"
+              type="button"
+              onClick={() => setCandidatesStudentId(selectedStudent.id)}
+            >
+              View mandatory-course candidates
             </button>
           )}
 
