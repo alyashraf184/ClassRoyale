@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import StudentAdvisorAssignment from './StudentAdvisorAssignment.jsx';
 import AcademicHistoryView from '../academic/AcademicHistoryView.jsx';
+import StudentPreferencesPanel from '../preferences/StudentPreferencesPanel.jsx';
 
 export default function StudentsPage({ onSessionExpired, userRole }) {
   const [students, setStudents] = useState([]);
@@ -12,6 +13,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [historyStudentId, setHistoryStudentId] = useState(null);
+  const [preferencesStudentId, setPreferencesStudentId] = useState(null);
 
   async function loadStudents() {
     setLoading(true);
@@ -90,6 +92,19 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   useEffect(() => {
     loadStudents();
   }, []);
+
+  if (preferencesStudentId && userRole === 'coordinator') {
+    return (
+      <section className="student-directory">
+        <StudentPreferencesPanel
+          studentId={preferencesStudentId}
+          backLabel="Back to student directory"
+          onBack={() => setPreferencesStudentId(null)}
+          onSessionExpired={onSessionExpired}
+        />
+      </section>
+    );
+  }
 
   if (historyStudentId && userRole === 'coordinator') {
     return (
@@ -239,6 +254,16 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
               onClick={() => setHistoryStudentId(selectedStudent.id)}
             >
               View academic history
+            </button>
+          )}
+
+          {userRole === 'coordinator' && selectedStudent.role === 'advising_student' && (
+            <button
+              className="admin-secondary-button"
+              type="button"
+              onClick={() => setPreferencesStudentId(selectedStudent.id)}
+            >
+              View scheduling preferences
             </button>
           )}
 

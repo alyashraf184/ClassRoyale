@@ -18,3 +18,9 @@
 .preferences-save { display: grid; justify-items: start; gap: 12px; margin-top: 24px; }
 .preferences-save .advising-directory-error p, .preferences-save .admin-notice { margin: 0; }
 .preferences-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Staff read-only view (requirement 58). */
+.student-directory .staff-preferences-panel { padding: 0; }
+.staff-preferences-panel .preferences-list { margin-top: 20px; }
+.preferences-unavailable { background: #fbf1dd; color: #805b17; white-space: nowrap; }
+.preferences-note-text { margin: 0; max-width: 85ch; font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }

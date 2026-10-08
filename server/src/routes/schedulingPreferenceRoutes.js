@@ -6,35 +6,20 @@ import '../models/Course.js';
 import SchedulingPreference, { PREFERENCE_DAYS, PREFERENCE_GROUP_TYPES } from '../models/SchedulingPreference.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { cairoToday, hasTermEnded, isAdvisingOpen } from '../services/advisingDeadlineService.js';
+import { preferenceSummary } from '../services/schedulingPreferenceSerializer.js';
 import { validateSchedulingPreferences } from '../validation/schedulingPreferenceValidation.js';
+import { createStaffSchedulingPreferenceRouter } from './staffSchedulingPreferenceRoutes.js';
 
 // `now` is injectable so the deadline rule can be tested at exact moments.
 export function createSchedulingPreferenceRouter({ now = () => new Date() } = {}) {
 const router = Router();
+// Requirement 58: read-only staff routes. Mounted before the student-only guard below; that
+// router authorises Advisors and Coordinators itself and never falls through to these routes.
+router.use('/students', createStaffSchedulingPreferenceRouter({ now }));
+
 // Requirement 57: Advising Students only, and always the session user. No route accepts
 // a student id, so another student's preferences cannot be read or written.
 router.use(requireAuth, requireRole('advising_student'));
-
-function preferenceSummary(preference) {
-  return {
-    items: [...(preference.items ?? [])].sort((left, right) => left.rank - right.rank).map((item) => ({
-      type: item.type,
-      rank: item.rank,
-      day: item.day ?? null,
-      startTime: item.startTime ?? null,
-      endTime: item.endTime ?? null,
-      courseOffering: item.courseOffering ?? null,
-      groupType: item.groupType ?? null,
-      groupNumber: item.groupNumber ?? null,
-      courseCode: item.courseCode ?? null,
-      courseName: item.courseName ?? null,
-    })),
-    note: preference.note ?? '',
-    version: preference.version ?? 0,
-    submittedAt: preference.submittedAt ?? null,
-    updatedAt: preference.updatedAt ?? null,
-  };
-}
 
 // Unknown ids, unknown terms and terms that have already ended all read as "not found".
 async function findCurrentTerm(termId) {
