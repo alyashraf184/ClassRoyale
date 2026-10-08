@@ -12,7 +12,8 @@
     "seed:notifications": "node src/scripts/seedNotifications.js",
     "seed:academic-history": "node src/scripts/seedAcademicHistory.js",
     "test:academic-history": "node --test test/academicHistory.test.js",
-    "test:transcripts": "node --test test/transcripts.test.js"
+    "test:transcripts": "node --test test/transcripts.test.js",
+    "test:transcript-pdf": "node --test test/transcriptPdf.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
@@ -23,6 +24,7 @@
     "express-rate-limit": "^8.7.0",
     "express-session": "^1.19.0",
     "mongoose": "^8.18.1",
-    "nodemailer": "^10.0.13"
+    "nodemailer": "^10.0.13",
+    "pdfkit": "^0.20.2"
   }
 }

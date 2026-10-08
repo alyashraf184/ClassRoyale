@@ -36,6 +36,36 @@ export default function TranscriptView({ baseEndpoint, onBack, onSessionExpired 
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const heading = useRef(null);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
+
+  // Requirement 56: the server renders the displayed transcript as a PDF.
+  async function downloadPdf() {
+    const year = transcript.academicYear;
+    setDownloading(true);
+    setDownloadError('');
+    try {
+      const response = await fetch(`${baseEndpoint}/${encodeURIComponent(year)}/pdf`, { credentials: 'include' });
+      if (response.status === 401) { onSessionExpired(); return; }
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || 'Unable to download this transcript.');
+      }
+      const filename = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '')?.[1] || `transcript-${year}.pdf`;
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (failure) {
+      setDownloadError(failure.message);
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   useEffect(() => { heading.current?.focus(); }, [baseEndpoint]);
   useEffect(() => {
@@ -82,15 +112,19 @@ export default function TranscriptView({ baseEndpoint, onBack, onSessionExpired 
         </div>
         <div className="advising-directory-actions no-print">
           <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
-          <button className="text-button" type="button" disabled={loading || !transcript} onClick={() => window.print()}>Download / print</button>
+          <button className="text-button" type="button" disabled={loading || !transcript} onClick={() => window.print()}>Print</button>
           <button className="text-button" type="button" onClick={onBack}>Back to academic history</button>
         </div>
       </div>
-      {years.length > 0 && <div className="advising-search-field transcript-year-picker no-print">
-        <label htmlFor="transcript-academic-year">Academic year</label>
-        <select id="transcript-academic-year" value={years.includes(selectedYear) ? selectedYear : years[0]} disabled={loading} onChange={(event) => setSelectedYear(event.target.value)}>
-          {years.map((year) => <option key={year} value={year}>{year}</option>)}
-        </select>
+      {years.length > 0 && <div className="transcript-toolbar no-print">
+        <div className="advising-search-field transcript-year-picker">
+          <label htmlFor="transcript-academic-year">Academic year</label>
+          <select id="transcript-academic-year" value={years.includes(selectedYear) ? selectedYear : years[0]} disabled={loading} onChange={(event) => { setDownloadError(''); setSelectedYear(event.target.value); }}>
+            {years.map((year) => <option key={year} value={year}>{year}</option>)}
+          </select>
+        </div>
+        <button className="advising-search-button" type="button" disabled={loading || downloading || Boolean(error) || !transcript} onClick={downloadPdf}>{downloading ? 'Preparing PDF…' : 'Download PDF'}</button>
+        {downloadError && <p className="advising-directory-error transcript-download-error" role="alert">{downloadError}</p>}
       </div>}
       {loading ? <p role="status">Loading transcript…</p> : error ? <div role="alert" className="advising-directory-error">
         <p>{error}</p><button className="text-button no-print" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
