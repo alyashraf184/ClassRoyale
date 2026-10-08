@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import StudentAdvisorAssignment from './StudentAdvisorAssignment.jsx';
+import AcademicHistoryView from '../academic/AcademicHistoryView.jsx';
 
 export default function StudentsPage({ onSessionExpired, userRole }) {
   const [students, setStudents] = useState([]);
@@ -10,6 +11,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [historyStudentId, setHistoryStudentId] = useState(null);
 
   async function loadStudents() {
     setLoading(true);
@@ -88,6 +90,19 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   useEffect(() => {
     loadStudents();
   }, []);
+
+  if (historyStudentId && userRole === 'coordinator') {
+    return (
+      <section className="student-directory">
+        <AcademicHistoryView
+          endpoint={`/api/academic-history/students/${encodeURIComponent(historyStudentId)}`}
+          backLabel="Back to student directory"
+          onBack={() => setHistoryStudentId(null)}
+          onSessionExpired={onSessionExpired}
+        />
+      </section>
+    );
+  }
 
   return (
     <section className="student-directory">
@@ -215,6 +230,16 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
                 setSelectedStudent((current) => current?.id === selectedStudent.id ? { ...current, assignedAdvisor: result.assignedAdvisor, advisorAssignmentVersion: result.advisorAssignmentVersion, lastUpdated: result.lastUpdated ?? current.lastUpdated } : current);
                 setStudents((current) => current.map((student) => student.id === selectedStudent.id ? { ...student, assignedAdvisor: result.assignedAdvisor, lastUpdated: result.lastUpdated ?? student.lastUpdated } : student));
               }} />
+          )}
+
+          {userRole === 'coordinator' && selectedStudent.role === 'advising_student' && (
+            <button
+              className="admin-secondary-button"
+              type="button"
+              onClick={() => setHistoryStudentId(selectedStudent.id)}
+            >
+              View academic history
+            </button>
           )}
 
           <button

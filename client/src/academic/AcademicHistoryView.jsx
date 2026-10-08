@@ -1,0 +1,109 @@
+import { useEffect, useRef, useState } from 'react';
+import '../advising/advising.css';
+import './academic.css';
+
+function CourseTable({ label, caption, columns, rows }) {
+  return (
+    <div className="advising-directory-table-wrap" role="region" aria-label={label} tabIndex={0}>
+      <table className="advising-directory-table">
+        <caption className="advising-directory-caption">{caption}</caption>
+        <thead><tr>{columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead>
+        <tbody>{rows}</tbody>
+      </table>
+    </div>
+  );
+}
+
+export default function AcademicHistoryView({ endpoint, onBack, backLabel, onSessionExpired }) {
+  const [history, setHistory] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [refresh, setRefresh] = useState(0);
+  const heading = useRef(null);
+
+  useEffect(() => { heading.current?.focus(); }, [endpoint]);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      setLoading(true);
+      setError('');
+      try {
+        const response = await fetch(endpoint, { credentials: 'include', signal: controller.signal });
+        if (response.status === 401) { onSessionExpired(); return; }
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Unable to load academic history.');
+        if (!controller.signal.aborted) setHistory(result.academicHistory);
+      } catch (failure) {
+        if (!controller.signal.aborted) setError(failure.message);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    load();
+    return () => controller.abort();
+  }, [endpoint, refresh]);
+
+  const student = history?.student;
+  const advisor = student?.assignedAdvisor;
+  return (
+    <section className="advising-students-page academic-history-page" aria-labelledby="academic-history-title">
+      <div className="advising-directory-heading">
+        <div>
+          <p className="eyebrow">ACADEMIC HISTORY</p>
+          <h1 id="academic-history-title" tabIndex={-1} ref={heading}>{student?.fullName || 'Academic history'}</h1>
+          {student && <p className="advising-directory-intro">{[student.studentId, student.email].filter(Boolean).join(' · ')}</p>}
+        </div>
+        <div className="advising-directory-actions">
+          <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
+          <button className="text-button" type="button" onClick={onBack}>{backLabel}</button>
+        </div>
+      </div>
+      {loading ? <p role="status">Loading academic history…</p> : error ? <div role="alert" className="advising-directory-error">
+        <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+      </div> : history && <>
+        <dl className="academic-summary">
+          <div>
+            <dt>Advisor</dt>
+            <dd>{advisor ? <>{advisor.fullName}<br /><a className="profile-advisor-email" href={`mailto:${advisor.email}`}>{advisor.email}</a></> : 'No advisor assigned yet'}</dd>
+          </div>
+          <div><dt>Major</dt><dd>{student.major || 'Not provided'}</dd></div>
+          <div><dt>GPA</dt><dd>{history.summary.gpa == null ? 'Not available' : history.summary.gpa.toFixed(2)}</dd></div>
+          <div><dt>Completed hours</dt><dd>{history.summary.completedHours}</dd></div>
+          <div><dt>Current semester</dt><dd>{student.currentSemester || 'Not provided'}</dd></div>
+        </dl>
+        <section className="advising-detail-section" aria-labelledby="academic-completed-heading">
+          <h2 id="academic-completed-heading">Completed courses</h2>
+          {history.completed.length ? <CourseTable label="Completed courses" caption="Completed courses with grades, newest term first"
+            columns={['Course code', 'Course name', 'Credit hours', 'Term', 'Grade', 'Result']}
+            rows={history.completed.map((course, index) => <tr key={`${course.courseCode}-${index}`}>
+              <th scope="row">{course.courseCode}</th><td>{course.courseName}</td><td>{course.creditHours}</td>
+              <td>{course.termName || 'Not recorded'}</td><td>{course.grade}</td>
+              <td><span className={`status-badge ${course.passed ? 'is-passed' : 'is-failed'}`}>{course.passed ? 'Passed' : 'Failed'}</span></td>
+            </tr>)} /> : <p>No completed courses are recorded yet.</p>}
+        </section>
+        <section className="advising-detail-section" aria-labelledby="academic-current-heading">
+          <h2 id="academic-current-heading">Current courses</h2>
+          {history.current.length ? <CourseTable label="Current courses" caption="Courses being taken now"
+            columns={['Course code', 'Course name', 'Credit hours', 'Term']}
+            rows={history.current.map((course, index) => <tr key={`${course.courseCode}-${index}`}>
+              <th scope="row">{course.courseCode}</th><td>{course.courseName}</td><td>{course.creditHours}</td>
+              <td>{course.termName || 'Not recorded'}</td>
+            </tr>)} /> : <p>No current courses are recorded.</p>}
+        </section>
+        <section className="advising-detail-section" aria-labelledby="academic-remaining-heading">
+          <h2 id="academic-remaining-heading">Remaining courses</h2>
+          {!history.programFaculty ? <p>Remaining courses cannot be determined until a recognised major is recorded for this student.</p>
+            : history.remaining.length ? <CourseTable label="Remaining courses" caption="Remaining courses with credit hours, prerequisites and offering seasons"
+              columns={['Course code', 'Course name', 'Credit hours', 'Prerequisites', 'Offering seasons', 'Recommended semester']}
+              rows={history.remaining.map((course) => <tr key={course.code}>
+                <th scope="row">{course.code}</th><td>{course.name}</td><td>{course.creditHours}</td>
+                <td>{course.prerequisites.length ? course.prerequisites.map((prerequisite) => <span key={prerequisite.code}
+                  className={`academic-prerequisite ${prerequisite.passed ? 'is-passed' : ''}`}>{prerequisite.code} ({prerequisite.passed ? 'passed' : 'not passed'})</span>) : 'None'}</td>
+                <td>{course.offeringSeasons.length ? course.offeringSeasons.join(', ') : 'Not recorded'}</td>
+                <td>{course.recommendedSemester ?? 'Not recorded'}</td>
+              </tr>)} /> : <p>No remaining courses: every course in the {history.programFaculty} catalogue is passed or in progress.</p>}
+        </section>
+      </>}
+    </section>
+  );
+}

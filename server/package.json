@@ -9,7 +9,9 @@
     "start": "node src/server.js",
     "seed": "node src/scripts/seedUsers.js",
     "seed:profiles": "node src/scripts/seedStudentProfiles.js",
-    "seed:notifications": "node src/scripts/seedNotifications.js"
+    "seed:notifications": "node src/scripts/seedNotifications.js",
+    "seed:academic-history": "node src/scripts/seedAcademicHistory.js",
+    "test:academic-history": "node --test test/academicHistory.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

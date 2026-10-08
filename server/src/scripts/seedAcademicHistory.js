@@ -1,0 +1,94 @@
+import 'dotenv/config';
+import mongoose from 'mongoose';
+import AcademicRecord from '../models/AcademicRecord.js';
+import Course from '../models/Course.js';
+import Term from '../models/Term.js';
+import User from '../models/User.js';
+
+const DEMO_STUDENT_EMAIL = 'advising.student@student.guc.edu.eg';
+
+// Inserted only when the code is missing from the catalogue; existing courses are never changed.
+// Every prerequisite is recommended in an earlier semester than the course that needs it.
+const demoCourses = [
+  { code: 'CSEN 102', name: 'Introduction to Computer Science', creditHours: 6, recommendedSemester: 1, offeringSeasons: ['Winter'], prerequisites: [] },
+  { code: 'MATH 103', name: 'Mathematics I', creditHours: 6, recommendedSemester: 1, offeringSeasons: ['Winter', 'Summer'], prerequisites: [] },
+  { code: 'PHYS 101', name: 'Physics I', creditHours: 5, recommendedSemester: 1, offeringSeasons: ['Winter'], prerequisites: [] },
+  { code: 'CSEN 202', name: 'Introduction to Computer Programming', creditHours: 6, recommendedSemester: 2, offeringSeasons: ['Spring'], prerequisites: ['CSEN 102'] },
+  { code: 'MATH 203', name: 'Mathematics II', creditHours: 6, recommendedSemester: 2, offeringSeasons: ['Spring', 'Summer'], prerequisites: ['MATH 103'] },
+  { code: 'CSEN 301', name: 'Data Structures and Algorithms', creditHours: 6, recommendedSemester: 3, offeringSeasons: ['Winter'], prerequisites: ['CSEN 202'] },
+  { code: 'CSEN 401', name: 'Computer Programming Lab', creditHours: 4, recommendedSemester: 4, offeringSeasons: ['Spring'], prerequisites: ['CSEN 301'] },
+  { code: 'CSEN 403', name: 'Concepts of Programming Languages', creditHours: 4, recommendedSemester: 4, offeringSeasons: ['Spring'], prerequisites: ['CSEN 301'] },
+  { code: 'CSEN 501', name: 'Databases I', creditHours: 5, recommendedSemester: 5, offeringSeasons: ['Winter'], prerequisites: ['CSEN 301'] },
+  { code: 'CSEN 503', name: 'Introduction to Communication Networks', creditHours: 5, recommendedSemester: 5, offeringSeasons: ['Winter'], prerequisites: [] },
+  { code: 'CSEN 601', name: 'Computer System Architecture', creditHours: 6, recommendedSemester: 6, offeringSeasons: ['Spring'], prerequisites: [] },
+  { code: 'CSEN 603', name: 'Software Engineering', creditHours: 5, recommendedSemester: 6, offeringSeasons: ['Spring'], prerequisites: ['CSEN 501'] },
+  { code: 'CSEN 701', name: 'Embedded Systems', creditHours: 5, recommendedSemester: 7, offeringSeasons: ['Winter'], prerequisites: ['CSEN 601'] },
+];
+
+// MATH 103 is failed once (grade above 4.0) and passed on the retake.
+const demoRecords = [
+  { code: 'CSEN 102', termName: 'Winter 2023', status: 'completed', grade: 2.0 },
+  { code: 'MATH 103', termName: 'Winter 2023', status: 'completed', grade: 4.3 },
+  { code: 'PHYS 101', termName: 'Winter 2023', status: 'completed', grade: 1.7 },
+  { code: 'CSEN 202', termName: 'Spring 2024', status: 'completed', grade: 2.3 },
+  { code: 'MATH 103', termName: 'Summer 2024', status: 'completed', grade: 3.0 },
+  { code: 'CSEN 301', termName: 'Winter 2024', status: 'completed', grade: 1.3 },
+  { code: 'CSEN 401', termName: 'Spring 2025', status: 'completed', grade: 2.0 },
+  { code: 'MATH 203', termName: 'Spring 2025', status: 'completed', grade: 2.7 },
+  { code: 'CSEN 501', termName: 'Winter 2025', status: 'current' },
+  { code: 'CSEN 503', termName: 'Winter 2025', status: 'current' },
+];
+
+async function seedAcademicHistory() {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Demo academic history cannot be seeded in production.');
+  }
+  if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is required.');
+
+  await mongoose.connect(process.env.MONGODB_URI);
+
+  try {
+    let courseCount = 0;
+    for (const course of demoCourses) {
+      const result = await Course.updateOne(
+        { code: course.code },
+        { $setOnInsert: { ...course, type: 'core', faculty: 'MET' } },
+        { upsert: true, runValidators: true },
+      );
+      courseCount += result.upsertedCount;
+    }
+
+    const student = await User.findOne({ email: DEMO_STUDENT_EMAIL, role: 'advising_student' }).select('_id');
+    if (!student) {
+      console.log(`Created ${courseCount} demo course(s). ${DEMO_STUDENT_EMAIL} was not found; run the seed command first.`);
+      return;
+    }
+
+    let recordCount = 0;
+    for (const item of demoRecords) {
+      const course = await Course.findOne({ code: item.code }).select('code name creditHours');
+      const identity = { student: student._id, course: course._id, termName: item.termName, status: item.status };
+      if (await AcademicRecord.exists(identity)) continue;
+      // Link the real term only when an Administrator already created one with this name.
+      const term = await Term.findOne({ name: item.termName }).select('_id');
+      await AcademicRecord.create({
+        ...identity,
+        courseCode: course.code,
+        courseName: course.name,
+        creditHours: course.creditHours,
+        term: term?._id ?? null,
+        ...(item.status === 'completed' ? { grade: item.grade } : {}),
+      });
+      recordCount += 1;
+    }
+
+    console.log(`Created ${courseCount} demo course(s) and ${recordCount} academic record(s); existing courses and records were preserved.`);
+  } finally {
+    await mongoose.disconnect();
+  }
+}
+
+seedAcademicHistory().catch((error) => {
+  console.error('Unable to seed demo academic history:', error.message);
+  process.exitCode = 1;
+});

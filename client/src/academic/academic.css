@@ -1,0 +1,11 @@
+/* Academic history (requirement 54). Tables, headings and sections reuse the advising styles. */
+.student-directory .academic-history-page { padding: 0; }
+.academic-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin: 0; }
+.academic-summary > div { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.academic-summary dt { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.academic-summary dd { margin: 7px 0 0; color: var(--ink); font-size: 16px; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
+.academic-summary dd a { font-size: 13px; font-weight: 500; }
+.status-badge.is-passed { background: var(--surface-selected); color: var(--green); }
+.status-badge.is-failed { background: #fbeceb; color: #b3321f; }
+.academic-prerequisite { display: block; color: var(--muted); }
+.academic-prerequisite.is-passed { color: var(--green); }

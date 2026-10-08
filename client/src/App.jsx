@@ -3,6 +3,7 @@ import { Bell } from 'lucide-react';
 import AdminArea from './admin/AdminArea.jsx';
 import AdvisingStudentsPage from './advising/AdvisingStudentsPage.jsx';
 import StudentSchedulePage from './StudentSchedulePage.jsx';
+import AcademicHistoryView from './academic/AcademicHistoryView.jsx';
 
 function roleLabel(role) {
   return role
@@ -681,6 +682,20 @@ export default function App() {
                   </button>
                 )}
 
+                {user.role === 'advising_student' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (accountMenuRef.current) {
+                        accountMenuRef.current.open = false;
+                      }
+                      setCurrentView('academic-history');
+                    }}
+                  >
+                    Academic history
+                  </button>
+                )}
+
                 {user.role === 'advisor' && (
                   <button type="button" onClick={() => {
                     if (accountMenuRef.current) accountMenuRef.current.open = false;
@@ -754,6 +769,16 @@ export default function App() {
         }} />
       ) : currentView === 'schedule' && user ? (
         <StudentSchedulePage
+          onBack={() => setCurrentView('home')}
+          onSessionExpired={() => {
+            setUser(null);
+            setCurrentView('home');
+          }}
+        />
+      ) : currentView === 'academic-history' && user?.role === 'advising_student' ? (
+        <AcademicHistoryView
+          endpoint="/api/academic-history/me"
+          backLabel="Back to overview"
           onBack={() => setCurrentView('home')}
           onSessionExpired={() => {
             setUser(null);
