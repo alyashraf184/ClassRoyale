@@ -124,3 +124,136 @@ export async function buildAcademicHistory(studentId) {
     remaining,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Requirement 55: transcripts per attended academic year. Everything below reads the
+// same records with the same passing and GPA constants; buildAcademicHistory is unchanged.
+// ---------------------------------------------------------------------------
+
+export const TRANSCRIPT_SEASONS = ['Winter', 'Spring', 'Summer'];
+export const ACADEMIC_YEAR_PATTERN = /^(\d{4})-(\d{4})$/;
+
+// The single academic-year rule. An academic year starts with its Winter term and ends
+// with the following Spring and Summer: Winter Y belongs to "Y-(Y+1)", while Spring Y and
+// Summer Y belong to "(Y-1)-Y". So Winter 2025, Spring 2026 and Summer 2026 form "2025-2026".
+export function academicYearFor(season, year) {
+  if (!Number.isInteger(year)) return null;
+  if (season === 'Winter') return `${year}-${year + 1}`;
+  if (season === 'Spring' || season === 'Summer') return `${year - 1}-${year}`;
+  return null;
+}
+
+export function isAcademicYear(value) {
+  const match = ACADEMIC_YEAR_PATTERN.exec(typeof value === 'string' ? value : '');
+  return Boolean(match) && Number(match[2]) === Number(match[1]) + 1;
+}
+
+// Season and calendar year of a record: the linked term when there is one, otherwise a
+// "Season Year" term name. Returns null when neither tells, which keeps the record off transcripts.
+function recordSeason(record) {
+  if (TRANSCRIPT_SEASONS.includes(record.term?.season) && Number.isInteger(record.term?.year)) {
+    return { season: record.term.season, year: record.term.year };
+  }
+  const match = /^\s*(winter|spring|summer)\s+(\d{4})\s*$/i.exec(record.termName ?? '');
+  if (!match) return null;
+  return { season: match[1].charAt(0).toUpperCase() + match[1].slice(1).toLowerCase(), year: Number(match[2]) };
+}
+
+// Only completed records reach a transcript; current courses have no result yet.
+async function loadTranscriptRecords(studentId) {
+  if (!mongoose.isValidObjectId(studentId)) return null;
+  const student = await User.findOne({ _id: studentId, role: 'advising_student' })
+    .select('fullName studentProfile.studentId studentProfile.major').lean();
+  if (!student) return null;
+  const records = await AcademicRecord.find({ student: student._id, status: 'completed' })
+    .select('course courseCode courseName creditHours term termName examPeriod grade')
+    .populate({ path: 'term', select: 'season year' }).lean();
+  const placed = [];
+  for (const record of records) {
+    const term = recordSeason(record);
+    const academicYear = term && academicYearFor(term.season, term.year);
+    if (academicYear) placed.push({ ...record, season: term.season, year: term.year, academicYear, examPeriod: record.examPeriod ?? 'regular' });
+  }
+  return { student, records: placed };
+}
+
+// The academic years in which the student has at least one completed record, newest
+// first. Returns null when the id is not an advising student.
+export async function listAttendedYears(studentId) {
+  const loaded = await loadTranscriptRecords(studentId);
+  if (!loaded) return null;
+  return [...new Set(loaded.records.map((record) => record.academicYear))].sort().reverse();
+}
+
+// Same GPA rule as requirement 54. `records` must be ordered latest attempt first.
+function transcriptGpa(records) {
+  const latestAttempts = new Map();
+  for (const record of records) if (!latestAttempts.has(String(record.course))) latestAttempts.set(String(record.course), record);
+  const gpaRecords = GPA_COUNTS_EVERY_ATTEMPT ? records : [...latestAttempts.values()];
+  const hours = gpaRecords.reduce((sum, record) => sum + record.creditHours, 0);
+  return hours > 0
+    ? Number((gpaRecords.reduce((sum, record) => sum + record.grade * record.creditHours, 0) / hours).toFixed(GPA_DECIMALS))
+    : null;
+}
+
+// Credit hours of each distinct course in `records`, counted once however often it was examined.
+function distinctCourseHours(records) {
+  const courses = new Map();
+  for (const record of records) if (!courses.has(String(record.course))) courses.set(String(record.course), record.creditHours);
+  return [...courses.values()].reduce((sum, hours) => sum + hours, 0);
+}
+
+// Builds one academic year's transcript. Returns null when the id is not an advising
+// student; `seasons` is empty when the student has no results in that academic year.
+export async function buildTranscript(studentId, academicYear) {
+  const loaded = await loadTranscriptRecords(studentId);
+  if (!loaded) return null;
+  const profile = loaded.student.studentProfile ?? {};
+  const passed = (record) => record.grade <= PASSING_GRADE_MAX;
+  const result = (record) => ({
+    courseCode: record.courseCode, courseName: record.courseName, creditHours: record.creditHours,
+    grade: record.grade, passed: passed(record),
+  });
+  const yearRecords = loaded.records.filter((record) => record.academicYear === academicYear);
+
+  const seasons = [];
+  const latestFirst = [];
+  for (const season of TRANSCRIPT_SEASONS) {
+    const seasonRecords = yearRecords.filter((record) => record.season === season)
+      .sort((left, right) => left.courseCode.localeCompare(right.courseCode));
+    if (!seasonRecords.length) continue;
+    const period = (examPeriod) => seasonRecords.filter((record) => record.examPeriod === examPeriod);
+    const [regular, firstMakeup, secondMakeup] = [period('regular'), period('first_makeup'), period('second_makeup')];
+    const seasonLatestFirst = [...secondMakeup, ...firstMakeup, ...regular];
+    latestFirst.unshift(...seasonLatestFirst);
+    seasons.push({
+      season,
+      termName: `${season} ${seasonRecords[0].year}`,
+      regular: regular.map(result),
+      // Makeup sections exist only where the student sat a makeup in this term.
+      ...(firstMakeup.length ? { firstMakeup: firstMakeup.map(result) } : {}),
+      ...(secondMakeup.length ? { secondMakeup: secondMakeup.map(result) } : {}),
+      totals: {
+        attemptedHours: distinctCourseHours(seasonRecords),
+        earnedHours: distinctCourseHours(seasonRecords.filter(passed)),
+        gpa: transcriptGpa(seasonLatestFirst),
+      },
+    });
+  }
+
+  return {
+    student: {
+      fullName: loaded.student.fullName,
+      studentId: profile.studentId ?? null,
+      major: profile.major ?? null,
+    },
+    academicYear,
+    seasons,
+    totals: {
+      // A course attempted in two terms of the year is attempted twice but earned once.
+      attemptedHours: seasons.reduce((sum, season) => sum + season.totals.attemptedHours, 0),
+      earnedHours: distinctCourseHours(yearRecords.filter(passed)),
+      gpa: transcriptGpa(latestFirst),
+    },
+  };
+}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import TranscriptView from './TranscriptView.jsx';
 import '../advising/advising.css';
 import './academic.css';
 
@@ -20,6 +21,7 @@ export default function AcademicHistoryView({ endpoint, onBack, backLabel, onSes
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const heading = useRef(null);
+  const [showTranscripts, setShowTranscripts] = useState(false);
 
   useEffect(() => { heading.current?.focus(); }, [endpoint]);
   useEffect(() => {
@@ -43,6 +45,9 @@ export default function AcademicHistoryView({ endpoint, onBack, backLabel, onSes
     return () => controller.abort();
   }, [endpoint, refresh]);
 
+  // Requirement 55: transcripts live under the same endpoint, so every role's entry point is this page.
+  if (showTranscripts) return <TranscriptView baseEndpoint={`${endpoint}/transcripts`} onBack={() => setShowTranscripts(false)} onSessionExpired={onSessionExpired} />;
+
   const student = history?.student;
   const advisor = student?.assignedAdvisor;
   return (
@@ -55,6 +60,7 @@ export default function AcademicHistoryView({ endpoint, onBack, backLabel, onSes
         </div>
         <div className="advising-directory-actions">
           <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
+          <button className="text-button" type="button" onClick={() => setShowTranscripts(true)}>View transcripts</button>
           <button className="text-button" type="button" onClick={onBack}>{backLabel}</button>
         </div>
       </div>

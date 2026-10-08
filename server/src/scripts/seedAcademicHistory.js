@@ -35,6 +35,11 @@ const demoRecords = [
   { code: 'CSEN 301', termName: 'Winter 2024', status: 'completed', grade: 1.3 },
   { code: 'CSEN 401', termName: 'Spring 2025', status: 'completed', grade: 2.0 },
   { code: 'MATH 203', termName: 'Spring 2025', status: 'completed', grade: 2.7 },
+  // Requirement 55: CSEN 403 is failed in the Spring 2025 exam and its first makeup, then
+  // passed in the second makeup. Makeup records keep the term whose makeup they are.
+  { code: 'CSEN 403', termName: 'Spring 2025', status: 'completed', grade: 5.0 },
+  { code: 'CSEN 403', termName: 'Spring 2025', status: 'completed', grade: 4.3, examPeriod: 'first_makeup' },
+  { code: 'CSEN 403', termName: 'Spring 2025', status: 'completed', grade: 3.7, examPeriod: 'second_makeup' },
   { code: 'CSEN 501', termName: 'Winter 2025', status: 'current' },
   { code: 'CSEN 503', termName: 'Winter 2025', status: 'current' },
 ];
@@ -67,8 +72,11 @@ async function seedAcademicHistory() {
     let recordCount = 0;
     for (const item of demoRecords) {
       const course = await Course.findOne({ code: item.code }).select('code name creditHours');
-      const identity = { student: student._id, course: course._id, termName: item.termName, status: item.status };
-      if (await AcademicRecord.exists(identity)) continue;
+      const examPeriod = item.examPeriod ?? 'regular';
+      const identity = { student: student._id, course: course._id, termName: item.termName, status: item.status, examPeriod };
+      // Records seeded before requirement 55 have no examPeriod and count as regular.
+      const existing = examPeriod === 'regular' ? { ...identity, examPeriod: { $in: ['regular', null] } } : identity;
+      if (await AcademicRecord.exists(existing)) continue;
       // Link the real term only when an Administrator already created one with this name.
       const term = await Term.findOne({ name: item.termName }).select('_id');
       await AcademicRecord.create({

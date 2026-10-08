@@ -4,6 +4,9 @@ export const ACADEMIC_RECORD_STATUSES = ['completed', 'current'];
 // GUC grade scale: 0.7 is the best grade and 5.0 the worst.
 export const GRADE_MIN = 0.7;
 export const GRADE_MAX = 5.0;
+// Requirement 55: which exam of the term produced the result. A makeup record keeps the
+// term (season) whose makeup it is; documents written before this field read as 'regular'.
+export const EXAM_PERIODS = ['regular', 'first_makeup', 'second_makeup'];
 
 // One attempt of one course by one student. Transcript producers write here; the
 // academic-history page only reads. A failed attempt stays 'completed' with its grade,
@@ -18,6 +21,7 @@ const schema = new mongoose.Schema({
   term: { type: mongoose.Schema.Types.ObjectId, ref: 'Term', default: null },
   termName: { type: String, trim: true, default: null },
   status: { type: String, enum: ACADEMIC_RECORD_STATUSES, required: true },
+  examPeriod: { type: String, enum: EXAM_PERIODS, default: 'regular' },
   grade: {
     type: Number,
     min: GRADE_MIN,
