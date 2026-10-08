@@ -13,7 +13,9 @@
     "seed:academic-history": "node src/scripts/seedAcademicHistory.js",
     "test:academic-history": "node --test test/academicHistory.test.js",
     "test:transcripts": "node --test test/transcripts.test.js",
-    "test:transcript-pdf": "node --test test/transcriptPdf.test.js"
+    "test:transcript-pdf": "node --test test/transcriptPdf.test.js",
+    "seed:scheduling-preferences": "node src/scripts/seedSchedulingPreferences.js",
+    "test:scheduling-preferences": "node --test test/schedulingPreferences.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

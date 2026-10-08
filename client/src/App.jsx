@@ -4,6 +4,7 @@ import AdminArea from './admin/AdminArea.jsx';
 import AdvisingStudentsPage from './advising/AdvisingStudentsPage.jsx';
 import StudentSchedulePage from './StudentSchedulePage.jsx';
 import AcademicHistoryView from './academic/AcademicHistoryView.jsx';
+import SchedulingPreferencesPage from './preferences/SchedulingPreferencesPage.jsx';
 
 function roleLabel(role) {
   return role
@@ -696,6 +697,20 @@ export default function App() {
                   </button>
                 )}
 
+                {user.role === 'advising_student' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (accountMenuRef.current) {
+                        accountMenuRef.current.open = false;
+                      }
+                      setCurrentView('scheduling-preferences');
+                    }}
+                  >
+                    Scheduling preferences
+                  </button>
+                )}
+
                 {user.role === 'advisor' && (
                   <button type="button" onClick={() => {
                     if (accountMenuRef.current) accountMenuRef.current.open = false;
@@ -779,6 +794,14 @@ export default function App() {
         <AcademicHistoryView
           endpoint="/api/academic-history/me"
           backLabel="Back to overview"
+          onBack={() => setCurrentView('home')}
+          onSessionExpired={() => {
+            setUser(null);
+            setCurrentView('home');
+          }}
+        />
+      ) : currentView === 'scheduling-preferences' && user?.role === 'advising_student' ? (
+        <SchedulingPreferencesPage
           onBack={() => setCurrentView('home')}
           onSessionExpired={() => {
             setUser(null);
