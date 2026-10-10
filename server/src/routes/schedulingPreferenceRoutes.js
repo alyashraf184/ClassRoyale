@@ -89,9 +89,12 @@ router.put('/me/terms/:termId', async (request, response) => {
   }
   const { fieldErrors, value, isValid } = await validateSchedulingPreferences(request.body ?? {}, term._id);
   if (!isValid) return response.status(400).json({ error: 'Please correct the highlighted preferences.', fieldErrors });
+<<<<<<< HEAD
   const submittedAt = now();
   // Validation may await the database across the Cairo deadline boundary.
   if (!isAdvisingOpen(term, submittedAt)) return response.status(409).json({ error: 'The advising deadline for this term has passed. Preferences can no longer be changed.' });
+=======
+>>>>>>> origin/main
 
   const conflict = () => response.status(409).json({ error: 'Your preferences were changed elsewhere. Reload and try again.' });
   try {
@@ -99,7 +102,11 @@ router.put('/me/terms/:termId', async (request, response) => {
     // first save (version 0) upserts, and the unique index rejects a second concurrent insert.
     const saved = await SchedulingPreference.findOneAndUpdate(
       { student: request.authenticatedUserId, term: term._id, version: expectedVersion },
+<<<<<<< HEAD
       { $set: { items: value.items, note: value.note }, $inc: { version: 1 }, $setOnInsert: { submittedAt } },
+=======
+      { $set: { items: value.items, note: value.note }, $inc: { version: 1 }, $setOnInsert: { submittedAt: now() } },
+>>>>>>> origin/main
       { new: true, upsert: expectedVersion === 0, runValidators: true, setDefaultsOnInsert: false },
     ).lean();
     if (!saved) return conflict();

@@ -1,14 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell } from 'lucide-react';
 import AdminArea from './admin/AdminArea.jsx';
+<<<<<<< HEAD
 import SwapDestinationsPage from './SwapDestinationsPage.jsx';
 import SchedulingPreferencesPage from './preferences/SchedulingPreferencesPage.jsx';
+=======
+import AdvisingStudentsPage from './advising/AdvisingStudentsPage.jsx';
+import StudentSchedulePage from './StudentSchedulePage.jsx';
+import AcademicHistoryView from './academic/AcademicHistoryView.jsx';
+import SchedulingPreferencesPage from './preferences/SchedulingPreferencesPage.jsx';
+import WalletPage from './wallet/WalletPage.jsx';
+>>>>>>> origin/main
 
 function roleLabel(role) {
   return role
     .split('_')
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ');
+}
+
+function signedInView(user) {
+  return ['administrator', 'coordinator'].includes(user.role) ? 'admin' : 'home';
 }
 
 function notificationDate(value) {
@@ -237,6 +249,7 @@ export default function App() {
         const result = await response.json();
 
         setUser(result.user);
+        setCurrentView(signedInView(result.user));
         setApiAvailable(true);
       } catch (error) {
         if (error.name !== 'AbortError') {
@@ -296,7 +309,7 @@ export default function App() {
       }
 
       setUser(result.user);
-      setCurrentView('home');
+      setCurrentView(signedInView(result.user));
       setPassword('');
       setApiAvailable(true);
     } catch {
@@ -668,6 +681,72 @@ export default function App() {
                 }}>Swap destination groups</button>}
 
                 {[
+                  'normal_student',
+                  'advising_student',
+                ].includes(user.role) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (accountMenuRef.current) {
+                        accountMenuRef.current.open = false;
+                      }
+                      setCurrentView('schedule');
+                    }}
+                  >
+                    My schedule
+                  </button>
+                )}
+
+                {user.role === 'advising_student' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (accountMenuRef.current) {
+                        accountMenuRef.current.open = false;
+                      }
+                      setCurrentView('academic-history');
+                    }}
+                  >
+                    Academic history
+                  </button>
+                )}
+
+                {user.role === 'advising_student' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (accountMenuRef.current) {
+                        accountMenuRef.current.open = false;
+                      }
+                      setCurrentView('scheduling-preferences');
+                    }}
+                  >
+                    Scheduling preferences
+                  </button>
+                )}
+
+                {user.role === 'advising_student' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (accountMenuRef.current) {
+                        accountMenuRef.current.open = false;
+                      }
+                      setCurrentView('wallet');
+                    }}
+                  >
+                    My wallet
+                  </button>
+                )}
+
+                {user.role === 'advisor' && (
+                  <button type="button" onClick={() => {
+                    if (accountMenuRef.current) accountMenuRef.current.open = false;
+                    setCurrentView('advising-students');
+                  }}>Advising students</button>
+                )}
+
+                {[
                   'administrator',
                   'coordinator',
                 ].includes(user.role) && (
@@ -713,6 +792,7 @@ export default function App() {
         )}
       </header>
 
+      <div className={`portal-view ${currentView === 'home' ? 'portal-view-home' : ''}`} key={currentView}>
       {currentView === 'admin' &&
       ['administrator', 'coordinator'].includes(
         user?.role
@@ -725,10 +805,52 @@ export default function App() {
             setCurrentView('home');
           }}
         />
+<<<<<<< HEAD
       ) : currentView === 'swap-destinations' && user?.role === 'normal_student' ? (
         <SwapDestinationsPage onBack={() => setCurrentView('home')} onSessionExpired={() => { setUser(null); setCurrentView('home'); }} />
       ) : currentView === 'scheduling-preferences' && user?.role === 'advising_student' ? (
         <SchedulingPreferencesPage onBack={() => setCurrentView('home')} onSessionExpired={() => { setUser(null); setCurrentView('home'); }} />
+=======
+      ) : currentView === 'advising-students' && user?.role === 'advisor' ? (
+        <AdvisingStudentsPage onBack={() => setCurrentView('home')} onSessionExpired={() => {
+          setUser(null);
+          setCurrentView('home');
+        }} />
+      ) : currentView === 'schedule' && user ? (
+        <StudentSchedulePage
+          onBack={() => setCurrentView('home')}
+          onSessionExpired={() => {
+            setUser(null);
+            setCurrentView('home');
+          }}
+        />
+      ) : currentView === 'academic-history' && user?.role === 'advising_student' ? (
+        <AcademicHistoryView
+          endpoint="/api/academic-history/me"
+          backLabel="Back to overview"
+          onBack={() => setCurrentView('home')}
+          onSessionExpired={() => {
+            setUser(null);
+            setCurrentView('home');
+          }}
+        />
+      ) : currentView === 'scheduling-preferences' && user?.role === 'advising_student' ? (
+        <SchedulingPreferencesPage
+          onBack={() => setCurrentView('home')}
+          onSessionExpired={() => {
+            setUser(null);
+            setCurrentView('home');
+          }}
+        />
+      ) : currentView === 'wallet' && user?.role === 'advising_student' ? (
+        <WalletPage
+          onBack={() => setCurrentView('home')}
+          onSessionExpired={() => {
+            setUser(null);
+            setCurrentView('home');
+          }}
+        />
+>>>>>>> origin/main
       ) : currentView === 'profile' && user ? (
         <section
           className="profile-page"
@@ -745,15 +867,18 @@ export default function App() {
               </h1>
             </div>
 
-            <button
-              className="text-button"
-              type="button"
-              onClick={() =>
-                setCurrentView('home')
-              }
-            >
-              Back to overview
-            </button>
+            <div className="profile-heading-actions">
+              <button className="text-button" type="button" disabled={isLoadingProfile} onClick={openProfile}>
+                Refresh profile
+              </button>
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => setCurrentView('home')}
+              >
+                Back to overview
+              </button>
+            </div>
           </div>
 
           {isLoadingProfile ? (
@@ -897,15 +1022,31 @@ export default function App() {
                       </dd>
                     </div>
 
-                    <div>
-                      <dt>Assigned advisor</dt>
-
-                      <dd>
-                        {profile.assignedAdvisor
-                          ? `${profile.assignedAdvisor.fullName} · ${profile.assignedAdvisor.email}`
-                          : 'Not assigned'}
-                      </dd>
-                    </div>
+                    {profile.role === 'advising_student' && profile.assignedAdvisor ? (
+                      <>
+                        <div>
+                          <dt>Advisor name</dt>
+                          <dd>{profile.assignedAdvisor.fullName}</dd>
+                        </div>
+                        <div>
+                          <dt>Advisor GUC email</dt>
+                          <dd>
+                            <a className="profile-advisor-email" href={`mailto:${profile.assignedAdvisor.email}`}>
+                              {profile.assignedAdvisor.email}
+                            </a>
+                          </dd>
+                        </div>
+                      </>
+                    ) : (
+                      <div>
+                        <dt>Assigned advisor</dt>
+                        <dd>
+                          {profile.assignedAdvisor
+                            ? `${profile.assignedAdvisor.fullName} · ${profile.assignedAdvisor.email}`
+                            : 'No advisor assigned yet'}
+                        </dd>
+                      </div>
+                    )}
 
                     <div>
                       <dt>Schedule status</dt>
@@ -1397,6 +1538,8 @@ export default function App() {
           </section>
         </section>
       )}
+
+      </div>
 
       <footer className="footer">
         <span>

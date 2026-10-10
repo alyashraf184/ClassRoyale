@@ -1,4 +1,5 @@
 import User from '../models/User.js';
+import AdvisorMembership from '../models/AdvisorMembership.js';
 
 export async function requireAuth(request, response, next) {
   if (!request.session.userId) {
@@ -21,9 +22,15 @@ export async function requireAuth(request, response, next) {
 }
 
 export function requireRole(...roles) {
-  return (request, response, next) => {
+  return async (request, response, next) => {
     if (!roles.includes(request.authenticatedUserRole)) {
       return response.status(403).json({ error: 'You do not have permission to do this.' });
+    }
+    if (request.authenticatedUserRole === 'advisor') {
+      const membership = await AdvisorMembership.exists({ advisor: request.authenticatedUserId, status: 'active' });
+      if (!membership) {
+        return response.status(403).json({ error: 'Active advising membership is required for this action.' });
+      }
     }
     return next();
   };

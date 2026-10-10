@@ -2,14 +2,27 @@ import cors from 'cors';
 import express from 'express';
 import MongoStore from 'connect-mongo';
 import session from 'express-session';
+import mongoose from 'mongoose';
 import authRoutes from './routes/authRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import profileRoutes from './routes/profileRoutes.js';
 import courseRoutes from './routes/courseRoutes.js';
 import termRoutes from './routes/termRoutes.js';
 import studentDirectoryRoutes from './routes/studentDirectoryRoutes.js';
+<<<<<<< HEAD
 import swapDestinationRoutes from './routes/swapDestinationRoutes.js';
 import schedulingPreferenceRoutes from './routes/schedulingPreferenceRoutes.js';
+=======
+import courseOfferingRoutes from './routes/courseOfferingRoutes.js';
+import standardScheduleRoutes from './routes/standardScheduleRoutes.js';
+import studentScheduleRoutes from './routes/studentScheduleRoutes.js';
+import advisorRoutes from './routes/advisorRoutes.js';
+import advisingStudentRoutes from './routes/advisingStudentRoutes.js';
+import academicHistoryRoutes from './routes/academicHistoryRoutes.js';
+import schedulingPreferenceRoutes from './routes/schedulingPreferenceRoutes.js';
+import mandatoryCandidateRoutes from './routes/mandatoryCandidateRoutes.js';
+import walletRoutes from './routes/walletRoutes.js';
+>>>>>>> origin/main
 
 const app = express();
 
@@ -32,7 +45,7 @@ app.use(session({
   resave: false,
   saveUninitialized: false,
   store: MongoStore.create({
-    mongoUrl: process.env.MONGODB_URI,
+    client: mongoose.connection.getClient(),
     collectionName: 'sessions',
   }),
   cookie: {
@@ -56,7 +69,19 @@ app.use('/api/profile', profileRoutes);
 app.use('/api/terms', termRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/students', studentDirectoryRoutes);
+<<<<<<< HEAD
 app.use('/api/student-schedule/me/swap-destinations', swapDestinationRoutes);
 app.use('/api/scheduling-preferences', schedulingPreferenceRoutes);
 
+=======
+app.use('/api/course-offerings', courseOfferingRoutes);
+app.use('/api/standard-schedules', standardScheduleRoutes);
+app.use('/api/student-schedule', studentScheduleRoutes);
+app.use('/api/advisors', advisorRoutes);
+app.use('/api/advising-students', advisingStudentRoutes);
+app.use('/api/academic-history', academicHistoryRoutes);
+app.use('/api/scheduling-preferences', schedulingPreferenceRoutes);
+app.use('/api/mandatory-candidates', mandatoryCandidateRoutes);
+app.use('/api/wallet', walletRoutes);
+>>>>>>> origin/main
 export default app;

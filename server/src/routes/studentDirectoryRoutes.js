@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import User from '../models/User.js';
+import mongoose from 'mongoose';
+import AdvisorMembership from '../models/AdvisorMembership.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 
 const router = Router();
@@ -95,7 +97,7 @@ router.get(
 
       const students = await User.find(query)
         .select(
-          'fullName email role isActive studentProfile createdAt updatedAt'
+          'fullName email role isActive studentProfile advisorAssignmentVersion createdAt updatedAt'
         )
         .populate({
           path: 'studentProfile.assignedAdvisor',
@@ -152,7 +154,7 @@ router.get(
         role: { $in: STUDENT_ROLES },
       })
         .select(
-          'fullName email role isActive studentProfile createdAt updatedAt'
+          'fullName email role isActive studentProfile advisorAssignmentVersion createdAt updatedAt'
         )
         .populate({
           path: 'studentProfile.assignedAdvisor',
@@ -188,6 +190,8 @@ router.get(
           blockingStep: profile.blockingStep ?? null,
           isActive: student.isActive,
           createdAt: student.createdAt,
+          role: student.role,
+          advisorAssignmentVersion: student.advisorAssignmentVersion ?? 0,
           lastUpdated: student.updatedAt,
         },
       });
@@ -198,6 +202,70 @@ router.get(
     }
   }
 );
+
+router.get('/:id/advisor-history', requireAuth, requireRole('coordinator'), async (request, response) => {
+  if (!mongoose.isValidObjectId(request.params.id)) return response.status(404).json({ error: 'Advising student not found.' });
+  const student = await User.findOne({ _id: request.params.id, role: 'advising_student' })
+    .select('advisorAssignmentHistory').lean();
+  if (!student) return response.status(404).json({ error: 'Advising student not found.' });
+  return response.json({ history: [...(student.advisorAssignmentHistory ?? [])].reverse() });
+});
+
+router.patch('/:id/advisor', requireAuth, requireRole('coordinator'), async (request, response) => {
+  const { advisorId, expectedAdvisorId, expectedAssignmentVersion } = request.body ?? {};
+  if (!mongoose.isValidObjectId(request.params.id)) return response.status(404).json({ error: 'Advising student not found.' });
+  if (typeof advisorId !== 'string' || !mongoose.isValidObjectId(advisorId)) {
+    return response.status(400).json({ error: 'Select a valid advisor.' });
+  }
+  if (!(expectedAdvisorId === null || (typeof expectedAdvisorId === 'string' && mongoose.isValidObjectId(expectedAdvisorId)))
+    || !Number.isSafeInteger(expectedAssignmentVersion) || expectedAssignmentVersion < 0) {
+    return response.status(400).json({ error: 'Reload the student details before assigning an advisor.' });
+  }
+  const student = await User.findOne({ _id: request.params.id, role: 'advising_student' })
+    .select('studentProfile.assignedAdvisor advisorAssignmentVersion').lean();
+  if (!student) return response.status(404).json({ error: 'Advising student not found.' });
+  const previousId = student.studentProfile?.assignedAdvisor ?? null;
+  if (String(previousId ?? '') !== String(expectedAdvisorId ?? '') || (student.advisorAssignmentVersion ?? 0) !== expectedAssignmentVersion) {
+    return response.status(409).json({ error: 'The advisor assignment has changed. Reload the student details and try again.' });
+  }
+  const advisor = await User.findOne({ _id: advisorId, role: 'advisor', isActive: true }).select('fullName email').lean();
+  const membership = advisor && await AdvisorMembership.exists({ advisor: advisor._id, status: 'active' });
+  if (!membership) return response.status(409).json({ error: 'Select an active advisor who is currently in the advising system.' });
+  const assignedAdvisor = { id: advisor._id, fullName: advisor.fullName, email: advisor.email };
+  if (String(previousId) === String(advisor._id)) {
+    return response.json({ changed: false, message: 'This advisor is already assigned to the student.', assignedAdvisor, advisorAssignmentVersion: expectedAssignmentVersion });
+  }
+  const [previousAdvisor, coordinator] = await Promise.all([
+    previousId ? User.findById(previousId).select('fullName email').lean() : null,
+    User.findById(request.authenticatedUserId).select('fullName email role').lean(),
+  ]);
+  const performedAt = new Date();
+  const historyEntry = {
+    previousAdvisor: { id: previousId, fullName: previousAdvisor?.fullName ?? null, email: previousAdvisor?.email ?? null },
+    assignedAdvisor,
+    performedBy: { id: request.authenticatedUserId, fullName: coordinator.fullName, email: coordinator.email, role: coordinator.role },
+    performedAt,
+  };
+  const versionFilter = expectedAssignmentVersion === 0
+    ? { $or: [{ advisorAssignmentVersion: 0 }, { advisorAssignmentVersion: { $exists: false } }] }
+    : { advisorAssignmentVersion: expectedAssignmentVersion };
+  // Current responsibility and its history change in one atomic document update.
+  // Only this nested field changes; schedules, requests and plan authorship stay intact.
+  const updated = await User.findOneAndUpdate(
+    { _id: student._id, role: 'advising_student', 'studentProfile.assignedAdvisor': previousId, ...versionFilter },
+    {
+      $set: { 'studentProfile.assignedAdvisor': advisor._id },
+      $push: { advisorAssignmentHistory: historyEntry },
+      $inc: { advisorAssignmentVersion: 1 },
+    },
+    { new: true, runValidators: true },
+  ).select('advisorAssignmentVersion updatedAt');
+  if (!updated) return response.status(409).json({ error: 'The advisor assignment has changed. Reload the student details and try again.' });
+  return response.json({
+    changed: true, message: previousId ? 'Advisor reassigned successfully.' : 'Advisor assigned successfully.',
+    assignedAdvisor, advisorAssignmentVersion: updated.advisorAssignmentVersion, lastUpdated: updated.updatedAt,
+  });
+});
 
 router.patch(
   '/:id/status',
@@ -254,5 +322,10 @@ router.patch(
     }
   }
 );
+
+router.use((error, _request, response, _next) => {
+  console.error('Student directory request failed:', error.message);
+  return response.status(500).json({ error: 'Unable to complete the student directory request.' });
+});
 
 export default router;

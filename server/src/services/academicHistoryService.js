@@ -1,0 +1,272 @@
+import mongoose from 'mongoose';
+import User from '../models/User.js';
+import Course from '../models/Course.js';
+import AcademicRecord from '../models/AcademicRecord.js';
+import '../models/Term.js';
+
+// GUC scale: lower is better. An attempt is passed when its grade is at most this value.
+export const PASSING_GRADE_MAX = 4.0;
+// GPA rule: credit-hour-weighted average over ALL completed attempts, including failed
+// attempts and retakes. Set to false to count only the latest attempt of each course.
+export const GPA_COUNTS_EVERY_ATTEMPT = true;
+export const GPA_DECIMALS = 2;
+
+// The catalogue groups courses by Course.faculty ('MET' | 'DMET'), while students carry a
+// free-text studentProfile.major. This is the single place that links the two. Keys are
+// compared lower-cased and trimmed; an unlisted major has no program, so no remaining list.
+export const MAJOR_TO_FACULTY = {
+  'computer science': 'MET',
+  cs: 'MET',
+  met: 'MET',
+  dmet: 'DMET',
+};
+
+export function facultyForMajor(major) {
+  if (typeof major !== 'string') return null;
+  return MAJOR_TO_FACULTY[major.trim().toLowerCase()] ?? null;
+}
+
+const SEASON_ORDER = { spring: 1, summer: 2, winter: 3 };
+
+// Newest term first: the linked term's start date when there is one, otherwise a
+// "Season Year" term name, otherwise the time the record was written.
+function termSortKey(record) {
+  if (record.term?.termStart) return new Date(record.term.termStart).getTime();
+  const match = /^\s*(winter|spring|summer)\s+(\d{4})\s*$/i.exec(record.termName ?? '');
+  if (match) return Date.UTC(Number(match[2]), SEASON_ORDER[match[1].toLowerCase()] * 3, 1);
+  return new Date(record.createdAt ?? 0).getTime();
+}
+
+function newestFirst(left, right) {
+  return termSortKey(right) - termSortKey(left) || left.courseCode.localeCompare(right.courseCode);
+}
+
+// Builds the whole academic-history response for one advising student. Returns null when
+// the id is not an advising student, so callers can answer 404 without leaking the reason.
+export async function buildAcademicHistory(studentId) {
+  if (!mongoose.isValidObjectId(studentId)) return null;
+  const student = await User.findOne({ _id: studentId, role: 'advising_student' })
+    .select('fullName email studentProfile.studentId studentProfile.major studentProfile.currentSemester studentProfile.assignedAdvisor')
+    .populate({ path: 'studentProfile.assignedAdvisor', select: 'fullName email' }).lean();
+  if (!student) return null;
+  const profile = student.studentProfile ?? {};
+
+  const records = await AcademicRecord.find({ student: student._id })
+    .select('course courseCode courseName creditHours term termName status grade createdAt')
+    .populate({ path: 'term', select: 'name termStart' }).lean();
+  const termName = (record) => record.termName ?? record.term?.name ?? null;
+  const completedRecords = records.filter((record) => record.status === 'completed').sort(newestFirst);
+  const currentRecords = records.filter((record) => record.status === 'current').sort(newestFirst);
+  const passed = (record) => record.grade <= PASSING_GRADE_MAX;
+
+  // Completed hours count each passed course once, even when it was passed again later.
+  const passedCourses = new Map();
+  for (const record of completedRecords) {
+    if (passed(record) && !passedCourses.has(String(record.course))) passedCourses.set(String(record.course), record);
+  }
+  const completedHours = [...passedCourses.values()].reduce((sum, record) => sum + record.creditHours, 0);
+
+  // completedRecords is newest first, so the first record seen per course is its latest attempt.
+  const latestAttempts = new Map();
+  for (const record of completedRecords) if (!latestAttempts.has(String(record.course))) latestAttempts.set(String(record.course), record);
+  const gpaRecords = GPA_COUNTS_EVERY_ATTEMPT ? completedRecords : [...latestAttempts.values()];
+  const gpaHours = gpaRecords.reduce((sum, record) => sum + record.creditHours, 0);
+  const gpa = gpaHours > 0
+    ? Number((gpaRecords.reduce((sum, record) => sum + record.grade * record.creditHours, 0) / gpaHours).toFixed(GPA_DECIMALS))
+    : null;
+
+  const programFaculty = facultyForMajor(profile.major);
+  const currentIds = new Set(currentRecords.map((record) => String(record.course)));
+  const catalogue = programFaculty
+    ? await Course.find({ faculty: programFaculty })
+      .select('code name creditHours prerequisites offeringSeasons recommendedSemester')
+      .sort({ recommendedSemester: 1, code: 1 }).lean()
+    : [];
+  // Prerequisites are stored as codes: accept the code on the record and the course's current code.
+  const passedCodes = new Set([
+    ...[...passedCourses.values()].map((record) => record.courseCode),
+    ...catalogue.filter((course) => passedCourses.has(String(course._id))).map((course) => course.code),
+  ]);
+  const remaining = catalogue
+    .filter((course) => !passedCourses.has(String(course._id)) && !currentIds.has(String(course._id)))
+    .map((course) => ({
+      code: course.code,
+      name: course.name,
+      creditHours: course.creditHours,
+      prerequisites: (course.prerequisites ?? []).map((code) => ({ code, passed: passedCodes.has(code) })),
+      offeringSeasons: course.offeringSeasons ?? [],
+      recommendedSemester: course.recommendedSemester ?? null,
+    }));
+
+  return {
+    student: {
+      id: student._id,
+      fullName: student.fullName,
+      email: student.email,
+      studentId: profile.studentId ?? null,
+      major: profile.major ?? null,
+      currentSemester: profile.currentSemester ?? null,
+      assignedAdvisor: profile.assignedAdvisor ? {
+        fullName: profile.assignedAdvisor.fullName,
+        email: profile.assignedAdvisor.email,
+      } : null,
+    },
+    summary: { gpa, completedHours },
+    programFaculty,
+    completed: completedRecords.map((record) => ({
+      courseCode: record.courseCode, courseName: record.courseName, creditHours: record.creditHours,
+      termName: termName(record), grade: record.grade, passed: passed(record),
+    })),
+    current: currentRecords.map((record) => ({
+      courseCode: record.courseCode, courseName: record.courseName, creditHours: record.creditHours,
+      termName: termName(record),
+    })),
+    remaining,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Requirement 55: transcripts per attended academic year. Everything below reads the
+// same records with the same passing and GPA constants; buildAcademicHistory is unchanged.
+// ---------------------------------------------------------------------------
+
+export const TRANSCRIPT_SEASONS = ['Winter', 'Spring', 'Summer'];
+export const ACADEMIC_YEAR_PATTERN = /^(\d{4})-(\d{4})$/;
+
+// The single academic-year rule. An academic year starts with its Winter term and ends
+// with the following Spring and Summer: Winter Y belongs to "Y-(Y+1)", while Spring Y and
+// Summer Y belong to "(Y-1)-Y". So Winter 2025, Spring 2026 and Summer 2026 form "2025-2026".
+export function academicYearFor(season, year) {
+  if (!Number.isInteger(year)) return null;
+  if (season === 'Winter') return `${year}-${year + 1}`;
+  if (season === 'Spring' || season === 'Summer') return `${year - 1}-${year}`;
+  return null;
+}
+
+export function isAcademicYear(value) {
+  const match = ACADEMIC_YEAR_PATTERN.exec(typeof value === 'string' ? value : '');
+  return Boolean(match) && Number(match[2]) === Number(match[1]) + 1;
+}
+
+// Season and calendar year of a record: the linked term when there is one, otherwise a
+// "Season Year" term name. Returns null when neither tells, which keeps the record off transcripts.
+function recordSeason(record) {
+  if (TRANSCRIPT_SEASONS.includes(record.term?.season) && Number.isInteger(record.term?.year)) {
+    return { season: record.term.season, year: record.term.year };
+  }
+  const match = /^\s*(winter|spring|summer)\s+(\d{4})\s*$/i.exec(record.termName ?? '');
+  if (!match) return null;
+  return { season: match[1].charAt(0).toUpperCase() + match[1].slice(1).toLowerCase(), year: Number(match[2]) };
+}
+
+const EXAM_PERIOD_ORDER = { regular: 0, first_makeup: 1, second_makeup: 2 };
+
+// Requirement 61: a sortable position in time for one record, or null when its season and
+// year cannot be determined. Order follows the academic-year rule above (Winter, then Spring,
+// then Summer), and within one term a makeup exam comes after the exam it makes up for.
+// The record's `term` must be populated with `season` and `year` when it has one.
+export function termOrderOf(record) {
+  const term = recordSeason(record);
+  if (!term) return null;
+  const startYear = term.season === 'Winter' ? term.year : term.year - 1;
+  return startYear * 100 + TRANSCRIPT_SEASONS.indexOf(term.season) * 10 + (EXAM_PERIOD_ORDER[record.examPeriod] ?? 0);
+}
+
+// Only completed records reach a transcript; current courses have no result yet.
+async function loadTranscriptRecords(studentId) {
+  if (!mongoose.isValidObjectId(studentId)) return null;
+  const student = await User.findOne({ _id: studentId, role: 'advising_student' })
+    .select('fullName studentProfile.studentId studentProfile.major').lean();
+  if (!student) return null;
+  const records = await AcademicRecord.find({ student: student._id, status: 'completed' })
+    .select('course courseCode courseName creditHours term termName examPeriod grade')
+    .populate({ path: 'term', select: 'season year' }).lean();
+  const placed = [];
+  for (const record of records) {
+    const term = recordSeason(record);
+    const academicYear = term && academicYearFor(term.season, term.year);
+    if (academicYear) placed.push({ ...record, season: term.season, year: term.year, academicYear, examPeriod: record.examPeriod ?? 'regular' });
+  }
+  return { student, records: placed };
+}
+
+// The academic years in which the student has at least one completed record, newest
+// first. Returns null when the id is not an advising student.
+export async function listAttendedYears(studentId) {
+  const loaded = await loadTranscriptRecords(studentId);
+  if (!loaded) return null;
+  return [...new Set(loaded.records.map((record) => record.academicYear))].sort().reverse();
+}
+
+// Same GPA rule as requirement 54. `records` must be ordered latest attempt first.
+function transcriptGpa(records) {
+  const latestAttempts = new Map();
+  for (const record of records) if (!latestAttempts.has(String(record.course))) latestAttempts.set(String(record.course), record);
+  const gpaRecords = GPA_COUNTS_EVERY_ATTEMPT ? records : [...latestAttempts.values()];
+  const hours = gpaRecords.reduce((sum, record) => sum + record.creditHours, 0);
+  return hours > 0
+    ? Number((gpaRecords.reduce((sum, record) => sum + record.grade * record.creditHours, 0) / hours).toFixed(GPA_DECIMALS))
+    : null;
+}
+
+// Credit hours of each distinct course in `records`, counted once however often it was examined.
+function distinctCourseHours(records) {
+  const courses = new Map();
+  for (const record of records) if (!courses.has(String(record.course))) courses.set(String(record.course), record.creditHours);
+  return [...courses.values()].reduce((sum, hours) => sum + hours, 0);
+}
+
+// Builds one academic year's transcript. Returns null when the id is not an advising
+// student; `seasons` is empty when the student has no results in that academic year.
+export async function buildTranscript(studentId, academicYear) {
+  const loaded = await loadTranscriptRecords(studentId);
+  if (!loaded) return null;
+  const profile = loaded.student.studentProfile ?? {};
+  const passed = (record) => record.grade <= PASSING_GRADE_MAX;
+  const result = (record) => ({
+    courseCode: record.courseCode, courseName: record.courseName, creditHours: record.creditHours,
+    grade: record.grade, passed: passed(record),
+  });
+  const yearRecords = loaded.records.filter((record) => record.academicYear === academicYear);
+
+  const seasons = [];
+  const latestFirst = [];
+  for (const season of TRANSCRIPT_SEASONS) {
+    const seasonRecords = yearRecords.filter((record) => record.season === season)
+      .sort((left, right) => left.courseCode.localeCompare(right.courseCode));
+    if (!seasonRecords.length) continue;
+    const period = (examPeriod) => seasonRecords.filter((record) => record.examPeriod === examPeriod);
+    const [regular, firstMakeup, secondMakeup] = [period('regular'), period('first_makeup'), period('second_makeup')];
+    const seasonLatestFirst = [...secondMakeup, ...firstMakeup, ...regular];
+    latestFirst.unshift(...seasonLatestFirst);
+    seasons.push({
+      season,
+      termName: `${season} ${seasonRecords[0].year}`,
+      regular: regular.map(result),
+      // Makeup sections exist only where the student sat a makeup in this term.
+      ...(firstMakeup.length ? { firstMakeup: firstMakeup.map(result) } : {}),
+      ...(secondMakeup.length ? { secondMakeup: secondMakeup.map(result) } : {}),
+      totals: {
+        attemptedHours: distinctCourseHours(seasonRecords),
+        earnedHours: distinctCourseHours(seasonRecords.filter(passed)),
+        gpa: transcriptGpa(seasonLatestFirst),
+      },
+    });
+  }
+
+  return {
+    student: {
+      fullName: loaded.student.fullName,
+      studentId: profile.studentId ?? null,
+      major: profile.major ?? null,
+    },
+    academicYear,
+    seasons,
+    totals: {
+      // A course attempted in two terms of the year is attempted twice but earned once.
+      attemptedHours: seasons.reduce((sum, season) => sum + season.totals.attemptedHours, 0),
+      earnedHours: distinctCourseHours(yearRecords.filter(passed)),
+      gpa: transcriptGpa(latestFirst),
+    },
+  };
+}

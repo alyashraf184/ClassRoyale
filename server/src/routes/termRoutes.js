@@ -6,9 +6,8 @@ import { validateTermInput } from '../validation/termValidation.js';
 
 const router = Router();
 
-router.use(requireAuth, requireRole('administrator'));
-
-router.get('/', async (_request, response) => {
+router.use(requireAuth);
+router.get('/', requireRole('administrator', 'coordinator'), async (_request, response) => {
   const terms = await Term.find().sort({ termStart: -1 }).lean();
   return response.json({ terms });
 });
@@ -46,7 +45,7 @@ function duplicateNameResponse(response, name) {
   });
 }
 
-router.post('/', async (request, response) => {
+router.post('/', requireRole('administrator'), async (request, response) => {
   const problem = await findTermProblem(request.body);
   if (problem.status) return response.status(problem.status).json(problem.body);
 
@@ -59,7 +58,7 @@ router.post('/', async (request, response) => {
   }
 });
 
-router.put('/:termId', async (request, response) => {
+router.put('/:termId', requireRole('administrator'), async (request, response) => {
   if (!mongoose.isValidObjectId(request.params.termId)) {
     return response.status(404).json({ error: 'Term not found.' });
   }
