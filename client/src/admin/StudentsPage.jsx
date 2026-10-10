@@ -1,20 +1,11 @@
-import StudentSchedulePage from '../StudentSchedulePage.jsx';
 import { useEffect, useState } from 'react';
+import StudentSchedulePage from '../StudentSchedulePage.jsx';
 import StudentAdvisorAssignment from './StudentAdvisorAssignment.jsx';
 import AcademicHistoryView from '../academic/AcademicHistoryView.jsx';
 import StudentPreferencesPanel from '../preferences/StudentPreferencesPanel.jsx';
 import MandatoryCandidatesPanel from '../academic/MandatoryCandidatesPanel.jsx';
 
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-export default function StudentsPage({ onSessionExpired }) {
-=======
 export default function StudentsPage({ onSessionExpired, userRole }) {
-  const [scheduleStudentId, setScheduleStudentId] = useState(null);
->>>>>>> Stashed changes
-=======
-export default function StudentsPage({ onSessionExpired, userRole }) {
->>>>>>> origin/main
   const [students, setStudents] = useState([]);
   const [search, setSearch] = useState('');
   const [studentType, setStudentType] = useState('');
@@ -26,6 +17,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   const [historyStudentId, setHistoryStudentId] = useState(null);
   const [preferencesStudentId, setPreferencesStudentId] = useState(null);
   const [candidatesStudentId, setCandidatesStudentId] = useState(null);
+  const [scheduleStudentId, setScheduleStudentId] = useState(null);
 
   async function loadStudents() {
     setLoading(true);
@@ -105,13 +97,16 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
     loadStudents();
   }, []);
 
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-=======
-  if (scheduleStudentId) return <StudentSchedulePage studentId={scheduleStudentId} onBack={() => setScheduleStudentId(null)} onSessionExpired={onSessionExpired} />;
+  if (scheduleStudentId) {
+    return (
+      <StudentSchedulePage
+        studentId={scheduleStudentId}
+        onBack={() => setScheduleStudentId(null)}
+        onSessionExpired={onSessionExpired}
+      />
+    );
+  }
 
-=======
->>>>>>> origin/main
   if (candidatesStudentId && userRole === 'coordinator') {
     return (
       <section className="student-directory">
@@ -124,40 +119,6 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
       </section>
     );
   }
-<<<<<<< HEAD
-
-  if (preferencesStudentId && userRole === 'coordinator') {
-    return (
-      <section className="student-directory">
-        <StudentPreferencesPanel
-          studentId={preferencesStudentId}
-          backLabel="Back to student directory"
-          onBack={() => setPreferencesStudentId(null)}
-          onSessionExpired={onSessionExpired}
-        />
-      </section>
-    );
-  }
-
-  if (historyStudentId && userRole === 'coordinator') {
-    return (
-      <section className="student-directory">
-        <AcademicHistoryView
-          endpoint={`/api/academic-history/students/${encodeURIComponent(historyStudentId)}`}
-          backLabel="Back to student directory"
-          onBack={() => setHistoryStudentId(null)}
-          onSessionExpired={onSessionExpired}
-        />
-      </section>
-    );
-  }
-
->>>>>>> Stashed changes
-  return (
-    <section>
-      <h2>Student Directory</h2>
-=======
->>>>>>> origin/main
 
   if (preferencesStudentId && userRole === 'coordinator') {
     return (
@@ -274,7 +235,9 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
                   >
                     View
                   </button>
-                  <button type="button" onClick={() => setScheduleStudentId(student.id)}>Weekly schedule</button>
+                  <button className="table-action" type="button" onClick={() => setScheduleStudentId(student.id)}>
+                    Weekly schedule
+                  </button>
                 </td>
               </tr>
             ))}

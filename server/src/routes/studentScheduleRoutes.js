@@ -1,18 +1,13 @@
 import { Router } from 'express';
 import User from '../models/User.js';
-<<<<<<< HEAD
 import mongoose from 'mongoose';
 import ScheduleDraft from '../models/ScheduleDraft.js';
 import { selectVisibleSchedule } from '../services/scheduleVisibility.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-=======
-import { requireAuth } from '../middleware/auth.js';
->>>>>>> origin/main
 
 const router = Router();
 const STUDENT_ROLES = ['normal_student', 'advising_student'];
 
-<<<<<<< HEAD
 async function currentSchedule(req, res, staff = false) {
   try {
     const id = staff ? req.params.id : req.authenticatedUserId;
@@ -44,8 +39,6 @@ async function currentSchedule(req, res, staff = false) {
 router.get('/me/current', requireAuth, requireRole(...STUDENT_ROLES), (req, res) => currentSchedule(req, res));
 router.get('/students/:id/current', requireAuth, requireRole('advisor', 'coordinator', 'administrator'), (req, res) => currentSchedule(req, res, true));
 
-=======
->>>>>>> origin/main
 router.get('/me/processed-schedule', requireAuth, async (req, res) => {
   try {
     if (!STUDENT_ROLES.includes(req.authenticatedUserRole)) {

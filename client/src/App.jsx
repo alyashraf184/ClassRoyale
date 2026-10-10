@@ -1,16 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell } from 'lucide-react';
 import AdminArea from './admin/AdminArea.jsx';
-<<<<<<< HEAD
-import SwapDestinationsPage from './SwapDestinationsPage.jsx';
-import SchedulingPreferencesPage from './preferences/SchedulingPreferencesPage.jsx';
-=======
 import AdvisingStudentsPage from './advising/AdvisingStudentsPage.jsx';
 import StudentSchedulePage from './StudentSchedulePage.jsx';
+import SwapDestinationsPage from './SwapDestinationsPage.jsx';
 import AcademicHistoryView from './academic/AcademicHistoryView.jsx';
 import SchedulingPreferencesPage from './preferences/SchedulingPreferencesPage.jsx';
 import WalletPage from './wallet/WalletPage.jsx';
->>>>>>> origin/main
 
 function roleLabel(role) {
   return role
@@ -671,14 +667,6 @@ export default function App() {
                 >
                   Profile
                 </button>
-                {user.role === 'advising_student' && <button type="button" onClick={() => {
-                  if (accountMenuRef.current) accountMenuRef.current.open = false;
-                  setCurrentView('scheduling-preferences');
-                }}>Scheduling preferences</button>}
-                {user.role === 'normal_student' && <button type="button" onClick={() => {
-                  if (accountMenuRef.current) accountMenuRef.current.open = false;
-                  setCurrentView('swap-destinations');
-                }}>Swap destination groups</button>}
 
                 {[
                   'normal_student',
@@ -694,6 +682,20 @@ export default function App() {
                     }}
                   >
                     My schedule
+                  </button>
+                )}
+
+                {user.role === 'normal_student' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (accountMenuRef.current) {
+                        accountMenuRef.current.open = false;
+                      }
+                      setCurrentView('swap-destinations');
+                    }}
+                  >
+                    Swap destination groups
                   </button>
                 )}
 
@@ -805,12 +807,6 @@ export default function App() {
             setCurrentView('home');
           }}
         />
-<<<<<<< HEAD
-      ) : currentView === 'swap-destinations' && user?.role === 'normal_student' ? (
-        <SwapDestinationsPage onBack={() => setCurrentView('home')} onSessionExpired={() => { setUser(null); setCurrentView('home'); }} />
-      ) : currentView === 'scheduling-preferences' && user?.role === 'advising_student' ? (
-        <SchedulingPreferencesPage onBack={() => setCurrentView('home')} onSessionExpired={() => { setUser(null); setCurrentView('home'); }} />
-=======
       ) : currentView === 'advising-students' && user?.role === 'advisor' ? (
         <AdvisingStudentsPage onBack={() => setCurrentView('home')} onSessionExpired={() => {
           setUser(null);
@@ -818,6 +814,14 @@ export default function App() {
         }} />
       ) : currentView === 'schedule' && user ? (
         <StudentSchedulePage
+          onBack={() => setCurrentView('home')}
+          onSessionExpired={() => {
+            setUser(null);
+            setCurrentView('home');
+          }}
+        />
+      ) : currentView === 'swap-destinations' && user?.role === 'normal_student' ? (
+        <SwapDestinationsPage
           onBack={() => setCurrentView('home')}
           onSessionExpired={() => {
             setUser(null);
@@ -850,7 +854,6 @@ export default function App() {
             setCurrentView('home');
           }}
         />
->>>>>>> origin/main
       ) : currentView === 'profile' && user ? (
         <section
           className="profile-page"

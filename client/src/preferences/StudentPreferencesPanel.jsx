@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
 import './preferences.css';
-<<<<<<< HEAD
 import { selectPreferenceTermId } from './preferenceTermSelection.js';
-=======
->>>>>>> origin/main
 
 const TYPE_LABELS = {
   prefer_day: 'Preferred day',
@@ -33,12 +30,8 @@ function describe(item) {
 // initialTermId={...} onSessionExpired={...} /> next to the schedule being built.
 export default function StudentPreferencesPanel({ studentId, initialTermId, onSessionExpired, onBack, backLabel = 'Back' }) {
   const [terms, setTerms] = useState([]);
-<<<<<<< HEAD
   const [selection, setSelection] = useState({ studentId, termId: '' });
   const selectedTermId = selection.studentId === studentId ? selection.termId : '';
-=======
-  const [selectedTermId, setSelectedTermId] = useState(initialTermId || '');
->>>>>>> origin/main
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -52,29 +45,18 @@ export default function StudentPreferencesPanel({ studentId, initialTermId, onSe
     async function load() {
       setLoading(true);
       setError('');
-<<<<<<< HEAD
       setDetail(null);
       setTerms([]);
-=======
->>>>>>> origin/main
       try {
         const listResponse = await fetch(base, { credentials: 'include', signal: controller.signal });
         if (listResponse.status === 401) { onSessionExpired(); return; }
         const list = await listResponse.json();
         if (!listResponse.ok) throw new Error(list.error || 'Unable to load scheduling preferences.');
         // Default: the most recently updated preferences, otherwise the term open for advising.
-<<<<<<< HEAD
         const termId = selectPreferenceTermId(list.terms, initialTermId, selectedTermId);
         let loaded = null;
         if (termId) {
           const response = await fetch(`${base}/${encodeURIComponent(termId)}`, { credentials: 'include', signal: controller.signal });
-=======
-        const latest = list.terms.filter((entry) => entry.hasPreferences).sort((left, right) => new Date(right.updatedAt) - new Date(left.updatedAt))[0];
-        const term = list.terms.find((entry) => entry.id === selectedTermId) || latest || list.terms.find((entry) => entry.isOpen) || list.terms[0];
-        let loaded = null;
-        if (term) {
-          const response = await fetch(`${base}/${encodeURIComponent(term.id)}`, { credentials: 'include', signal: controller.signal });
->>>>>>> origin/main
           if (response.status === 401) { onSessionExpired(); return; }
           loaded = await response.json();
           if (!response.ok) throw new Error(loaded.error || 'Unable to load scheduling preferences.');
@@ -91,11 +73,7 @@ export default function StudentPreferencesPanel({ studentId, initialTermId, onSe
     }
     load();
     return () => controller.abort();
-<<<<<<< HEAD
   }, [studentId, initialTermId, selectedTermId, refresh]);
-=======
-  }, [studentId, selectedTermId, refresh]);
->>>>>>> origin/main
 
   const student = detail?.student;
   const preferences = detail?.preferences;
@@ -113,15 +91,9 @@ export default function StudentPreferencesPanel({ studentId, initialTermId, onSe
         </div>
       </div>
       <p className="preferences-notice">Satisfy these preferences only when feasible. Mandatory courses, prerequisites, published offerings, capacity, timetable-clash rules, credit-hour limits and approved extra-hour rules always take priority.</p>
-<<<<<<< HEAD
       {!initialTermId && terms.length > 0 && <div className="advising-search-field preferences-term-picker">
         <label htmlFor="staff-preferences-term">Term</label>
         <select id="staff-preferences-term" value={detail?.term.id || selectedTermId} disabled={loading} onChange={(event) => setSelection({ studentId, termId: event.target.value })}>
-=======
-      {terms.length > 0 && <div className="advising-search-field preferences-term-picker">
-        <label htmlFor="staff-preferences-term">Term</label>
-        <select id="staff-preferences-term" value={detail?.term.id || selectedTermId} disabled={loading} onChange={(event) => setSelectedTermId(event.target.value)}>
->>>>>>> origin/main
           {terms.map((term) => <option key={term.id} value={term.id}>{term.name}{term.hasPreferences ? ' — submitted' : ' — none submitted'}</option>)}
         </select>
       </div>}

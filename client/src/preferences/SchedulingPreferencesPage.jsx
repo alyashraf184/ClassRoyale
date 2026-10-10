@@ -119,11 +119,7 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
 
   function addPreference(event) {
     event.preventDefault();
-<<<<<<< HEAD
     if (!isOpen || saving || !draftReady || items.length >= MAX_ITEMS) return;
-=======
-    if (!draftReady || items.length >= MAX_ITEMS) return;
->>>>>>> origin/main
     const item = { type: draft.type, day: null, startTime: null, endTime: null, courseOffering: null, groupType: null, groupNumber: null, courseCode: null, courseName: null };
     if (DAY_TYPES.includes(draft.type)) item.day = draft.day;
     else if (TIME_TYPES.includes(draft.type)) Object.assign(item, { day: draft.day || null, startTime: draft.startTime, endTime: draft.endTime });
@@ -146,10 +142,7 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
 
   async function save(event) {
     event.preventDefault();
-<<<<<<< HEAD
     if (!isOpen || saving || conflict) return;
-=======
->>>>>>> origin/main
     setSaving(true);
     setSaveError('');
     setConflict(false);
@@ -192,11 +185,7 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
         </div>
         <div className="advising-directory-actions">
           <button className="text-button" type="button" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
-<<<<<<< HEAD
           <button className="text-button" type="button" disabled={saving} onClick={onBack}>Back to overview</button>
-=======
-          <button className="text-button" type="button" onClick={onBack}>Back to overview</button>
->>>>>>> origin/main
         </div>
       </div>
       <p className="preferences-notice">Preferences help your advisor but are not guaranteed. They cannot override mandatory courses, prerequisites, published offerings, capacity, timetable-clash rules, credit-hour limits or approved extra-hour rules.</p>
@@ -237,11 +226,8 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
 
         {isOpen && <section className="advising-detail-section" aria-labelledby="preferences-add-heading">
           <h2 id="preferences-add-heading">Add preference</h2>
-<<<<<<< HEAD
           <fieldset disabled={saving} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
           <legend className="preferences-sr-only">New scheduling preference</legend>
-=======
->>>>>>> origin/main
           <div className="preferences-add">
             <div className="advising-search-field">
               <label htmlFor="preference-type">Type</label>
@@ -288,21 +274,14 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
           </div>
           {TIME_TYPES.includes(draft.type) && draft.startTime && draft.endTime && draft.startTime >= draft.endTime && <p className="advising-directory-error" role="alert">The start time must be before the end time.</p>}
           {items.length >= MAX_ITEMS && <p className="advising-filter-note">You have reached the limit of {MAX_ITEMS} preferences.</p>}
-<<<<<<< HEAD
           </fieldset>
-=======
->>>>>>> origin/main
         </section>}
 
         <section className="advising-detail-section" aria-labelledby="preferences-note-heading">
           <h2 id="preferences-note-heading">Note <span className="preferences-optional">(optional)</span></h2>
           <div className="advising-search-field">
             <label htmlFor="preferences-note">Anything else your advisor should know</label>
-<<<<<<< HEAD
             <textarea id="preferences-note" rows={4} maxLength={MAX_NOTE} value={note} readOnly={!isOpen || saving} aria-describedby="preferences-note-count"
-=======
-            <textarea id="preferences-note" rows={4} maxLength={MAX_NOTE} value={note} readOnly={!isOpen} aria-describedby="preferences-note-count"
->>>>>>> origin/main
               onChange={(event) => { setNote(event.target.value); setMessage(''); }} />
           </div>
           <p id="preferences-note-count" className="advising-filter-note">{note.length} / {MAX_NOTE} characters</p>
