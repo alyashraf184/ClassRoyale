@@ -18,6 +18,7 @@ import academicHistoryRoutes from './routes/academicHistoryRoutes.js';
 import schedulingPreferenceRoutes from './routes/schedulingPreferenceRoutes.js';
 import mandatoryCandidateRoutes from './routes/mandatoryCandidateRoutes.js';
 import walletRoutes from './routes/walletRoutes.js';
+import swapDestinationRoutes from './routes/swapDestinationRoutes.js';
 
 const app = express();
 
@@ -67,6 +68,7 @@ app.use('/api/students', studentDirectoryRoutes);
 app.use('/api/course-offerings', courseOfferingRoutes);
 app.use('/api/standard-schedules', standardScheduleRoutes);
 app.use('/api/student-schedule', studentScheduleRoutes);
+app.use('/api/student-schedule/me/swap-destinations', swapDestinationRoutes);
 app.use('/api/advisors', advisorRoutes);
 app.use('/api/advising-students', advisingStudentRoutes);
 app.use('/api/academic-history', academicHistoryRoutes);

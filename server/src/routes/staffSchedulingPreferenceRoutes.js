@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
+import AdvisorMembership from '../models/AdvisorMembership.js';
 import Term from '../models/Term.js';
 import CourseOffering from '../models/CourseOffering.js';
 import SchedulingPreference from '../models/SchedulingPreference.js';
@@ -16,6 +17,12 @@ const router = Router();
 // Same access as the advising-student details (requirement 53): any Advisor with active
 // membership and any Coordinator, whoever the student is assigned to.
 router.use(requireAuth, requireRole('advisor', 'coordinator'));
+router.use(async (request, response, next) => {
+  if (request.authenticatedUserRole === 'advisor' && !await AdvisorMembership.exists({ advisor: request.authenticatedUserId, status: 'active' })) {
+    return response.status(403).json({ error: 'Active advising membership is required for this action.' });
+  }
+  return next();
+});
 
 async function findAdvisingStudent(id) {
   if (!mongoose.isValidObjectId(id)) return null;

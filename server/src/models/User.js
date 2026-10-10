@@ -72,6 +72,16 @@ const userSchema = new mongoose.Schema(
         ref: 'User',
       },
       scheduleStatus: { type: String, trim: true },
+      processedSchedule: {
+        processedAt: Date,
+        templateId: { type: mongoose.Schema.Types.ObjectId, ref: 'StandardScheduleTemplate' },
+        term: { type: mongoose.Schema.Types.ObjectId, ref: 'Term' },
+        groupNumber: String,
+        courses: [{ course: { type: mongoose.Schema.Types.ObjectId, ref: 'Course' }, courseCode: String, courseName: String, creditHours: Number,
+          lecture: { groupNumber: String, day: String, startTime: String, endTime: String, room: String },
+          tutorial: { groupNumber: String, day: String, startTime: String, endTime: String, room: String },
+          lab: { groupNumber: String, day: String, startTime: String, endTime: String, room: String } }],
+      },
       blockingStep: { type: String, trim: true },
 
     standardScheduleGroup: {

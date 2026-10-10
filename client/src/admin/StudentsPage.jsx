@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import StudentSchedulePage from '../StudentSchedulePage.jsx';
 import StudentAdvisorAssignment from './StudentAdvisorAssignment.jsx';
 import AcademicHistoryView from '../academic/AcademicHistoryView.jsx';
 import StudentPreferencesPanel from '../preferences/StudentPreferencesPanel.jsx';
@@ -16,6 +17,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   const [historyStudentId, setHistoryStudentId] = useState(null);
   const [preferencesStudentId, setPreferencesStudentId] = useState(null);
   const [candidatesStudentId, setCandidatesStudentId] = useState(null);
+  const [scheduleStudentId, setScheduleStudentId] = useState(null);
 
   async function loadStudents() {
     setLoading(true);
@@ -94,6 +96,16 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   useEffect(() => {
     loadStudents();
   }, []);
+
+  if (scheduleStudentId) {
+    return (
+      <StudentSchedulePage
+        studentId={scheduleStudentId}
+        onBack={() => setScheduleStudentId(null)}
+        onSessionExpired={onSessionExpired}
+      />
+    );
+  }
 
   if (candidatesStudentId && userRole === 'coordinator') {
     return (
@@ -222,6 +234,9 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
                     onClick={() => openStudent(student.id)}
                   >
                     View
+                  </button>
+                  <button className="table-action" type="button" onClick={() => setScheduleStudentId(student.id)}>
+                    Weekly schedule
                   </button>
                 </td>
               </tr>

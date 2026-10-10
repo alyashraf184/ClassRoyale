@@ -3,6 +3,7 @@ import { Bell } from 'lucide-react';
 import AdminArea from './admin/AdminArea.jsx';
 import AdvisingStudentsPage from './advising/AdvisingStudentsPage.jsx';
 import StudentSchedulePage from './StudentSchedulePage.jsx';
+import SwapDestinationsPage from './SwapDestinationsPage.jsx';
 import AcademicHistoryView from './academic/AcademicHistoryView.jsx';
 import SchedulingPreferencesPage from './preferences/SchedulingPreferencesPage.jsx';
 import WalletPage from './wallet/WalletPage.jsx';
@@ -684,6 +685,20 @@ export default function App() {
                   </button>
                 )}
 
+                {user.role === 'normal_student' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (accountMenuRef.current) {
+                        accountMenuRef.current.open = false;
+                      }
+                      setCurrentView('swap-destinations');
+                    }}
+                  >
+                    Swap destination groups
+                  </button>
+                )}
+
                 {user.role === 'advising_student' && (
                   <button
                     type="button"
@@ -799,6 +814,14 @@ export default function App() {
         }} />
       ) : currentView === 'schedule' && user ? (
         <StudentSchedulePage
+          onBack={() => setCurrentView('home')}
+          onSessionExpired={() => {
+            setUser(null);
+            setCurrentView('home');
+          }}
+        />
+      ) : currentView === 'swap-destinations' && user?.role === 'normal_student' ? (
+        <SwapDestinationsPage
           onBack={() => setCurrentView('home')}
           onSessionExpired={() => {
             setUser(null);

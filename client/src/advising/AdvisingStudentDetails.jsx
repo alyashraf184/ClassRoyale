@@ -1,3 +1,4 @@
+import StudentSchedulePage from '../StudentSchedulePage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import AcademicHistoryView from '../academic/AcademicHistoryView.jsx';
 import StudentPreferencesPanel from '../preferences/StudentPreferencesPanel.jsx';
@@ -18,6 +19,7 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const heading = useRef(null);
+  const [showSchedule, setShowSchedule] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showPreferences, setShowPreferences] = useState(false);
   const [showCandidates, setShowCandidates] = useState(false);
@@ -44,6 +46,7 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
     return () => controller.abort();
   }, [studentId, refresh]);
 
+  if (showSchedule) return <StudentSchedulePage studentId={studentId} onBack={() => setShowSchedule(false)} onSessionExpired={onSessionExpired} />;
   if (showHistory) return <AcademicHistoryView endpoint={`/api/academic-history/students/${encodeURIComponent(studentId)}`} backLabel="Back to advising details" onBack={() => setShowHistory(false)} onSessionExpired={onSessionExpired} />;
   if (showPreferences) return <StudentPreferencesPanel studentId={studentId} backLabel="Back to advising details" onBack={() => setShowPreferences(false)} onSessionExpired={onSessionExpired} />;
   if (showCandidates) return <MandatoryCandidatesPanel studentId={studentId} backLabel="Back to advising details" onBack={() => setShowCandidates(false)} onSessionExpired={onSessionExpired} />;
@@ -57,6 +60,7 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
           <h1 id="advising-detail-title" tabIndex={-1} ref={heading}>{student?.fullName || 'Advising student'}</h1>
         </div>
         <div className="advising-directory-actions">
+          <button type="button" onClick={() => setShowSchedule(true)}>View weekly schedule</button>
           <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh details</button>
           <button className="text-button" type="button" onClick={() => setShowHistory(true)}>View academic history</button>
           <button className="text-button" type="button" onClick={() => setShowPreferences(true)}>View scheduling preferences</button>

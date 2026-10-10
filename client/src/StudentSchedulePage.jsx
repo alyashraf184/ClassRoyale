@@ -6,7 +6,7 @@ function slotKey(slot) {
 
 const dayOrder = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-export default function StudentSchedulePage({ onBack, onSessionExpired }) {
+export default function StudentSchedulePage({ onBack, onSessionExpired, studentId }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -16,7 +16,7 @@ export default function StudentSchedulePage({ onBack, onSessionExpired }) {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch('/api/student-schedule/me/processed-schedule', { credentials: 'include' });
+      const response = await fetch(studentId ? `/api/student-schedule/students/${encodeURIComponent(studentId)}/current` : '/api/student-schedule/me/current', { credentials: 'include' });
       const result = await response.json();
       if (response.status === 401) {
         onSessionExpired();
@@ -31,12 +31,12 @@ export default function StudentSchedulePage({ onBack, onSessionExpired }) {
     }
   }
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { setData(null); void load(); }, [studentId]);
 
   const slots = useMemo(() => {
     if (!data?.schedule?.courses) return [];
     return data.schedule.courses.flatMap((course) =>
-      ['lecture', 'tutorial', 'lab'].filter((type) => course[type]).map((type) => ({
+      ['lecture', 'tutorial', 'lab'].filter((type) => course[type]?.day && course[type]?.startTime).map((type) => ({
         ...course[type],
         type,
         courseCode: course.courseCode,
@@ -47,13 +47,13 @@ export default function StudentSchedulePage({ onBack, onSessionExpired }) {
 
   const printSchedule = () => window.print();
 
-  if (loading) return <section className="student-schedule-page"><p role="status">Loading your processed schedule…</p></section>;
+  if (loading) return <section className="student-schedule-page"><p role="status">Loading weekly schedule…</p></section>;
 
   if (error) {
     return (
       <section className="student-schedule-page">
         <div className="page-heading-row">
-          <div><p className="eyebrow">MY SCHEDULE</p><h1>Processed schedule</h1></div>
+          <div><p className="eyebrow">MY SCHEDULE</p><h1>Weekly schedule</h1></div>
           <button className="text-button" type="button" onClick={onBack}>Back to overview</button>
         </div>
         <div className="profile-error"><p>{error}</p><button className="text-button" onClick={load}>Try again</button></div>
@@ -62,6 +62,7 @@ export default function StudentSchedulePage({ onBack, onSessionExpired }) {
   }
 
   const schedule = data.schedule;
+  const statusLabel = schedule.status === 'processed' ? 'Processed schedule' : schedule.status === 'ready_for_student_review' ? 'Ready for Student Review' : 'Draft schedule';
   const totalCredits = schedule.courses.reduce((sum, course) => sum + Number(course.creditHours || 0), 0);
   const selectedCourse = schedule.courses.find((course) => course.courseCode === selectedCourseCode) || schedule.courses[0];
 
@@ -70,7 +71,7 @@ export default function StudentSchedulePage({ onBack, onSessionExpired }) {
       <div className="page-heading-row no-print">
         <div>
           <p className="eyebrow">MY SCHEDULE</p>
-          <h1 id="schedule-title">My processed schedule</h1>
+          <h1 id="schedule-title">{statusLabel}</h1>
           <p>{data.student.fullName} · {data.student.studentId || 'Student'} · {schedule.groupNumber ? `Group ${schedule.groupNumber}` : ''}</p>
         </div>
         <div className="schedule-page-actions">
@@ -80,10 +81,11 @@ export default function StudentSchedulePage({ onBack, onSessionExpired }) {
       </div>
 
       <div className="print-header">
-        <h1>{data.student.fullName} — Processed Schedule</h1>
+        <h1>{data.student.fullName} — {statusLabel}</h1>
         <p>{data.student.studentId || ''} · {data.student.major || ''} · {data.student.currentSemester || ''}</p>
       </div>
 
+      <p>{schedule.status !== "processed" ? "This draft is not final." : "Final processed schedule."}</p>
       <section className="schedule-summary">
         <div><span>Academic term</span><strong>{schedule.term?.name || 'Processed term'}</strong></div>
         <div><span>Registered courses</span><strong>{schedule.courses.length}</strong></div>
@@ -148,7 +150,7 @@ export default function StudentSchedulePage({ onBack, onSessionExpired }) {
               <h3>{day}</h3>
               {slots.filter((slot) => slot.day === day).sort((a, b) => a.startTime.localeCompare(b.startTime)).map((slot, index) => (
                 <article className="weekly-slot" key={`${day}-${slot.courseCode}-${slot.type}-${index}`}>
-                  <strong>{slot.courseCode}</strong>
+                  <strong>{slot.courseCode}</strong><span>{slot.courseName}</span>
                   <span>{slot.type} · {slot.groupNumber}</span>
                   <span>{slot.startTime}–{slot.endTime}</span>
                   <span>{slot.room}</span>
@@ -160,7 +162,7 @@ export default function StudentSchedulePage({ onBack, onSessionExpired }) {
         </div>
       </section>
 
-      <p className="schedule-generated">Processed {schedule.processedAt ? new Date(schedule.processedAt).toLocaleString() : '—'}.</p>
+      <p className="schedule-generated">{schedule.processedAt ? `Processed ${new Date(schedule.processedAt).toLocaleString()}` : `Draft updated ${schedule.updatedAt ? new Date(schedule.updatedAt).toLocaleString() : '—'}`}.</p>
     </section>
   );
 }
