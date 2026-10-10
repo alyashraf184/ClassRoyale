@@ -296,6 +296,7 @@ export default function App() {
       const result = await response.json();
 
       if (!response.ok) {
+        setApiAvailable(![502, 503, 504].includes(response.status));
         setErrorMessage(
           result.error ??
             'Unable to sign in. Check your details and try again.'
