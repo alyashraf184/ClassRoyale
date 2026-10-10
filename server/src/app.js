@@ -9,6 +9,7 @@ import courseRoutes from './routes/courseRoutes.js';
 import termRoutes from './routes/termRoutes.js';
 import studentDirectoryRoutes from './routes/studentDirectoryRoutes.js';
 import swapDestinationRoutes from './routes/swapDestinationRoutes.js';
+import schedulingPreferenceRoutes from './routes/schedulingPreferenceRoutes.js';
 
 const app = express();
 
@@ -56,5 +57,6 @@ app.use('/api/terms', termRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/students', studentDirectoryRoutes);
 app.use('/api/student-schedule/me/swap-destinations', swapDestinationRoutes);
+app.use('/api/scheduling-preferences', schedulingPreferenceRoutes);
 
 export default app;
