@@ -1,6 +1,12 @@
+import StudentSchedulePage from '../StudentSchedulePage.jsx';
 import { useEffect, useState } from 'react';
 
+<<<<<<< Updated upstream
 export default function StudentsPage({ onSessionExpired }) {
+=======
+export default function StudentsPage({ onSessionExpired, userRole }) {
+  const [scheduleStudentId, setScheduleStudentId] = useState(null);
+>>>>>>> Stashed changes
   const [students, setStudents] = useState([]);
   const [search, setSearch] = useState('');
   const [studentType, setStudentType] = useState('');
@@ -88,6 +94,50 @@ export default function StudentsPage({ onSessionExpired }) {
     loadStudents();
   }, []);
 
+<<<<<<< Updated upstream
+=======
+  if (scheduleStudentId) return <StudentSchedulePage studentId={scheduleStudentId} onBack={() => setScheduleStudentId(null)} onSessionExpired={onSessionExpired} />;
+
+  if (candidatesStudentId && userRole === 'coordinator') {
+    return (
+      <section className="student-directory">
+        <MandatoryCandidatesPanel
+          studentId={candidatesStudentId}
+          backLabel="Back to student directory"
+          onBack={() => setCandidatesStudentId(null)}
+          onSessionExpired={onSessionExpired}
+        />
+      </section>
+    );
+  }
+
+  if (preferencesStudentId && userRole === 'coordinator') {
+    return (
+      <section className="student-directory">
+        <StudentPreferencesPanel
+          studentId={preferencesStudentId}
+          backLabel="Back to student directory"
+          onBack={() => setPreferencesStudentId(null)}
+          onSessionExpired={onSessionExpired}
+        />
+      </section>
+    );
+  }
+
+  if (historyStudentId && userRole === 'coordinator') {
+    return (
+      <section className="student-directory">
+        <AcademicHistoryView
+          endpoint={`/api/academic-history/students/${encodeURIComponent(historyStudentId)}`}
+          backLabel="Back to student directory"
+          onBack={() => setHistoryStudentId(null)}
+          onSessionExpired={onSessionExpired}
+        />
+      </section>
+    );
+  }
+
+>>>>>>> Stashed changes
   return (
     <section>
       <h2>Student Directory</h2>
@@ -169,6 +219,7 @@ export default function StudentsPage({ onSessionExpired }) {
                   >
                     View
                   </button>
+                  <button type="button" onClick={() => setScheduleStudentId(student.id)}>Weekly schedule</button>
                 </td>
               </tr>
             ))}
