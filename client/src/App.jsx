@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell } from 'lucide-react';
 import AdminArea from './admin/AdminArea.jsx';
+import SwapDestinationsPage from './SwapDestinationsPage.jsx';
 
 function roleLabel(role) {
   return role
@@ -656,6 +657,10 @@ export default function App() {
                 >
                   Profile
                 </button>
+                {user.role === 'normal_student' && <button type="button" onClick={() => {
+                  if (accountMenuRef.current) accountMenuRef.current.open = false;
+                  setCurrentView('swap-destinations');
+                }}>Swap destination groups</button>}
 
                 {[
                   'administrator',
@@ -715,6 +720,8 @@ export default function App() {
             setCurrentView('home');
           }}
         />
+      ) : currentView === 'swap-destinations' && user?.role === 'normal_student' ? (
+        <SwapDestinationsPage onBack={() => setCurrentView('home')} onSessionExpired={() => { setUser(null); setCurrentView('home'); }} />
       ) : currentView === 'profile' && user ? (
         <section
           className="profile-page"
