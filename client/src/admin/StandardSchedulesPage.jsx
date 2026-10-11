@@ -25,6 +25,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState({
     term: '', major: 'MET', semester: '1', studyGroup: '', courses: [emptyCourse()],
   });
@@ -84,6 +85,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
   }, [students, studentSearch]);
 
   function startCreate() {
+    setFormOpen(true);
     setEditing(null);
     setMessage('');
     setError('');
@@ -97,6 +99,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
   }
 
   function startEdit(template) {
+    setFormOpen(true);
     setEditing(template);
     setMessage('');
     setError('');
@@ -167,6 +170,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
           });
       setMessage(editing ? 'Standard schedule template updated.' : 'Standard schedule template created.');
       setEditing(null);
+      setFormOpen(false);
       setForm({ term: '', major: 'MET', semester: '1', studyGroup: '', courses: [emptyCourse()] });
       setTemplates((current) => {
         const item = result.template;
@@ -239,7 +243,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
       {error && <p className="form-error" role="alert">{error}</p>}
       {message && <p className="schedule-success" role="status">{message}</p>}
 
-      {(editing || form.term || form.studyGroup) && (
+      {formOpen && (
         <form className="schedule-form" onSubmit={saveTemplate}>
           <div className="schedule-form-grid">
             <label>Academic term
@@ -273,9 +277,19 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
                     <option key={item._id} value={item._id}>{item.course?.code} — {item.course?.name}</option>
                   ))}
                 </select>
-                <div className="template-course-slot">{offering ? slotLabel(offering, 'Lecture', course.lectureGroup) : 'Lecture slot'}</div>
-                <div className="template-course-slot">{offering ? slotLabel(offering, 'Tutorial', course.tutorialGroup) : 'Tutorial slot'}</div>
-                <div className="template-course-slot">{offering ? slotLabel(offering, 'Lab', course.labGroup) : 'Lab slot'}</div>
+                {['Lecture', 'Tutorial', 'Lab'].map((type) => {
+                  const key = `${type.toLowerCase()}Group`;
+                  const groups = groupOptions(offering, type);
+                  return <div className="template-course-slot" key={type}>
+                    <label>{type} group
+                      <select value={course[key]} disabled={!groups.length} onChange={(event) => updateCourse(index, key, event.target.value)} required={groups.length > 0}>
+                        <option value="">{groups.length ? 'Select group' : `No ${type.toLowerCase()} slot`}</option>
+                        {groups.map((group) => <option key={group.groupNumber} value={group.groupNumber}>Group {group.groupNumber}</option>)}
+                      </select>
+                    </label>
+                    {course[key] && <div>{slotLabel(offering, type, course[key])}</div>}
+                  </div>;
+                })}
                 <button type="button" className="text-button" onClick={() => setForm((current) => ({ ...current, courses: current.courses.filter((_, i) => i !== index) }))}>Remove</button>
               </div>
             );
@@ -283,7 +297,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
           <div className="schedule-form-actions">
             <button type="button" className="text-button" onClick={() => setForm((current) => ({ ...current, courses: [...current.courses, emptyCourse()] }))}>+ Add course</button>
             <button type="submit" className="submit-button" disabled={saving}>{saving ? 'Saving…' : editing ? 'Update template' : 'Create template'}</button>
-            <button type="button" className="text-button" onClick={() => { setEditing(null); setForm({ term: '', major: 'MET', semester: '1', studyGroup: '', courses: [emptyCourse()] }); }}>Cancel</button>
+            <button type="button" className="text-button" onClick={() => { setFormOpen(false); setEditing(null); setForm({ term: '', major: 'MET', semester: '1', studyGroup: '', courses: [emptyCourse()] }); }}>Cancel</button>
           </div>
         </form>
       )}
