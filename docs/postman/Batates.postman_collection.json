@@ -1,0 +1,218 @@
+{
+  "info": {
+    "name": "Batates API smoke tests",
+    "description": "Run in order against a development API. Set password privately to the seeded Advising Student password. Uses the Postman cookie jar. No SMTP calls or academic/financial mutations.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "email",
+      "value": "advising.student@student.guc.edu.eg"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 API health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('API reports ok', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Sign in as Advising Student",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Correct demo owner and role', () => { const {user} = pm.response.json(); pm.expect(user.email).to.eql(pm.variables.get('email')); pm.expect(user.role).to.eql('advising_student'); });",
+              "pm.test('Session cookie issued', () => pm.expect(pm.response.headers.get('Set-Cookie')).to.include('batates.sid='));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Own profile",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/profile/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Profile belongs to session owner', () => { const {profile} = pm.response.json(); pm.expect(profile.email).to.eql(pm.variables.get('email')); pm.expect(profile.role).to.eql('advising_student'); pm.expect(profile).not.to.have.property('passwordHash'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Own academic history",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/academic-history/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Academic history is returned', () => pm.expect(pm.response.json().academicHistory).to.be.an('object'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Own wallet",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/wallet/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('EGP wallet uses a nonnegative integer balance', () => { const {wallet} = pm.response.json(); pm.expect(wallet.currency).to.eql('EGP'); pm.expect(Number.isInteger(wallet.balanceMinor)).to.eql(true); pm.expect(wallet.balanceMinor).to.be.at.least(0); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Transaction page",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/wallet/me/transactions?limit=20"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Transaction list and cursor exist', () => { const data = pm.response.json(); pm.expect(data.transactions).to.be.an('array'); pm.expect(data).to.have.property('nextCursor'); pm.expect(data.transactions.length).to.be.at.most(20); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Invalid page size is rejected",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/wallet/me/transactions?limit=0"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Validation error is returned', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Log out",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 Protected profile after logout",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/profile/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('Authentication is required', () => pm.expect(pm.response.json().error).to.eql('Authentication required.'));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
