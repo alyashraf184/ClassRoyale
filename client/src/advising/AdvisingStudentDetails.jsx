@@ -10,7 +10,7 @@ function dateLabel(value) {
 
 function slotLabel(slot) {
   if (!slot || !Object.values(slot).some(Boolean)) return 'Not recorded';
-  return [slot.groupNumber && `Group ${slot.groupNumber}`, slot.day, [slot.startTime, slot.endTime].filter(Boolean).join('–'), slot.room].filter(Boolean).join(' · ');
+  return `Group ${slot.groupNumber} · ${(slot.meetings?.length ? slot.meetings : [slot]).map((m) => `${m.day} ${m.startTime}–${m.endTime} · ${m.room}`).join('; ')}`;
 }
 
 export default function AdvisingStudentDetails({ studentId, onBack, onSessionExpired }) {

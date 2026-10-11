@@ -135,6 +135,7 @@ router.get('/:id', async (request, response) => {
   const slot = (value) => value ? {
     groupNumber: value.groupNumber ?? null, day: value.day ?? null,
     startTime: value.startTime ?? null, endTime: value.endTime ?? null, room: value.room ?? null,
+    ...(value.meetings?.length ? { meetings: value.meetings.map(({ day, startTime, endTime, room }) => ({ day, startTime, endTime, room })) } : {}),
   } : null;
   const processedSchedule = processed?.processedAt ? {
     processedAt: processed.processedAt,

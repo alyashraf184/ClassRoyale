@@ -4,9 +4,22 @@ import mongoose from 'mongoose';
 import ScheduleDraft from '../models/ScheduleDraft.js';
 import { selectVisibleSchedule } from '../services/scheduleVisibility.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import StandardScheduleTemplate from '../models/StandardScheduleTemplate.js';
+import CourseOffering from '../models/CourseOffering.js';
+import { isCompleteDraft } from '../services/scheduleVisibility.js';
+import { assessDraft } from '../services/draftReviewService.js';
+import { SLOT_TYPES, snapshotGroup } from '../services/scheduleMeetings.js';
 
 const router = Router();
 const STUDENT_ROLES = ['normal_student', 'advising_student'];
+
+async function validProcessedSchedule(student) {
+  const processed = student?.studentProfile?.processedSchedule;
+  if (!processed?.processedAt || !processed.courses?.length) return false;
+  if (student.role === 'normal_student' && !await StandardScheduleTemplate.exists({ _id: processed.templateId, isPublished: true })) return false;
+  const sources = await CourseOffering.find({ term: processed.term?._id ?? processed.term, course: { $in: processed.courses.map((c) => c.course) } }).lean();
+  return isCompleteDraft({ courses: processed.courses, term: processed.term, requiredCourses: [] }, sources, { requireValidation: false });
+}
 
 async function currentSchedule(req, res, staff = false) {
   try {
@@ -24,13 +37,21 @@ async function currentSchedule(req, res, staff = false) {
       const reviewer = await User.exists({ _id: draft.readyForStudentReviewBy, role: { $in: ['advisor', 'coordinator'] } });
       if (!reviewer) draft.readyForStudentReviewAt = null;
     }
-    const schedule = selectVisibleSchedule(student, draft, staff);
+    const assessment = await assessDraft(draft);
+    if (draft && (!assessment.complete || !assessment.reviewerValid)) draft.readyForStudentReviewAt = null;
+    if (student.studentProfile?.processedSchedule && !await validProcessedSchedule(student)) student.studentProfile.processedSchedule = null;
+    const schedule = selectVisibleSchedule(student, draft, staff, assessment.offerings);
     if (!schedule) return res.status(404).json({ error: 'No schedule is available for viewing yet.' });
     const profile = student.studentProfile || {};
     // Explicit projection keeps validation and workflow metadata private.
     return res.json({ student: { id: student._id, fullName: student.fullName, email: student.email, studentId: profile.studentId, major: profile.major, currentSemester: profile.currentSemester },
       schedule: { status: schedule.status, term: schedule.term, groupNumber: schedule.groupNumber, courses: schedule.courses,
-        processedAt: schedule.processedAt || null, updatedAt: schedule.updatedAt || null } });
+        processedAt: schedule.processedAt || null, updatedAt: schedule.updatedAt || null },
+      ...(staff && draft && schedule.status !== 'processed' ? { review: { draftId: draft._id, revision: draft.updatedAt,
+        complete: assessment.complete, issues: assessment.issues,
+        canEdit: ['advisor', 'coordinator'].includes(req.authenticatedUserRole),
+        offerings: assessment.offerings.map((o) => ({ course: o.course._id, code: o.course.code,
+          groups: o.groups.map((g) => ({ type: g.type, groupNumber: g.groupNumber, ...snapshotGroup(g) })) })) } } : {}) });
   } catch {
     return res.status(500).json({ error: 'Unable to load the schedule.' });
   }
@@ -38,6 +59,53 @@ async function currentSchedule(req, res, staff = false) {
 
 router.get('/me/current', requireAuth, requireRole(...STUDENT_ROLES), (req, res) => currentSchedule(req, res));
 router.get('/students/:id/current', requireAuth, requireRole('advisor', 'coordinator', 'administrator'), (req, res) => currentSchedule(req, res, true));
+
+async function editableDraft(req) {
+  if (!mongoose.isValidObjectId(req.params.id)) return null;
+  const student = await User.exists({ _id: req.params.id, role: 'advising_student' });
+  return student ? ScheduleDraft.findOne({ student: req.params.id, finalizedAt: null }).sort({ updatedAt: -1, _id: -1 }) : null;
+}
+router.post('/students/:id/review-ready', requireAuth, requireRole('advisor', 'coordinator'), async (req, res) => {
+  try {
+    const draft = await editableDraft(req);
+    if (!draft) return res.status(404).json({ error: 'Open advising draft not found.' });
+    if (String(draft.updatedAt.toISOString()) !== req.body.revision) return res.status(409).json({ error: 'The draft changed. Refresh before reviewing.' });
+    const assessment = await assessDraft(draft.toObject());
+    if (!assessment.complete) return res.status(400).json({ error: 'The draft is incomplete or has a blocking issue.', issues: assessment.issues });
+    const result = await ScheduleDraft.updateOne({ _id: draft._id, updatedAt: draft.updatedAt, finalizedAt: null }, { $set: {
+      validatedAt: new Date(), validatedFingerprint: assessment.fingerprint, reviewFingerprint: assessment.fingerprint,
+      readyForStudentReviewAt: new Date(), readyForStudentReviewBy: req.authenticatedUserId,
+    } });
+    if (!result.matchedCount) return res.status(409).json({ error: 'The draft changed. Refresh before reviewing.' });
+    return res.json({ message: 'Ready for Student Review.' });
+  } catch { return res.status(500).json({ error: 'Unable to mark the draft ready.' }); }
+});
+router.put('/students/:id/draft-groups', requireAuth, requireRole('advisor', 'coordinator'), async (req, res) => {
+  try {
+    const draft = await editableDraft(req);
+    if (!draft) return res.status(404).json({ error: 'Open advising draft not found.' });
+    if (draft.updatedAt.toISOString() !== req.body.revision) return res.status(409).json({ error: 'The draft changed. Refresh before editing.' });
+    const assessment = await assessDraft(draft.toObject());
+    if (!Array.isArray(req.body.courses) || req.body.courses.length !== draft.courses.length) return res.status(400).json({ error: 'Keep every draft course in the assignment.' });
+    const courses = draft.courses.map((course) => {
+      const input = req.body.courses.find((c) => String(c.course) === String(course.course));
+      const offering = assessment.offerings.find((o) => String(o.course._id) === String(course.course));
+      if (!input || !offering?.isPublished) throw new Error('Every course must have a published offering.');
+      const updated = course.toObject();
+      updated.requiredSlotTypes = SLOT_TYPES.filter(([, , count]) => offering[count] > 0).map(([type]) => type);
+      for (const [type, label] of SLOT_TYPES) {
+        const selected = input[`${type}Group`];
+        const group = selected ? offering.groups.find((g) => g.type === label && g.groupNumber === selected) : null;
+        if (selected && !group) throw new Error('A selected group does not exist.');
+        updated[type] = snapshotGroup(group);
+      }
+      return updated;
+    });
+    const result = await ScheduleDraft.updateOne({ _id: draft._id, updatedAt: draft.updatedAt }, { $set: { courses } }, { runValidators: true });
+    if (!result.matchedCount) return res.status(409).json({ error: 'The draft changed. Refresh before editing.' });
+    return res.json({ message: 'Draft assignments saved. Review approval was cleared.' });
+  } catch (error) { return res.status(400).json({ error: error.message }); }
+});
 
 router.get('/me/processed-schedule', requireAuth, async (req, res) => {
   try {
@@ -50,7 +118,7 @@ router.get('/me/processed-schedule', requireAuth, async (req, res) => {
       .populate('studentProfile.processedSchedule.term', 'name season year');
 
     const profile = student?.studentProfile;
-    if (!student || !profile?.processedSchedule?.processedAt) {
+    if (!student || !await validProcessedSchedule(student)) {
       return res.status(404).json({ error: 'No processed schedule is available yet.' });
     }
 

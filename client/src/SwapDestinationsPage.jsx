@@ -19,7 +19,7 @@ export default function SwapDestinationsPage({ onBack, onSessionExpired }) {
     void load(); return () => controller.abort();
   }, [refresh]);
   const selected = data?.destinations.find((group) => String(group.id) === selectedId) || data?.destinations[0];
-  const slots = selected?.courses.flatMap((course) => ['lecture', 'tutorial', 'lab'].filter((type) => course[type]).map((type) => ({ ...course[type], type, courseCode: course.courseCode, courseName: course.courseName }))) || [];
+  const slots = selected?.courses.flatMap((course) => ['lecture', 'tutorial', 'lab'].filter((type) => course[type]).flatMap((type) => (course[type].meetings?.length ? course[type].meetings : [course[type]]).map((m) => ({ ...m, groupNumber: course[type].groupNumber, type, courseCode: course.courseCode, courseName: course.courseName })))) || [];
   return <section className="student-schedule-page">
     <div className="page-heading-row"><h1>Eligible swap destination groups</h1><button type="button" onClick={onBack}>Back to overview</button></div>
     <p>Groups in your term with exactly the same registered subjects.</p>
@@ -29,7 +29,7 @@ export default function SwapDestinationsPage({ onBack, onSessionExpired }) {
         <label>Destination group <select value={String(selected.id)} onChange={(event) => setSelectedId(event.target.value)}>{data.destinations.map((group) => <option key={String(group.id)} value={String(group.id)}>Group {group.groupNumber}</option>)}</select></label>
         <h2>Group {selected.groupNumber} — complete weekly schedule</h2>
         <div className="weekly-grid">{days.map((day) => <section className="weekly-day" key={day}><h3>{day}</h3>
-          {slots.filter((slot) => slot.day === day).sort((a, b) => a.startTime.localeCompare(b.startTime)).map((slot) => <article className="weekly-slot" key={`${slot.courseCode}-${slot.type}`}><strong>{slot.courseCode}</strong><span>{slot.courseName}</span><span>{slot.type} · {slot.groupNumber}</span><span>{slot.startTime}–{slot.endTime}</span><span>{slot.room}</span></article>)}
+          {slots.filter((slot) => slot.day === day).sort((a, b) => a.startTime.localeCompare(b.startTime)).map((slot) => <article className="weekly-slot" key={`${slot.courseCode}-${slot.type}-${slot.startTime}`}><strong>{slot.courseCode}</strong><span>{slot.courseName}</span><span>{slot.type} · {slot.groupNumber}</span><span>{slot.startTime}–{slot.endTime}</span><span>{slot.room}</span></article>)}
           {!slots.some((slot) => slot.day === day) && <p className="day-off">Day off</p>}
         </section>)}</div>
       </>}

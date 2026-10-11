@@ -7,6 +7,7 @@ import SwapDestinationsPage from './SwapDestinationsPage.jsx';
 import AcademicHistoryView from './academic/AcademicHistoryView.jsx';
 import SchedulingPreferencesPage from './preferences/SchedulingPreferencesPage.jsx';
 import WalletPage from './wallet/WalletPage.jsx';
+import PasswordInput from './components/PasswordInput.jsx';
 
 const LOGIN_RETRY_LIMIT = 3;
 
@@ -121,6 +122,34 @@ export default function App() {
 
   const accountMenuRef = useRef(null);
   const notificationMenuRef = useRef(null);
+
+  useEffect(() => {
+    const menus = [accountMenuRef, notificationMenuRef];
+    function dismissOutside(event) {
+      for (const ref of menus) {
+        if (ref.current?.open && !ref.current.contains(event.target)) {
+          ref.current.open = false;
+        }
+      }
+    }
+    function dismissOnEscape(event) {
+      if (event.key !== 'Escape') return;
+      for (const ref of menus) {
+        if (ref.current?.open) {
+          ref.current.open = false;
+          ref.current.querySelector('summary')?.focus();
+        }
+      }
+    }
+    document.addEventListener('pointerdown', dismissOutside, true);
+    document.addEventListener('focusin', dismissOutside);
+    document.addEventListener('keydown', dismissOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside, true);
+      document.removeEventListener('focusin', dismissOutside);
+      document.removeEventListener('keydown', dismissOnEscape);
+    };
+  }, []);
 
   async function loadNotifications({ recent = false } = {}) {
     if (!user) return;
@@ -1158,14 +1187,14 @@ export default function App() {
             </p>
 
             <h1 id="page-title">
-              Make room
+              Your university
               <br />
-              for what’s next.
+              schedule.
             </h1>
 
             <p className="welcome-copy">
-              Your schedule and advising
-              experience, gathered in one place.
+              View your timetable, manage course preferences,
+              and follow your advising progress.
             </p>
 
             <div
@@ -1353,10 +1382,9 @@ export default function App() {
                     New password
                   </label>
 
-                  <input
+                  <PasswordInput
                     id="new-password"
                     name="new-password"
-                    type="password"
                     autoComplete="new-password"
                     minLength={8}
                     value={newPassword}
@@ -1372,10 +1400,9 @@ export default function App() {
                     Confirm new password
                   </label>
 
-                  <input
+                  <PasswordInput
                     id="confirm-password"
                     name="confirm-password"
-                    type="password"
                     autoComplete="new-password"
                     minLength={8}
                     value={confirmPassword}
@@ -1493,10 +1520,9 @@ export default function App() {
                     Password
                   </label>
 
-                  <input
+                  <PasswordInput
                     id="password"
                     name="password"
-                    type="password"
                     autoComplete="current-password"
                     value={password}
                     onChange={(event) =>

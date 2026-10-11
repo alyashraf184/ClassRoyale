@@ -43,6 +43,12 @@ If Atlas startup fails with `querySrv ECONNREFUSED`, the DNS resolver is refusin
 
 ## Local test accounts
 
+To redistribute existing test offering groups across Sunday–Thursday, run `npm.cmd run seed:timetables --workspace=server` to preview, then `npm.cmd run seed:timetables --workspace=server -- --apply`. The planner balances weekdays and rotates four daytime blocks (08:00–17:15), avoiding clashes for cohort groups, actual template/student selections, rooms and instructors. It preserves group identities, seat counts, course selections and publication state, and refreshes existing nonempty processed schedules and drafts in the same database transaction. It saves a JSON backup in the system temporary directory before applying and refuses production mode or an infeasible timetable. Run `npm.cmd run test:timetables --workspace=server` for planner checks. Standard schedule creation, publication and assignment also reject overlapping selected sessions and require a group for each offered session type.
+
+The timetable migration creates every weekly meeting required by each offering and adds demo teaching assistants to balance the repeated teaching workload. Calendars and assignment previews show all meetings.
+
+For requirement 31 review scenarios, run `npm.cmd run seed:requirement31 --workspace=server`, then `npm.cmd run verify:requirement31 --workspace=server`. Seven separate Advising Student accounts cover complete drafts marked by either staff role, missing lab, absent review mark, blocking validation, final processing and stale approval. They inherit the standard Advising Student test password. Advisors and Coordinators can edit group assignments and mark complete drafts ready from the weekly schedule page; Administrators remain read-only. See `server/REQUIREMENT_31_REVIEW.md` for fixes, IDs, emails and manual test steps. Existing scenarios are preserved on reruns; add `-- --reset` to restore the seven fixtures after testing.
+
 With MongoDB running, set a temporary development password and seed the test users from the project root:
 
 ```powershell

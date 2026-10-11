@@ -10,7 +10,7 @@ import SchedulingPreference from '../models/SchedulingPreference.js';
 import User from '../models/User.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateOfferingSlots } from '../validation/courseOfferingValidation.js';
-import { validateEligibleSemesters, validateOfferingGroups } from '../validation/courseOfferingGroupValidation.js';
+import { validateEligibleSemesters, validateOfferingGroups, validateGroupMeetingCounts } from '../validation/courseOfferingGroupValidation.js';
 import { validateInstructorEmails } from '../validation/instructorValidation.js';
 
 function hasValidEligibleMajors(majors) {
@@ -54,6 +54,8 @@ router.post('/', async (req, res) => {
         }
         const groupCheck = validateOfferingGroups(groups);
         if (groupCheck.error) return res.status(400).json({ error: groupCheck.error });
+        const meetingError = validateGroupMeetingCounts(groupCheck.groups, req.body);
+        if (meetingError) return res.status(400).json({ error: meetingError });
         const semesterCheck = validateEligibleSemesters(eligibleSemesters);
         if (semesterCheck.error) return res.status(400).json({ error: semesterCheck.error });
 
@@ -122,6 +124,8 @@ router.put('/:id', async (req, res) => {
         }
         const groupCheck = validateOfferingGroups(groups);
         if (groupCheck.error) return res.status(400).json({ error: groupCheck.error });
+        const meetingError = validateGroupMeetingCounts(groupCheck.groups, req.body);
+        if (meetingError) return res.status(400).json({ error: meetingError });
         const semesterCheck = validateEligibleSemesters(eligibleSemesters);
         if (semesterCheck.error) return res.status(400).json({ error: semesterCheck.error });
 

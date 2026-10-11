@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
-function slotKey(slot) {
-  return slot ? `${slot.day}-${slot.startTime}` : null;
-}
+const meetingsOf = (slot) => !slot ? [] : slot.meetings?.length ? slot.meetings : [slot];
 
 const dayOrder = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -11,6 +9,10 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [selectedCourseCode, setSelectedCourseCode] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [assignments, setAssignments] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   async function load() {
     setLoading(true);
@@ -24,6 +26,8 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
       }
       if (!response.ok) throw new Error(result.error || 'Unable to load your schedule.');
       setData(result);
+      setAssignments(result.schedule.courses.map((course) => ({ course: String(course.course),
+        lectureGroup: course.lecture?.groupNumber || '', tutorialGroup: course.tutorial?.groupNumber || '', labGroup: course.lab?.groupNumber || '' })));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -33,15 +37,30 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
 
   useEffect(() => { setData(null); void load(); }, [studentId]);
 
+  async function saveAction(path, method, body) {
+    setSaving(true); setActionError('');
+    try {
+      const response = await fetch(`/api/student-schedule/students/${encodeURIComponent(studentId)}/${path}`, {
+        method, credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ revision: data.review.revision, ...body }),
+      });
+      if (response.status === 401) { onSessionExpired(); return; }
+      const result = await response.json();
+      if (!response.ok) throw new Error([result.error, ...(result.issues || [])].join(' '));
+      setEditing(false); await load();
+    } catch (failure) { setActionError(failure.message); }
+    finally { setSaving(false); }
+  }
+
   const slots = useMemo(() => {
     if (!data?.schedule?.courses) return [];
     return data.schedule.courses.flatMap((course) =>
-      ['lecture', 'tutorial', 'lab'].filter((type) => course[type]?.day && course[type]?.startTime).map((type) => ({
-        ...course[type],
+      ['lecture', 'tutorial', 'lab'].flatMap((type) => meetingsOf(course[type]).filter((meeting) => meeting.day && meeting.startTime).map((meeting) => ({
+        ...meeting, groupNumber: course[type].groupNumber,
         type,
         courseCode: course.courseCode,
         courseName: course.courseName,
-      })),
+      }))),
     );
   }, [data]);
 
@@ -86,6 +105,33 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
       </div>
 
       <p>{schedule.status !== "processed" ? "This draft is not final." : "Final processed schedule."}</p>
+      {data.review && <section className="course-detail-card no-print" aria-label="Draft review">
+        <h2>Draft review</h2>
+        {data.review.issues.length > 0 && <ul>{data.review.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
+        {actionError && <p role="alert">{actionError}</p>}
+        {data.review.canEdit && <div className="schedule-page-actions">
+          <button type="button" disabled={saving || !data.review.complete || schedule.status === 'ready_for_student_review'}
+            onClick={() => saveAction('review-ready', 'POST', {})}>Mark Ready for Student Review</button>
+          <button type="button" disabled={saving} onClick={() => setEditing(!editing)}>Edit draft assignments</button>
+        </div>}
+        {editing && data.review.canEdit && <form onSubmit={(event) => { event.preventDefault(); saveAction('draft-groups', 'PUT', { courses: assignments }); }}>
+          {assignments.map((assignment, index) => {
+            const offering = data.review.offerings.find((o) => String(o.course) === assignment.course);
+            return <fieldset key={assignment.course}><legend>{offering?.code}</legend>
+              {['Lecture', 'Tutorial', 'Lab'].map((type) => {
+                const groups = offering?.groups.filter((g) => g.type === type) || [];
+                if (!groups.length) return null;
+                const key = `${type.toLowerCase()}Group`;
+                return <label key={type}>{type} group <select value={assignment[key]} onChange={(event) => setAssignments((current) => current.map((item, i) => i === index ? { ...item, [key]: event.target.value } : item))}>
+                  <option value="">Not assigned</option>{groups.map((g) => <option key={g.groupNumber} value={g.groupNumber}>Group {g.groupNumber} — {meetingsOf(g).map((m) => `${m.day} ${m.startTime}–${m.endTime}`).join(', ')}</option>)}
+                </select></label>;
+              })}
+            </fieldset>;
+          })}
+          <p>Saving changes clears the current review approval. Mark the complete draft ready again after checking it.</p>
+          <button type="submit" disabled={saving}>Save draft assignments</button>
+        </form>}
+      </section>}
       <section className="schedule-summary">
         <div><span>Academic term</span><strong>{schedule.term?.name || 'Processed term'}</strong></div>
         <div><span>Registered courses</span><strong>{schedule.courses.length}</strong></div>
@@ -134,9 +180,9 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
                 ['Lecture', selectedCourse.lecture],
                 ['Tutorial', selectedCourse.tutorial],
                 ['Lab', selectedCourse.lab],
-              ].filter(([, slot]) => slot).map(([label, slot]) => (
-                <div key={label}><b>{label} {slot.groupNumber}</b><span>{slot.day} · {slot.startTime}–{slot.endTime} · {slot.room}</span></div>
-              ))}
+              ].filter(([, slot]) => slot).flatMap(([label, slot]) => meetingsOf(slot).map((meeting, index) => (
+                <div key={`${label}-${index}`}><b>{label} {slot.groupNumber}</b><span>{meeting.day} · {meeting.startTime}–{meeting.endTime} · {meeting.room}</span></div>
+              )))}
             </div>
           </article>
         )}

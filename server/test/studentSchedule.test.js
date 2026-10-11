@@ -2,82 +2,129 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
+import { connectToTestDatabase, dropTestDatabase } from './mongoTestDatabase.js';
 import User from '../src/models/User.js';
 import ScheduleDraft from '../src/models/ScheduleDraft.js';
+import Course from '../src/models/Course.js';
+import CourseOffering from '../src/models/CourseOffering.js';
+import Term from '../src/models/Term.js';
 import AdvisorMembership from '../src/models/AdvisorMembership.js';
 import router from '../src/routes/studentScheduleRoutes.js';
-import { isCompleteDraft, selectVisibleSchedule } from '../src/services/scheduleVisibility.js';
+import { isCompleteDraft, draftFingerprint, hasCurrentReview, selectVisibleSchedule } from '../src/services/scheduleVisibility.js';
+import { snapshotGroup } from '../src/services/scheduleMeetings.js';
+import { getWorkflowStateMap } from '../src/services/workflowStatus.js';
 
-const id = '507f1f77bcf86cd799439011';
-const slot = (day) => ({ groupNumber: '1', day, startTime: '09:00', endTime: '10:00', room: 'C1' });
-const complete = () => ({ requiredCourses: [id], courses: [{ course: id, courseCode: 'CS1', courseName: 'Computing', requiredSlotTypes: ['lecture', 'tutorial', 'lab'], lecture: slot('Sunday'), tutorial: slot('Monday'), lab: slot('Tuesday') }], validatedAt: new Date(), validationIssues: [], updatedAt: new Date(), readyForStudentReviewAt: new Date(), readyForStudentReviewBy: id });
+const meeting = (day, startTime = '08:00', endTime = '10:00') => ({ day, startTime, endTime, room: 'H1' });
+const group = (type, groupNumber, meetings) => ({ type, groupNumber, ...meetings[0], meetings, maxCapacity: 30, assignedCount: 0 });
+const source = { _id: 'offering', course: 'course', term: 'term', isPublished: true, lectureSlots: 2, tutorialSlots: 0, labSlots: 1,
+  groups: [group('Lecture', '1', [meeting('Sunday'), meeting('Tuesday')]), group('Lab', '1', [meeting('Thursday')])] };
+const complete = () => ({ term: 'term', requiredCourses: [], courses: [{ course: 'course', courseCode: 'CS1', courseName: 'Computing',
+  requiredSlotTypes: ['lecture'], lecture: snapshotGroup(source.groups[0]), lab: snapshotGroup(source.groups[1]) }],
+  validatedAt: new Date(), readyForStudentReviewAt: new Date(), readyForStudentReviewBy: 'reviewer', validationIssues: [], updatedAt: new Date() });
 
-test('requirement 31: completeness and visibility boundaries', () => {
-  const student = { role: 'advising_student', studentProfile: {} };
-  assert.equal(isCompleteDraft(complete()), true);
-  for (const change of [
-    { validatedAt: null }, { requiredCourses: [] }, { requiredCourses: [id, 'other'] },
-    { validationIssues: [{ blocking: true }] }, { finalizedAt: new Date() },
-    { courses: [{ ...complete().courses[0], lab: undefined }] },
-    { courses: [{ ...complete().courses[0], lab: slot('Sunday') }] },
-  ]) {
-    const draft = { ...complete(), ...change };
-    assert.equal(isCompleteDraft(draft), false);
-    assert.equal(selectVisibleSchedule(student, draft), null);
-  }
-  assert.equal(selectVisibleSchedule(student, complete()).status, 'ready_for_student_review');
-  assert.equal(selectVisibleSchedule(student, { ...complete(), readyForStudentReviewAt: null }), null);
-  assert.equal(selectVisibleSchedule(student, { ...complete(), readyForStudentReviewBy: null }), null);
-  assert.equal(selectVisibleSchedule(student, { ...complete(), validatedAt: null }, true).status, 'ready_for_student_review');
-  assert.equal(selectVisibleSchedule({ role: 'normal_student', studentProfile: {} }, complete()), null);
-  const processed = { processedAt: new Date('2030-01-01'), courses: [] };
-  assert.equal(selectVisibleSchedule({ ...student, studentProfile: { processedSchedule: processed } }, complete()).status, 'processed');
-  assert.equal(selectVisibleSchedule({ ...student, studentProfile: { processedSchedule: processed } }, { ...complete(), readyForStudentReviewAt: null, updatedAt: new Date('2031-01-01') }).status, 'processed');
+test('authoritative completeness checks every repeated session, ignoring self-declared slot types', () => {
+  const draft = complete();
+  assert.equal(isCompleteDraft(draft, [source]), true);
+  for (const changed of [
+    { ...draft, courses: [{ ...draft.courses[0], lab: null }] },
+    { ...draft, courses: [{ ...draft.courses[0], lecture: { ...draft.courses[0].lecture, meetings: [meeting('Sunday')] } }] },
+    { ...draft, courses: [{ ...draft.courses[0], tutorial: { groupNumber: '1', day: 'Sunday', startTime: 'bad', endTime: 'bad' } }] },
+    { ...draft, requiredCourses: ['missing'] }, { ...draft, validationIssues: [{ blocking: true }] },
+  ]) assert.equal(isCompleteDraft(changed, [source]), false);
+  assert.equal(isCompleteDraft(draft, [{ ...source, isPublished: false }]), false);
+  const signed = { ...draft, validatedFingerprint: draftFingerprint(draft, [source]), reviewFingerprint: draftFingerprint(draft, [source]) };
+  assert.equal(hasCurrentReview(signed, [source]), true);
+  const edited = { ...signed, courses: [{ ...signed.courses[0], lecture: { ...signed.courses[0].lecture, meetings: [meeting('Monday'), meeting('Tuesday')] } }] };
+  assert.equal(hasCurrentReview(edited, [source]), false);
+  assert.equal(hasCurrentReview(signed, [{ ...source, lectureSlots: 3 }]), false);
+  assert.equal(selectVisibleSchedule({ role: 'advising_student', studentProfile: {} }, edited, true, [source]).status, 'draft');
+  assert.equal(selectVisibleSchedule({ role: 'normal_student', studentProfile: { processedSchedule: { processedAt: new Date(), courses: [] } } }, null), null);
 });
 
-test('requirement 31: authenticated read-only routes and role restrictions', async () => {
-  const originals = { findOne: User.findOne, exists: User.exists, draft: ScheduleDraft.findOne, membership: AdvisorMembership.exists };
-  let role = 'advising_student';
-  let targetRole = 'advising_student';
-  let activeMember = true;
-  let draft = complete();
-  let reviewerAllowed = true;
-  const query = (value) => ({ select() { return this; }, populate() { return this; }, sort() { return this; }, lean: async () => value, then(resolve, reject) { return Promise.resolve(value).then(resolve, reject); } });
-  User.findOne = (filter) => query(filter.isActive ? { _id: id, role } : { _id: id, role: targetRole, fullName: 'Student', studentProfile: {} });
-  User.exists = async () => reviewerAllowed;
-  ScheduleDraft.findOne = () => query(draft);
-  AdvisorMembership.exists = async () => activeMember;
-  const app = express();
-  app.use((req, _res, next) => { req.session = { userId: req.headers.authorization ? id : null }; next(); });
-  app.use('/schedule', router);
-  const server = app.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const call = (path, auth = true, method = 'GET') => fetch(`http://127.0.0.1:${server.address().port}/schedule${path}`, { method, headers: auth ? { Authorization: 'test' } : {} });
+test('review actions enforce role, completeness, concurrency and approval invalidation', async (t) => {
+  const database = 'bt_' + randomUUID().replaceAll('-', '');
+  let server;
   try {
-    assert.equal((await call('/me/current', false)).status, 401);
-    assert.equal((await call('/me/current')).status, 200);
-    reviewerAllowed = false;
-    assert.equal((await call('/me/current')).status, 404);
-    reviewerAllowed = true;
-    assert.equal((await call(`/students/${id}/current`)).status, 403);
-    draft = { ...complete(), validatedAt: null };
-    assert.equal((await call('/me/current')).status, 404);
-    for (const staff of ['advisor', 'coordinator', 'administrator']) {
-      role = staff;
-      assert.equal((await call(`/students/${id}/current`)).status, 200);
-      assert.equal((await call('/students/invalid/current')).status, 404);
-      assert.equal((await call(`/students/${id}/current`, true, 'PUT')).status, 404);
-      assert.equal((await call('/me/current')).status, 403);
-    }
-    role = 'advisor'; activeMember = false;
-    assert.equal((await call(`/students/${id}/current`)).status, 403);
-    activeMember = true; targetRole = 'normal_student';
-    assert.equal((await call(`/students/${id}/current`)).status, 403);
-    role = 'normal_student';
-    assert.equal((await call('/me/current')).status, 404);
+    await connectToTestDatabase(database);
+    const make = (name, role) => User.create({ fullName: name, email: name + '@guc.edu.eg', passwordHash: 'private', role, isActive: true });
+    const student = await make('student', 'advising_student');
+    const normal = await make('normal', 'normal_student');
+    const advisor = await make('advisor', 'advisor');
+    const coordinator = await make('coordinator', 'coordinator');
+    const admin = await make('admin', 'administrator');
+    await AdvisorMembership.create({ advisor: advisor._id, status: 'active' });
+    const term = await Term.create({ season: 'Winter', year: 2026, name: 'Winter 2026',
+      termStart: new Date('2026-10-01'), termEnd: new Date('2027-01-31'), teachingStart: new Date('2026-10-01'), teachingEnd: new Date('2027-01-20'),
+      advisingDeadline: new Date('2026-09-30'), swapDeadline: new Date('2026-11-01') });
+    const course = await Course.create({ code: 'CSEN 111', name: 'Computing', creditHours: 6, type: 'core', faculty: 'MET', recommendedSemester: 1, offeringSeasons: ['Winter'] });
+    const offering = await CourseOffering.create({ ...source, _id: undefined, course: course._id, term: term._id });
+    const courseSnapshot = { ...complete().courses[0], course: course._id, courseCode: course.code, creditHours: 6 };
+    const draft = await ScheduleDraft.create({ student: student._id, term: term._id, courses: [courseSnapshot], requiredCourses: [] });
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => { req.session = { userId: req.headers['x-user'] }; next(); });
+    app.use('/schedule', router);
+    server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
+    const base = 'http://127.0.0.1:' + server.address().port + '/schedule';
+    const call = async (actor, url, method = 'GET', body) => {
+      const response = await fetch(base + url, { method, headers: { ...(actor ? { 'x-user': String(actor._id) } : {}), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+      return { status: response.status, body: (response.headers.get('content-type') || '').includes('json') ? await response.json() : null };
+    };
+    const staffPath = '/students/' + student._id;
+    await t.test('complete but unmarked stays hidden; all three staff roles can read', async () => {
+      assert.equal((await call(student, '/me/current')).status, 404);
+      for (const actor of [advisor, coordinator, admin]) assert.equal((await call(actor, staffPath + '/current')).status, 200);
+      assert.equal((await call(null, '/me/current')).status, 401);
+      assert.equal((await call(student, staffPath + '/current')).status, 403);
+      assert.equal((await call(normal, '/me/current')).status, 404);
+      assert.equal((await call(advisor, '/students/' + normal._id + '/current')).status, 403);
+    });
+    let current = (await call(advisor, staffPath + '/current')).body;
+    await t.test('only Advisors and Coordinators may mark ready, with current revision', async () => {
+      for (const actor of [student, normal, admin]) assert.equal((await call(actor, staffPath + '/review-ready', 'POST', { revision: current.review.revision })).status, 403);
+      assert.equal((await call(advisor, staffPath + '/review-ready', 'POST', { revision: 'stale' })).status, 409);
+      assert.equal((await call(coordinator, staffPath + '/review-ready', 'POST', { revision: current.review.revision })).status, 200);
+      assert.equal((await call(student, '/me/current')).body.schedule.status, 'ready_for_student_review');
+      const workflows = await getWorkflowStateMap([await User.findById(student._id).lean()]);
+      assert.equal(workflows.get(String(student._id)).status, 'Ready for Student Review');
+    });
+    await t.test('editing clears review; missing sessions block readiness; restoring allows re-review', async () => {
+      current = (await call(advisor, staffPath + '/current')).body;
+      assert.equal((await call(admin, staffPath + '/draft-groups', 'PUT', { revision: current.review.revision, courses: [] })).status, 403);
+      const selections = [{ course: String(course._id), lectureGroup: '1', labGroup: '' }];
+      assert.equal((await call(advisor, staffPath + '/draft-groups', 'PUT', { revision: current.review.revision, courses: selections })).status, 200);
+      assert.equal((await call(student, '/me/current')).status, 404);
+      current = (await call(advisor, staffPath + '/current')).body;
+      assert.equal(current.schedule.status, 'draft');
+      assert.equal(current.review.complete, false);
+      assert.equal((await call(advisor, staffPath + '/review-ready', 'POST', { revision: current.review.revision })).status, 400);
+      selections[0].labGroup = '1';
+      assert.equal((await call(advisor, staffPath + '/draft-groups', 'PUT', { revision: current.review.revision, courses: selections })).status, 200);
+      current = (await call(advisor, staffPath + '/current')).body;
+      assert.equal((await call(advisor, staffPath + '/review-ready', 'POST', { revision: current.review.revision })).status, 200);
+      assert.equal((await call(student, '/me/current')).status, 200);
+    });
+    await t.test('raw edits and offering changes cannot reuse an old approval', async () => {
+      await ScheduleDraft.collection.updateOne({ _id: draft._id }, { $set: { 'courses.0.lab.meetings.0.room': 'CHANGED' } });
+      assert.equal((await call(student, '/me/current')).status, 404);
+      await ScheduleDraft.updateOne({ _id: draft._id }, { $set: { courses: [courseSnapshot] } });
+      current = (await call(advisor, staffPath + '/current')).body;
+      await call(advisor, staffPath + '/review-ready', 'POST', { revision: current.review.revision });
+      await CourseOffering.updateOne({ _id: offering._id }, { $set: { 'groups.0.meetings.1.room': 'NEW' } });
+      assert.equal((await call(student, '/me/current')).status, 404);
+    });
+    await t.test('model saves also clear stale approvals and finalized drafts stay hidden', async () => {
+      const doc = await ScheduleDraft.findById(draft._id);
+      doc.courses[0].courseName = 'Updated';
+      await doc.save();
+      assert.equal(doc.readyForStudentReviewAt, null);
+      assert.equal(doc.reviewFingerprint, null);
+      doc.finalizedAt = new Date(); await doc.save();
+      assert.equal((await call(student, '/me/current')).status, 404);
+    });
   } finally {
-    User.findOne = originals.findOne; User.exists = originals.exists;
-    ScheduleDraft.findOne = originals.draft; AdvisorMembership.exists = originals.membership;
-    await new Promise((resolve) => server.close(resolve));
+    if (server) await new Promise((resolve) => server.close(resolve));
+    await dropTestDatabase(database);
   }
 });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import CourseOffering from '../src/models/CourseOffering.js';
-import { validateEligibleSemesters, validateOfferingGroups } from '../src/validation/courseOfferingGroupValidation.js';
+import { validateEligibleSemesters, validateOfferingGroups, validateGroupMeetingCounts } from '../src/validation/courseOfferingGroupValidation.js';
 
 test('course offering group validation', async (t) => {
   await t.test('new offerings start unpublished until an administrator publishes them', () => {
@@ -35,5 +35,15 @@ test('course offering group validation', async (t) => {
     assert.match(validateEligibleSemesters([]).error, /Choose one or more/);
     assert.match(validateEligibleSemesters([1, 1]).error, /only be selected once/);
     assert.match(validateEligibleSemesters([11]).error, /from 1 to 10/);
+  });
+  await t.test('requires every weekly meeting and rejects overlapping or malformed extra meetings', () => {
+    const meetings = [group, { ...group, day: 'Tuesday' }];
+    const result = validateOfferingGroups([{ ...group, meetings }]);
+    assert.equal(result.error, null);
+    assert.equal(result.groups[0].meetings.length, 2);
+    assert.equal(validateGroupMeetingCounts(result.groups, { lectureSlots: 2, tutorialSlots: 0, labSlots: 0 }), null);
+    assert.match(validateGroupMeetingCounts(result.groups, { lectureSlots: 3, tutorialSlots: 0, labSlots: 0 }), /exactly 3/);
+    assert.match(validateOfferingGroups([{ ...group, meetings: [group, group] }]).error, /overlap/);
+    assert.match(validateOfferingGroups([{ ...group, meetings: [group, { ...group, startTime: 'bad' }] }]).error, /valid day/);
   });
 });

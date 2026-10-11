@@ -19,13 +19,11 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
-  background:
-    radial-gradient(ellipse at 86% 4%, rgba(220, 231, 216, 0.82), transparent 34rem),
-    linear-gradient(140deg, #f4f6f1 0%, #edf2eb 52%, #f6f5ed 100%);
+  background: #f4f6f3;
 }
 
 .page-shell {
-  width: min(1120px, calc(100% - 64px));
+  width: min(1400px, calc(100% - 64px));
   min-height: 100vh;
   margin: 0 auto;
   display: flex;

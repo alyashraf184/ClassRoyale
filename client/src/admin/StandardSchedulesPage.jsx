@@ -8,7 +8,7 @@ function slotLabel(offering, type, selectedGroup) {
   const group = groupOptions(offering, type).find((item) => item.groupNumber === selectedGroup)
     || groupOptions(offering, type)[0];
   if (!group) return `No ${type.toLowerCase()} slot`;
-  return `${type} ${group.groupNumber} · ${group.day} ${group.startTime}–${group.endTime} · ${group.room}`;
+  return `${type} ${group.groupNumber} · ${(group.meetings?.length ? group.meetings : [group]).map((m) => `${m.day} ${m.startTime}–${m.endTime} · ${m.room}`).join('; ')}`;
 }
 
 function emptyCourse() {

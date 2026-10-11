@@ -4,16 +4,13 @@ import Course from '../models/Course.js';
 import CourseOffering from '../models/CourseOffering.js';
 import Term from '../models/Term.js';
 import User from '../models/User.js';
+import { connectDatabase } from '../config/database.js';
+import { distributeOfferingGroups } from '../services/timetableDistribution.js';
 
 const APPLY = process.argv.includes('--apply');
 const GROUP_COUNT = 3;
 const CAPACITY = 35;
 const INSTRUCTOR_ROLES = ['teaching_assistant', 'advisor'];
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
-const BLOCKS = [
-  ['08:00', '10:00'], ['10:15', '12:15'], ['13:00', '15:00'],
-  ['15:15', '17:15'], ['17:30', '19:30'], ['19:45', '21:45'],
-];
 const sourceTerms = [{ season: 'Winter', year: 2026 }, { season: 'Spring', year: 2026 }];
 
 function slotComposition(course) {
@@ -37,34 +34,16 @@ function eligibleMajors(course) {
   return course.code.startsWith('DMET ') ? ['DMET'] : ['MET'];
 }
 
-function timeKey(day, start, end) {
-  return `${day}|${start}|${end}`;
-}
-
-function nextTimeslot(used) {
-  for (const day of DAYS) {
-    for (const [startTime, endTime] of BLOCKS) {
-      const key = timeKey(day, startTime, endTime);
-      if (!used.has(key)) {
-        used.add(key);
-        return { day, startTime, endTime };
-      }
-    }
-  }
-  throw new Error('The timetable does not have enough weekly blocks for this curriculum.');
-}
-
-function makeGroups(course, composition, used) {
+function makeGroups(course, composition) {
   const types = [
     ['Lecture', composition.lectureSlots],
     ['Tutorial', composition.tutorialSlots],
     ['Lab', composition.labSlots],
   ].filter(([, count]) => count > 0);
   return types.flatMap(([type]) => {
-    const time = nextTimeslot(used);
     return Array.from({ length: GROUP_COUNT }, (_, index) => ({
-      type, groupNumber: String(index + 1), ...time,
-      room: `${type === 'Lab' ? 'LAB' : 'H'}-${course.recommendedSemester}${index + 1}`,
+      type, groupNumber: String(index + 1),
+      room: `${type === 'Lab' ? 'LAB' : 'H'}-${course.faculty}-${course.recommendedSemester}${index + 1}`,
       maxCapacity: CAPACITY, assignedCount: 0,
     }));
   });
@@ -113,7 +92,8 @@ async function normalizeTerm(term) {
 }
 
 async function main() {
-  await mongoose.connect(process.env.MONGODB_URI);
+  if (process.env.NODE_ENV === 'production') throw new Error('Demo offerings cannot be seeded in production.');
+  await connectDatabase(process.env.MONGODB_URI);
   try {
     const [courses, terms, instructors] = await Promise.all([
       Course.find({ recommendedSemester: { $gte: 1, $lte: 10 } }).sort({ recommendedSemester: 1, code: 1 }).lean(),
@@ -124,30 +104,30 @@ async function main() {
     if (!instructors.length) throw new Error('No active teaching assistants or advisors are available as instructors.');
 
     const instructorEmails = instructors.map(({ email }) => email);
-    const plans = [];
+    const initialPlans = [];
     for (const term of terms) {
-      await normalizeTerm(term);
-      const usedByCohort = new Map();
       for (const course of courses.filter((item) => item.offeringSeasons.includes(term.season))) {
         const composition = slotComposition(course);
         const majors = eligibleMajors(course);
         const semesters = [course.recommendedSemester];
-        const cohortKeys = majors.flatMap((major) => semesters.map((semester) => `${term._id}|${major}|${semester}`));
-        const used = cohortKeys.reduce((shared, key) => {
-          const existing = usedByCohort.get(key);
-          if (existing) for (const value of existing) shared.add(value);
-          return shared;
-        }, new Set());
-        plans.push({
+        initialPlans.push({
+          _id: `${course._id}|${term._id}`,
           courseCode: course.code, course: course._id, term: term._id, ...composition,
-          instructors: [instructorEmails[plans.length % instructorEmails.length]],
+          instructors: [instructorEmails[initialPlans.length % instructorEmails.length]],
           eligibleMajors: majors, eligibleSemesters: semesters, isPublished: false,
-          groups: makeGroups(course, composition, used),
+          groups: makeGroups(course, composition),
         });
-        for (const key of cohortKeys) usedByCohort.set(key, used);
       }
     }
 
+    const instructorLoads = new Map();
+    const balanced = [...initialPlans].sort((a, b) => (b.lectureSlots + b.tutorialSlots + b.labSlots) - (a.lectureSlots + a.tutorialSlots + a.labSlots)).map((plan) => {
+      const instructor = [...instructorEmails].sort((a, b) => (instructorLoads.get(`${plan.term}|${a}`) ?? 0) - (instructorLoads.get(`${plan.term}|${b}`) ?? 0))[0];
+      const load = plan.groups.reduce((sum, group) => sum + plan[`${group.type.toLowerCase()}Slots`], 0);
+      instructorLoads.set(`${plan.term}|${instructor}`, (instructorLoads.get(`${plan.term}|${instructor}`) ?? 0) + load);
+      return { ...plan, instructors: [instructor] };
+    });
+    const plans = distributeOfferingGroups(balanced, [], { repeated: true });
     assertNoConflicts(plans);
     const existing = await CourseOffering.find({
       term: { $in: terms.map((term) => term._id) },
@@ -172,15 +152,21 @@ async function main() {
         duplicateIds.push(offering._id);
       }
     }
-    if (APPLY && duplicateIds.length) await CourseOffering.deleteMany({ _id: { $in: duplicateIds } });
+    // Check assigned groups before making any changes, including term normalization.
+    for (const plan of plans) {
+      const current = existingByKey.get(`${plan.course}|${plan.term}`);
+      if (APPLY && current?.groups?.some((group) => group.assignedCount > 0)) {
+        throw new Error(`Refusing to rewrite ${plan.courseCode} because students are assigned to one of its groups.`);
+      }
+    }
+    if (APPLY) {
+      for (const term of terms) await normalizeTerm(term);
+      if (duplicateIds.length) await CourseOffering.deleteMany({ _id: { $in: duplicateIds } });
+    }
 
     let changed = 0;
     for (const plan of plans) {
-      const current = existingByKey.get(`${plan.course}|${plan.term}`);
-      if (current?.groups?.some((group) => group.assignedCount > 0)) {
-        throw new Error(`Refusing to rewrite ${plan.courseCode} because students are assigned to one of its groups.`);
-      }
-      const { courseCode: _courseCode, ...update } = plan;
+      const { courseCode: _courseCode, _id: _planId, ...update } = plan;
       if (APPLY) {
         await CourseOffering.findOneAndUpdate(
           { course: plan.course, term: plan.term },

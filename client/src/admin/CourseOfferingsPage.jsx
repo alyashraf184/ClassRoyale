@@ -32,6 +32,34 @@ export default function CourseOfferingsPage() {
     }));
   }
 
+  function updateMeeting(index, meetingIndex, field, value) {
+    setNewOffering(current => ({ ...current, groups: current.groups.map((group, i) => {
+      if (i !== index) return group;
+      const count = Number(current[`${group.type.toLowerCase()}Slots`]);
+      const meetings = Array.from({ length: Math.max(count, 1) }, (_, n) => n === 0
+        ? { day: group.day, startTime: group.startTime, endTime: group.endTime, room: group.room }
+        : { day: 'Sunday', startTime: '', endTime: '', room: '', ...(group.meetings?.[n] || {}) });
+      meetings[meetingIndex] = { ...meetings[meetingIndex], [field]: value };
+      return { ...group, meetings };
+    }) }));
+  }
+
+  function additionalMeetings(group, index) {
+    const count = Number(newOffering[`${group.type.toLowerCase()}Slots`]);
+    return Array.from({ length: Math.max(0, count - 1) }, (_, n) => {
+      const number = n + 1;
+      const meeting = group.meetings?.[number] || { day: 'Sunday', startTime: '', endTime: '', room: '' };
+      return <fieldset key={number}><legend>Weekly meeting {number + 1}</legend>
+        <label>Day<select value={meeting.day} onChange={e => updateMeeting(index, number, 'day', e.target.value)}>
+          {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(day => <option key={day}>{day}</option>)}
+        </select></label>
+        <label>Start time<input type="time" value={meeting.startTime} onChange={e => updateMeeting(index, number, 'startTime', e.target.value)} required /></label>
+        <label>End time<input type="time" value={meeting.endTime} onChange={e => updateMeeting(index, number, 'endTime', e.target.value)} required /></label>
+        <label>Location<input value={meeting.room} onChange={e => updateMeeting(index, number, 'room', e.target.value)} required /></label>
+      </fieldset>;
+    });
+  }
+
   function addGroup() {
     const type = 'Lecture';
     const prefix = type === 'Lecture' ? 'L' : type === 'Tutorial' ? 'T' : 'B';
@@ -115,8 +143,8 @@ export default function CourseOfferingsPage() {
       lectureSlots: offering.lectureSlots,
       tutorialSlots: offering.tutorialSlots,
       labSlots: offering.labSlots,
-      groups: (offering.groups ?? []).map(({ type, groupNumber, day, startTime, endTime, room, maxCapacity }) => ({
-        type, groupNumber, day, startTime, endTime, room, maxCapacity,
+      groups: (offering.groups ?? []).map(({ type, groupNumber, day, startTime, endTime, room, maxCapacity, meetings }) => ({
+        type, groupNumber, day, startTime, endTime, room, maxCapacity, meetings,
       })),
     });
     setError('');
@@ -137,6 +165,9 @@ export default function CourseOfferingsPage() {
       lectureSlots: Number(newOffering.lectureSlots),
       tutorialSlots: Number(newOffering.tutorialSlots),
       labSlots: Number(newOffering.labSlots),
+      groups: newOffering.groups.map(group => ({ ...group, meetings: Array.from({ length: Math.max(1, Number(newOffering[`${group.type.toLowerCase()}Slots`])) }, (_, n) => n === 0
+        ? { day: group.day, startTime: group.startTime, endTime: group.endTime, room: group.room }
+        : group.meetings?.[n] || { day: 'Sunday', startTime: '', endTime: '', room: '' }) })),
     };
 
     try {
@@ -328,6 +359,7 @@ export default function CourseOfferingsPage() {
                   <input id={`offering-group-capacity-${index}`} type="number" min="1" value={group.maxCapacity} onChange={e => updateGroup(index, 'maxCapacity', e.target.value)} required />
                 </div>
               </div>
+              {additionalMeetings(group, index)}
               <button type="button" className="table-action table-action-danger" onClick={() => removeGroup(index)}>Remove group</button>
             </fieldset>
           ))}
@@ -497,6 +529,7 @@ export default function CourseOfferingsPage() {
                       <span>Remaining capacity</span><strong>{Number(group.maxCapacity) || 0}</strong>
                     </div>
                   </div>
+                  {additionalMeetings(group, index)}
                   <button type="button" className="table-action table-action-danger"
                     onClick={() => removeGroup(index)} disabled={newOffering.groups.length === 1}>
                     Remove group
@@ -599,7 +632,7 @@ export default function CourseOfferingsPage() {
                           <thead><tr><th>Type</th><th>Group</th><th>Day</th><th>Time</th><th>Room</th><th>Max capacity</th><th>Assigned</th><th>Remaining</th></tr></thead>
                           <tbody>{off.groups.map((group, index) => (
                             <tr key={`${group.type}-${group.groupNumber}-${index}`}>
-                              <td>{group.type}</td><td>{group.groupNumber}</td><td>{group.day}</td><td>{group.startTime}–{group.endTime}</td><td>{group.room}</td><td>{group.maxCapacity}</td><td>{group.assignedCount}</td><td>{group.remainingCapacity}</td>
+                              <td>{group.type}</td><td>{group.groupNumber}</td><td colSpan="3">{(group.meetings?.length ? group.meetings : [group]).map((m, n) => <div key={n}>{m.day} · {m.startTime}–{m.endTime} · {m.room}</div>)}</td><td>{group.maxCapacity}</td><td>{group.assignedCount}</td><td>{group.remainingCapacity}</td>
                             </tr>
                           ))}</tbody>
                         </table>

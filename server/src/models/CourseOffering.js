@@ -2,8 +2,10 @@ import mongoose from 'mongoose';
 import { STUDENT_MAJORS } from '../utils/majors.js';
 import Course from './Course.js';
 import { validateOfferingSlots } from '../validation/courseOfferingValidation.js';
+import { meetingSchema } from './Meeting.js';
 
 const groupSchema = new mongoose.Schema({
+    meetings: { type: [meetingSchema], default: undefined },
     type: { 
         type: String, 
         enum: ['Lecture', 'Tutorial', 'Lab'], 

@@ -126,7 +126,7 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
             ['semester', 'Current semester', options.semesters.map((value) => ({ value, label: value }))],
             ['academicStanding', 'Academic standing', options.academicStandings.map((value) => ({ value, label: value }))],
             ['advisingReason', 'Advising reason', options.advisingReasons],
-            ['workflowStatus', 'Workflow status', options.workflowStatuses.map((value) => ({ value, label: value }))],
+            ['workflowStatus', 'Schedule status', options.workflowStatuses.map((value) => ({ value, label: value }))],
             ['blockingStep', 'Blocking step', options.blockingSteps.map((value) => ({ value, label: value }))],
             ['pendingRequestType', 'Pending-request type', options.pendingRequestTypes],
             ['accountStatus', 'Account status', options.accountStatuses],
@@ -155,7 +155,7 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
                 <thead><tr>
                   <th scope="col">Full name</th><th scope="col">GUC email</th><th scope="col">Student ID</th>
                   <th scope="col">Type</th><th scope="col">Major</th><th scope="col">Semester</th><th scope="col">Academic standing</th><th scope="col">Assigned advisor</th>
-                  <th scope="col">Workflow status</th><th scope="col">Blocking step</th><th scope="col">Last updated</th>
+                  <th scope="col">Schedule status</th><th scope="col">Blocking step</th><th scope="col">Last updated</th>
                   <th scope="col">Account</th><th scope="col">Details</th>
                 </tr></thead>
                 <tbody>{students.map((student) => <Fragment key={student.id}><tr className={selectedStudentId === student.id ? 'advising-student-row-expanded' : ''}>
