@@ -8,6 +8,12 @@ import AcademicHistoryView from './academic/AcademicHistoryView.jsx';
 import SchedulingPreferencesPage from './preferences/SchedulingPreferencesPage.jsx';
 import WalletPage from './wallet/WalletPage.jsx';
 
+const LOGIN_RETRY_LIMIT = 3;
+
+function wait(milliseconds) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
 function roleLabel(role) {
   return role
     .split('_')
@@ -281,17 +287,27 @@ export default function App() {
     setIsSubmitting(true);
 
     try {
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({
-          email,
-          password,
-        }),
-      });
+      let response;
+      for (let attempt = 0; attempt <= LOGIN_RETRY_LIMIT; attempt += 1) {
+        response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          credentials: 'include',
+          body: JSON.stringify({
+            email,
+            password,
+          }),
+        });
+
+        if (response.status !== 503 || attempt === LOGIN_RETRY_LIMIT) break;
+
+        const retryAfterSeconds = Number(response.headers.get('Retry-After'));
+        await wait(Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+          ? retryAfterSeconds * 1000
+          : 500 * (attempt + 1));
+      }
 
       const result = await response.json();
 

@@ -2,7 +2,23 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: 'suppress-api-restart-resets',
+      configResolved(config) {
+        const logError = config.logger.error.bind(config.logger);
+        config.logger.error = (message, options) => {
+          const isApiRestartReset = options?.error?.code === 'ECONNRESET'
+            && message.includes('http proxy error: /api/');
+
+          if (!isApiRestartReset) {
+            logError(message, options);
+          }
+        };
+      },
+    },
+  ],
   server: {
     proxy: {
       '/api': {
