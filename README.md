@@ -4,33 +4,11 @@ Batates is a MERN application for the German University in Cairo (GUC). It bring
 
 This guide follows the supplied README template and documents the current implementation for Sprint 2 review. Requirement numbers in the detailed reference identify the corresponding coursework requirements; they are not claims that every requirement in the assignment has been completed.
 
-**Contents:** [Motivation](#motivation) · [Build Status](#build-status) · [Code Style](#code-style) · [Screenshots](#screenshots) · [Tech/Framework used](#techframework-used) · [Features](#features) · [Code Examples](#code-examples) · [Installation](#installation) · [API reference](#api-reference) · [Tests](#tests) · [How to Use?](#how-to-use) · [Contribute](#contribute) · [Credits](#credits) · [License](#license) · [Detailed implementation reference](#detailed-implementation-reference)
+**Contents:** [Motivation](#motivation) · [Code Style](#code-style) · [Screenshots](#screenshots) · [Tech/Framework used](#techframework-used) · [Features](#features) · [Code Examples](#code-examples) · [Installation](#installation) · [API reference](#api-reference) · [Tests](#tests) · [How to Use?](#how-to-use) · [Contribute](#contribute) · [Credits](#credits) · [License](#license) · [Detailed implementation reference](#detailed-implementation-reference)
 
 ## Motivation
 
 University scheduling involves more than selecting courses: students need suitable lecture, tutorial and lab groups, staff need to track advising progress, and academic decisions depend on prerequisites and completed coursework. Batates aims to put those connected tasks in one place, reduce repeated manual coordination, and make current schedules and pending actions visible to students and staff. It is developed as an Advanced Computer Lab coursework project using the MERN stack.
-
-## Build Status
-
-**Development / coursework build, verified on 11 October 2026.** The client builds successfully with `npm run build`. The running development client and API were reachable, and demo-account sign-in, profile, academic-history, scheduling-preference and wallet pages were checked. This is a local verification record, not a CI badge or a claim of production readiness. See [Tests](#tests) for commands and recorded results.
-
-### Known issues and limitations
-
-| Issue | Current behavior and next step |
-| --- | --- |
-| Course-offering authorization gap | In `server/src/routes/courseOfferingRoutes.js`, create, list, update and delete handlers lack authentication/role middleware; publication has Administrator checks. UI restrictions do not secure these routes. Add server-side authorization before deployment. |
-| Odd course credits cannot become offerings | Catalogue forms/imports accept integer credits from 2–12, including odd totals. Offering validation requires an even total because weekly slot counts must equal credits divided by two. An odd-credit catalogue course therefore cannot currently receive a valid offering. Align these rules with the intended curriculum policy. |
-| Wallet integrations are incomplete | The student wallet is view-only. Its service supports posting refunds/payments, but no application route currently calls that service. Demo entries come from the wallet seed; future payment/refund workflows must integrate with it. There is no implemented Stripe integration. |
-| Swap destinations are a preview | Normal Students can inspect eligible destination groups and their timetables. The destination page does not implement submission, acceptance or completion of a swap request. |
-| Mandatory-course removal workflow is incomplete | Candidate calculation reads approved/revoked removal records. The separate workflow that creates or revokes those decisions still needs integration; the candidate endpoint itself is read-only. |
-| Accounts must already exist | There is no public signup endpoint. Use the development seed or provision accounts separately. Teaching Assistants have account/profile access but no dedicated teaching-management workflow. |
-| Email depends on SMTP | Password reset requires working SMTP settings. Advisor membership changes persist even if their email fails; a Coordinator must explicitly retry failed delivery. SMTP acceptance cannot guarantee inbox delivery. |
-| Transactional operations need MongoDB support | Some deletion and timetable-migration operations use transactions. Use Atlas or a replica set for those operations; a standalone MongoDB is insufficient for them. |
-| Hosting is not turnkey | `npm start` starts only the API; it does not serve the built React files. Configure frontend hosting, API routing and HTTPS separately. Production cookies are secure, and reverse-proxy settings need review for the target deployment. |
-| Automated browser coverage is missing | Existing tests exercise validators, models, services and HTTP routes; there is no committed browser end-to-end suite. Screenshots verify selected demo views only. |
-| Style checks are manual | No ESLint/Prettier configuration or lint command is supplied. Existing indentation is mixed, so contributors should follow the file they edit. |
-
-Other current behavior that can affect review: preferences become read-only after the term's advising deadline; demo seeds intentionally omit some datasets unless their additional seed commands are run; source curriculum files can fail import validation; and old records can require the documented migrations. Report newly discovered issues through the repository's issue tracker with reproduction steps.
 
 ## Code Style
 
@@ -152,7 +130,7 @@ The browser calls `/api/*`; Vite proxies those requests to `127.0.0.1:5000` in d
 | Wallet | Own-wallet balance in EGP, paginated history, empty state, integer-piastre append-only ledger service, overdraft prevention and idempotent posting |
 | Development tooling | Role-based demo accounts/cohort, profile/history/notification/preference/wallet fixtures, curriculum/timetable seeds, migration scripts and requirement 31 review scenarios |
 
-Detailed permissions, edge cases and seed commands are retained in the [implementation reference](#detailed-implementation-reference). Planned integrations are identified under [Build Status](#build-status), rather than listed as completed features.
+Detailed permissions, edge cases and seed commands are retained in the [implementation reference](#detailed-implementation-reference).
 
 ## Code Examples
 
