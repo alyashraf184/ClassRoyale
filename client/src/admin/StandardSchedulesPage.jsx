@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 
-function parseSemester(value) {
-  const match = String(value || '').match(/\d+/);
-  return match ? Number(match[0]) : '';
-}
-
 function groupOptions(offering, type) {
   return (offering?.groups || []).filter((group) => group.type === type);
+}
+
+function slotLabel(offering, type, selectedGroup) {
+  const group = groupOptions(offering, type).find((item) => item.groupNumber === selectedGroup)
+    || groupOptions(offering, type)[0];
+  if (!group) return `No ${type.toLowerCase()} slot`;
+  return `${type} ${group.groupNumber} · ${group.day} ${group.startTime}–${group.endTime} · ${group.room}`;
 }
 
 function emptyCourse() {
@@ -194,21 +196,31 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
   }
 
   async function assignStudent(student) {
-    const templateId = assignmentTemplate[student.id];
-    if (!templateId) return;
+    const studyGroup = assignmentTemplate[student.id];
+    if (!studyGroup) return;
     setError('');
     setMessage('');
     try {
       await api(`/api/standard-schedules/students/${student.id}/standard-group`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ templateId }),
+        body: JSON.stringify({ studyGroup }),
       });
       setMessage(`${student.fullName} was assigned and their processed schedule was created.`);
       await loadAll();
     } catch (err) {
       setError(err.message);
     }
+  }
+
+  function hasPublishedGroup(student, studyGroup) {
+    const semester = Number(String(student.currentSemester || '').match(/\d+/)?.[0]);
+    return templates.some((template) =>
+      template.isPublished
+      && template.major === student.major
+      && template.semester === semester
+      && template.studyGroup === studyGroup
+    );
   }
 
   if (loading) return <p className="profile-status">Loading standard schedules…</p>;
@@ -261,18 +273,9 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
                     <option key={item._id} value={item._id}>{item.course?.code} — {item.course?.name}</option>
                   ))}
                 </select>
-                <select value={course.lectureGroup} onChange={(e) => updateCourse(index, 'lectureGroup', e.target.value)} disabled={!offering}>
-                  <option value="">No lecture</option>
-                  {groupOptions(offering, 'Lecture').map((group) => <option key={group.groupNumber} value={group.groupNumber}>Lecture {group.groupNumber} · {group.day} {group.startTime}</option>)}
-                </select>
-                <select value={course.tutorialGroup} onChange={(e) => updateCourse(index, 'tutorialGroup', e.target.value)} disabled={!offering}>
-                  <option value="">No tutorial</option>
-                  {groupOptions(offering, 'Tutorial').map((group) => <option key={group.groupNumber} value={group.groupNumber}>Tutorial {group.groupNumber} · {group.day} {group.startTime}</option>)}
-                </select>
-                <select value={course.labGroup} onChange={(e) => updateCourse(index, 'labGroup', e.target.value)} disabled={!offering}>
-                  <option value="">No lab</option>
-                  {groupOptions(offering, 'Lab').map((group) => <option key={group.groupNumber} value={group.groupNumber}>Lab {group.groupNumber} · {group.day} {group.startTime}</option>)}
-                </select>
+                <div className="template-course-slot">{offering ? slotLabel(offering, 'Lecture', course.lectureGroup) : 'Lecture slot'}</div>
+                <div className="template-course-slot">{offering ? slotLabel(offering, 'Tutorial', course.tutorialGroup) : 'Tutorial slot'}</div>
+                <div className="template-course-slot">{offering ? slotLabel(offering, 'Lab', course.labGroup) : 'Lab slot'}</div>
                 <button type="button" className="text-button" onClick={() => setForm((current) => ({ ...current, courses: current.courses.filter((_, i) => i !== index) }))}>Remove</button>
               </div>
             );
@@ -326,13 +329,11 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
                   <td>{student.standardScheduleGroup ? `${student.standardScheduleGroup.major} / ${student.standardScheduleGroup.studyGroup}` : 'Unassigned'}</td>
                   <td>
                     <select value={assignmentTemplate[student.id] || ''} onChange={(e) => setAssignmentTemplate({ ...assignmentTemplate, [student.id]: e.target.value })}>
-                      <option value="">Select published group</option>
-                      {templates.filter((template) =>
-                        template.isPublished &&
-                        template.major === student.major &&
-                        template.semester === parseSemester(student.currentSemester)
-                      ).map((template) => (
-                        <option key={template._id} value={template._id}>{template.studyGroup} · {template.term?.name}</option>
+                      <option value="">Select group</option>
+                      {['1', '2', '3'].map((group) => (
+                        <option key={group} value={group} disabled={!hasPublishedGroup(student, group)}>
+                          Group {group}{hasPublishedGroup(student, group) ? '' : ' (template unavailable)'}
+                        </option>
                       ))}
                     </select>
                     <button type="button" onClick={() => assignStudent(student)}>Assign</button>

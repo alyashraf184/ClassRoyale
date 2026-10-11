@@ -243,11 +243,13 @@ test('requirement 57: Advising Students submit and update scheduling preferences
       assert.equal(result.body.isOpen, true);
       assert.equal(result.body.preferences, null);
       assert.deepEqual(result.body.options.days, ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday']);
-      // Only published offerings of this term, without capacity, counts, rooms or instructors.
-      assert.deepEqual(result.body.options.offerings, [{ id: String(published._id), courseCode: 'CSEN 501', courseName: 'Databases I', groups: [
-        { groupType: 'Lecture', groupNumber: 'L1', day: 'Sunday', startTime: '08:15', endTime: '09:45' },
-        { groupType: 'Tutorial', groupNumber: 'T1', day: 'Monday', startTime: '10:00', endTime: '11:30' },
-      ] }]);
+      // Only published offerings in the selected term are available; capacity, rooms and instructors stay private.
+      assert.deepEqual(result.body.options.offerings, [
+        { id: String(published._id), courseCode: 'CSEN 501', courseName: 'Databases I', groups: [
+          { groupType: 'Lecture', groupNumber: 'L1', day: 'Sunday', startTime: '08:15', endTime: '09:45' },
+          { groupType: 'Tutorial', groupNumber: 'T1', day: 'Monday', startTime: '10:00', endTime: '11:30' },
+        ] },
+      ]);
     });
 
     await t.test('unknown, invalid and ended terms return 404', async () => {
@@ -330,9 +332,9 @@ test('requirement 57: Advising Students submit and update scheduling preferences
       assert.equal((await read()).body.preferences.version, 2);
     });
 
-    await t.test('a preferred group must exist on a published offering of the same term', async () => {
+    await t.test('a preferred group must exist on an offering of the same term', async () => {
       for (const item of [
-        groupItem(unpublished), groupItem(otherTerm), groupItem({ _id: new mongoose.Types.ObjectId() }),
+        groupItem(otherTerm), groupItem({ _id: new mongoose.Types.ObjectId() }),
         groupItem(published, 'Lab', 'L1'), groupItem(published, 'Lecture', 'L9'), groupItem(published, 'Tutorial', 'L1'),
       ]) {
         const result = await save([item], { expectedVersion: 2 });
@@ -345,6 +347,9 @@ test('requirement 57: Advising Students submit and update scheduling preferences
       assert.equal(result.status, 400);
       assert.deepEqual(Object.keys(result.body.fieldErrors), ['items.1']);
       assert.equal((await save([groupItem(otherTerm)], { expectedVersion: springVersion }, spring)).body.preferences.items[0].courseCode, 'CSEN 503');
+      const unpublishedResult = await save([groupItem(unpublished)], { expectedVersion: 2 }, winter);
+      assert.equal(unpublishedResult.status, 400);
+      assert.match(unpublishedResult.body.fieldErrors['items.0'], /published course offering/);
     });
 
     await t.test('an empty set clears the preferences while the term is open', async () => {

@@ -226,17 +226,17 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
       const secondView = await list(await cookieFor(second));
       assert.deepEqual(secondView.body, result.body);
       assert.equal(result.body.students.find((student) => student.id === String(unassigned._id)).assignedAdvisor, null);
-      assert.equal(result.body.students.find((student) => student.id === String(incomplete._id)).workflowStatus, null);
+      assert.equal(result.body.students.find((student) => student.id === String(incomplete._id)).workflowStatus, 'Not Started');
       assert.equal(result.body.students.find((student) => student.id === String(inactiveStudent._id)).assignedAdvisor.fullName, removed.fullName);
     });
     await t.test('shows required stored workflow fields and current advisor identity without private data', async () => {
       const row = (await list()).body.students.find((student) => student.id === String(own._id));
       assert.equal(row.studentId, '64-12345');
       assert.equal(row.workflowStatus, 'Change Request Pending');
-      assert.equal(row.blockingStep, 'Advisor review');
+      assert.equal(row.blockingStep, 'Awaiting confirmation');
       assert.equal(row.lastUpdated, (await User.findById(own._id)).updatedAt.toISOString());
       assert.deepEqual(row.assignedAdvisor, { id: String(first._id), fullName: first.fullName, email: first.email });
-      assert.deepEqual(Object.keys(row).sort(), ['id', 'fullName', 'email', 'studentId', 'major', 'currentSemester', 'assignedAdvisor', 'workflowStatus', 'blockingStep', 'lastUpdated'].sort());
+      assert.deepEqual(Object.keys(row).sort(), ['id', 'fullName', 'email', 'studentId', 'studentType', 'major', 'currentSemester', 'academicStanding', 'assignedAdvisor', 'workflowStatus', 'blockingStep', 'lastUpdated'].sort());
       assert.equal(row.passwordHash, undefined);
       assert.equal(row.studentProfile, undefined);
       assert.equal(row.advisorAssignmentHistory, undefined);
@@ -253,7 +253,7 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
       const row = (await list()).body.students.find((student) => student.id === String(own._id));
       assert.equal(row.assignedAdvisor.email, second.email);
       assert.equal(row.workflowStatus, 'Ready to Process');
-      assert.equal(row.blockingStep, '');
+      assert.equal(row.blockingStep, 'Schedule processing');
       assert.equal(row.lastUpdated, saved.updatedAt.toISOString());
     });
     await t.test('revokes directory access when membership is removed, including existing sessions', async () => {

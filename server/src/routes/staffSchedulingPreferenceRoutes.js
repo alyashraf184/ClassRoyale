@@ -62,15 +62,16 @@ router.get('/:id/terms/:termId', async (request, response) => {
     const items = rankedItems(preference);
     // Information only: a preferred group may have been unpublished, moved or removed since it was saved.
     const offerings = await CourseOffering.find({
-      _id: { $in: items.filter((item) => item.courseOffering).map((item) => item.courseOffering) }, term: term._id, isPublished: true,
-    }).select('groups.type groups.groupNumber').lean();
+      _id: { $in: items.filter((item) => item.courseOffering).map((item) => item.courseOffering) }, term: term._id,
+    }).select('isPublished groups.type groups.groupNumber').lean();
     const byId = new Map(offerings.map((offering) => [String(offering._id), offering]));
     preferences = {
       items: items.map((item) => {
         const { courseOffering, ...summary } = preferenceItemSummary(item);
         if (item.type !== 'preferred_group') return summary;
-        const groups = byId.get(String(courseOffering))?.groups ?? [];
-        return { ...summary, currentlyAvailable: groups.some((group) => group.type === item.groupType && group.groupNumber === item.groupNumber) };
+        const offering = byId.get(String(courseOffering));
+        const groups = offering?.groups ?? [];
+        return { ...summary, currentlyAvailable: offering?.isPublished === true && groups.some((group) => group.type === item.groupType && group.groupNumber === item.groupNumber) };
       }),
       note: preference.note ?? '',
       submittedAt: preference.submittedAt ?? null,

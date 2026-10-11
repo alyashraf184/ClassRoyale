@@ -23,6 +23,11 @@
 .advising-directory-table th, .advising-directory-table td { padding: 12px 14px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
 .advising-directory-table thead th { background: #f4f6f1; color: #33463d; font-size: 12px; }
 .advising-directory-table tbody tr:last-child th, .advising-directory-table tbody tr:last-child td { border-bottom: 0; }
+.advising-student-row-expanded > th, .advising-student-row-expanded > td { background: var(--surface-selected); }
+.advising-student-detail-row > td { padding: 0; background: var(--surface-soft); }
+.advising-student-detail-row .advising-students-page { padding: 24px; }
+.advising-student-detail-row .advising-directory-heading { margin-bottom: 16px; }
+.advising-student-detail-row .advising-directory-heading h1 { font-size: 24px; }
 .advising-advisor-email { color: var(--muted); font-size: 12px; }
 .advising-directory-caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .advising-detail-button { padding: 8px 12px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--green); font: inherit; cursor: pointer; }

@@ -215,7 +215,7 @@ export default function CoursesPage({ onSessionExpired }) {
               </button>
               {isConfirmingDelete ? (
                 <div className="delete-confirm" role="alertdialog" aria-label={`Confirm deleting ${course.code}`}>
-                  <span>Delete {course.code}? This cannot be undone.</span>
+                  <span>Delete {course.code}? It will be removed from student schedules and offerings; historical academic records are retained. This cannot be undone.</span>
                   <button className="danger-button" type="button" onClick={deleteCourse} disabled={isDeleting}>
                     {isDeleting ? 'Deleting…' : 'Yes, delete'}
                   </button>

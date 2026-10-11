@@ -1,5 +1,5 @@
 import ScheduleDraft from '../models/ScheduleDraft.js';
-import { deriveWorkflowStatus } from '../utils/workflowStatus.js';
+import { deriveBlockingStep, deriveWorkflowStatus } from '../utils/workflowStatus.js';
 import { isCompleteDraft } from './scheduleVisibility.js';
 
 export async function getWorkflowStateMap(students) {
@@ -28,6 +28,7 @@ export async function getWorkflowStateMap(students) {
 
   return new Map(students.map((student) => {
     const draft = activeDrafts.get(String(student._id)) ?? null;
+    const status = deriveWorkflowStatus(student, draft);
     const dates = [student.updatedAt, student.studentProfile?.processedSchedule?.processedAt, draft?.updatedAt]
       .filter(Boolean)
       .map((date) => new Date(date));
@@ -36,7 +37,8 @@ export async function getWorkflowStateMap(students) {
       : null;
 
     return [String(student._id), {
-      status: deriveWorkflowStatus(student, draft),
+      status,
+      blockingStep: deriveBlockingStep(status),
       lastUpdated,
     }];
   }));

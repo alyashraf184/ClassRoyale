@@ -12,14 +12,6 @@ function digestOtp(code) {
   return createHmac('sha256', secret).update(code).digest('hex');
 }
 
-function getRecipient(user) {
-  if (process.env.NODE_ENV !== 'production' && process.env.OTP_TEST_RECIPIENT) {
-    return process.env.OTP_TEST_RECIPIENT;
-  }
-
-  return user.email;
-}
-
 export async function sendPasswordOtp(user, purpose = 'password_reset') {
   await PasswordResetChallenge.deleteMany({ userId: user._id, purpose });
 
@@ -34,7 +26,7 @@ export async function sendPasswordOtp(user, purpose = 'password_reset') {
   try {
     await createMailTransport().sendMail({
       from: process.env.MAIL_FROM,
-      to: getRecipient(user),
+      to: user.email,
       subject: purpose === 'password_reset' ? 'Password reset code' : 'Password change code',
       text: `Your one-time password code is ${code}. It expires in 10 minutes and can only be used once. If you did not request this, you can ignore this email.`,
     });

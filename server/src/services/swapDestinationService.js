@@ -11,7 +11,7 @@ export function eligibleSwapDestinations(schedule, templates) {
     for (const entry of template.courses) {
       const offering = entry.courseOffering;
       const course = offering?.course;
-      if (!offering?.isPublished || id(offering.term) !== id(schedule.term) || !course?.code || !course.name || !Array.isArray(offering.groups)) return [];
+      if (!offering || offering.isPublished !== true || id(offering.term) !== id(schedule.term) || !course?.code || !course.name || !Array.isArray(offering.groups)) return [];
       const snapshot = { courseCode: course.code, courseName: course.name };
       for (const [type, key] of [['Lecture', 'lecture'], ['Tutorial', 'tutorial'], ['Lab', 'lab']]) {
         const selected = entry[`${key}Group`];

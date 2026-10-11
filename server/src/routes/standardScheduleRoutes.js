@@ -183,7 +183,11 @@ router.patch('/templates/:id/publish', async (req, res) => {
   try {
     const template = await StandardScheduleTemplate.findById(req.params.id);
     if (!template) return res.status(404).json({ error: 'Schedule template not found.' });
-    template.isPublished = Boolean(req.body.isPublished);
+    if (typeof req.body.isPublished !== 'boolean') {
+      return res.status(400).json({ error: 'isPublished must be a boolean.' });
+    }
+    if (req.body.isPublished) await validateTemplateCourses(template.courses, template.term);
+    template.isPublished = req.body.isPublished;
     await template.save();
     res.json({ template });
   } catch (error) {
@@ -226,21 +230,28 @@ router.patch('/students/:studentId/standard-group', async (req, res) => {
     const student = await User.findOne({ _id: req.params.studentId, role: 'normal_student' });
     if (!student) return res.status(404).json({ error: 'Normal student not found.' });
 
-    const template = await StandardScheduleTemplate.findOne({
-      _id: req.body.templateId,
+    const studyGroup = String(req.body.studyGroup || '').trim();
+    if (!['1', '2', '3'].includes(studyGroup)) {
+      return res.status(400).json({ error: 'Select a standard schedule group from 1 to 3.' });
+    }
+
+    const major = student.studentProfile?.major;
+    const semesterNumber = Number(String(student.studentProfile?.currentSemester || '').match(/\d+/)?.[0]);
+    if (!major || !semesterNumber) {
+      return res.status(400).json({ error: 'The student must have a valid major and semester before assignment.' });
+    }
+
+    const templates = await StandardScheduleTemplate.find({
       isPublished: true,
+      major,
+      semester: semesterNumber,
+      studyGroup,
     }).populate('term').populate({ path: 'courses.courseOffering', populate: { path: 'course' } });
 
-    if (!template) return res.status(400).json({ error: 'The selected standard schedule group does not exist or is not published.' });
-
-    if (template.major !== student.studentProfile?.major) {
-      return res.status(400).json({ error: 'The group major does not match the student major.' });
-    }
-
-    const semesterNumber = Number(String(student.studentProfile?.currentSemester || '').match(/\d+/)?.[0]);
-    if (semesterNumber && template.semester !== semesterNumber) {
-      return res.status(400).json({ error: 'The group semester does not match the student semester.' });
-    }
+    const template = templates.sort((left, right) =>
+      new Date(right.term?.termStart || 0) - new Date(left.term?.termStart || 0),
+    )[0];
+    if (!template) return res.status(400).json({ error: 'A published standard schedule template for this student group does not exist.' });
 
     const oldId = student.studentProfile?.standardScheduleGroup;
     if (oldId && String(oldId) === String(template._id)) {

@@ -10,15 +10,13 @@ export function membershipHistoryEntry(advisor, action, coordinatorId, performed
 }
 
 export async function sendAdvisorMembershipEmail(entry, transport = createMailTransport()) {
-  const recipient = process.env.NODE_ENV !== 'production' && process.env.OTP_TEST_RECIPIENT
-    ? process.env.OTP_TEST_RECIPIENT : entry.email.recipient;
   const added = entry.action === 'added';
   const changedAt = new Intl.DateTimeFormat('en-GB', {
     dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Cairo',
   }).format(new Date(entry.performedAt));
   const result = await transport.sendMail({
     from: process.env.MAIL_FROM,
-    to: recipient,
+    to: entry.email.recipient,
     messageId: `<advisor-membership-${entry._id}@batates.local>`,
     subject: added ? 'You have been added to the GUC advising system' : 'You have been removed from the GUC advising system',
     text: `Hello ${entry.email.fullName},\n\nYou have been ${added ? 'added to' : 'removed from'} the GUC advising system by a Coordinator on ${changedAt} (Cairo time).\n\n${added

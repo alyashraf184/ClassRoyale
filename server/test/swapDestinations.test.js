@@ -13,5 +13,7 @@ test('requirement 34: exact subjects, same term, published complete destinations
   assert.deepEqual(eligibleSwapDestinations(schedule, [incomplete]), []);
   const deleted = template(); deleted.courses[0].courseOffering = null;
   assert.deepEqual(eligibleSwapDestinations(schedule, [deleted]), []);
+  const unpublished = template(); unpublished.courses[0].courseOffering.isPublished = false;
+  assert.deepEqual(eligibleSwapDestinations(schedule, [unpublished]), []);
   assert.deepEqual(eligibleSwapDestinations({ ...schedule, processedAt: null }, [template()]), []);
 });

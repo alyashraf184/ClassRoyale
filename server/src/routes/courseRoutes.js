@@ -3,6 +3,9 @@ import mongoose from 'mongoose';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import Course from '../models/Course.js';
 import CourseOffering from '../models/CourseOffering.js';
+import StandardScheduleTemplate from '../models/StandardScheduleTemplate.js';
+import ScheduleDraft from '../models/ScheduleDraft.js';
+import User from '../models/User.js';
 import { planCourseImport } from '../validation/courseImport.js';
 import { checkPrerequisites, checkSemesterOrder, validateCourseFields } from '../validation/courseValidation.js';
 
@@ -161,21 +164,66 @@ router.delete('/:courseId', async (request, response) => {
   const course = await Course.findById(request.params.courseId).select('code name').lean();
   if (!course) return response.status(404).json({ error: 'Course not found.' });
 
-  const dependents = await Course.find({ prerequisites: course.code }).select('code').sort({ code: 1 }).lean();
-  if (dependents.length) {
-    const codes = dependents.map((item) => item.code).join(', ');
-    return response.status(409).json({
-      error: `${course.code} cannot be deleted because it is a prerequisite of: ${codes}. Remove it from those courses first.`,
-      dependents: dependents.map((item) => item.code),
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const offeringIds = await CourseOffering.find({ course: course._id })
+        .distinct('_id').session(session);
+
+      if (offeringIds.length) {
+        await StandardScheduleTemplate.updateMany(
+          { 'courses.courseOffering': { $in: offeringIds } },
+          { $pull: { courses: { courseOffering: { $in: offeringIds } } } },
+          { session },
+        );
+      }
+
+      await User.updateMany(
+        {
+          role: { $in: ['normal_student', 'advising_student'] },
+          'studentProfile.processedSchedule.courses': {
+            $elemMatch: { $or: [{ course: course._id }, { courseCode: course.code }] },
+          },
+        },
+        {
+          $pull: {
+            'studentProfile.processedSchedule.courses': {
+              $or: [{ course: course._id }, { courseCode: course.code }],
+            },
+          },
+        },
+        { session },
+      );
+
+      await ScheduleDraft.updateMany(
+        {
+          $or: [
+            { 'courses.course': course._id },
+            { 'courses.courseCode': course.code },
+            { requiredCourses: course._id },
+          ],
+        },
+        {
+          $pull: {
+            courses: { $or: [{ course: course._id }, { courseCode: course.code }] },
+            requiredCourses: course._id,
+          },
+        },
+        { session },
+      );
+
+      await Course.updateMany(
+        { prerequisites: course.code },
+        { $pull: { prerequisites: course.code } },
+        { session },
+      );
+      await CourseOffering.deleteMany({ course: course._id }, { session });
+      await Course.deleteOne({ _id: course._id }, { session });
     });
-  }
-  if (await CourseOffering.exists({ course: course._id })) {
-    return response.status(409).json({
-      error: `${course.code} cannot be deleted while course offerings exist. Remove the offerings first.`,
-    });
+  } finally {
+    await session.endSession();
   }
 
-  await Course.deleteOne({ _id: course._id });
   return response.json({ deleted: { _id: course._id, code: course.code, name: course.name } });
 });
 
