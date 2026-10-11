@@ -169,6 +169,35 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
       await AdvisingRequest.updateMany({ student: own._id }, { $set: { status: 'pending' } });
       await assert.rejects(AdvisingRequest.create({ student: own._id, type: 'graduation_plan', status: 'draft', sourceModel: 'GraduationPlan', sourceId: new mongoose.Types.ObjectId() }));
     });
+    await t.test('checkbox filters match any selected value and combine with search and other fields', async () => {
+      const ids = (result) => result.body.students.map((row) => row.id);
+      const pair = [String(own._id), String(other._id)];
+      for (const query of [
+        '?major=MET&major=DMET',
+        '?advisingReason=probation&advisingReason=transfer',
+        '?pendingRequestType=slot_change&pendingRequestType=extra_credit_hours',
+        '?workflowStatus=Change%20Request%20Pending&workflowStatus=Processed',
+        `?advisor=me&advisor=${second._id}`,
+      ]) {
+        const result = await list(cookie, query);
+        assert.equal(result.status, 200);
+        assert.deepEqual(ids(result), pair);
+      }
+      assert.deepEqual(ids(await list(cookie, '?blockingStep=Awaiting%20confirmation&blockingStep=Schedule%20processing')), [String(own._id)]);
+      assert.deepEqual(ids(await list(cookie, '?advisor=me&advisor=unassigned')), [String(own._id), String(unassigned._id), String(incomplete._id)]);
+      assert.equal((await list(cookie, '?accountStatus=active&accountStatus=inactive')).body.count, 5);
+      assert.deepEqual(ids(await list(cookie, '?major=MET&major=DMET&search=Beta&advisingReason=probation&advisingReason=transfer')), [String(other._id)]);
+      await User.updateOne({ _id: own._id }, { $set: { 'studentProfile.currentSemester': 'Semester 2' } });
+      await User.updateOne({ _id: other._id }, { $set: { 'studentProfile.currentSemester': 'Semester 3' } });
+      try {
+        assert.deepEqual(ids(await list(cookie, '?semester=Semester%202&semester=Semester%203')), pair);
+        assert.deepEqual(ids(await list(cookie, '?semester=Semester%202&semester=Semester%203&major=DMET')), [String(other._id)]);
+        assert.deepEqual(ids(await list(cookie, '?semester=&semester=Semester%202&semester=Semester%202')), [String(own._id)]);
+      } finally {
+        await User.updateOne({ _id: own._id }, { $set: { 'studentProfile.currentSemester': 'Semester 5' } });
+        await User.updateOne({ _id: other._id }, { $unset: { 'studentProfile.currentSemester': '' } });
+      }
+    });
     await t.test('filter options cover all students and other/removed Advisors; malformed filters are rejected', async () => {
       const optionsResponse = await fetch(`${base}/api/advising-students/filter-options`, { headers: { Cookie: cookie } });
       assert.equal(optionsResponse.status, 200);
@@ -180,7 +209,7 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
       assert.ok(options.workflowStatuses.includes('Processed'));
       assert.equal(options.advisingReasons.length, 5);
       assert.equal(options.pendingRequestTypes.length, 5);
-      for (const query of ['?advisor=bad', '?major=MET&major=DMET', '?advisingReason=unknown', '?pendingRequestType=unknown', `?workflowStatus=${'x'.repeat(201)}`]) {
+      for (const query of ['?advisor=bad', '?advisor=me&advisor=bad', '?advisingReason=probation&advisingReason=unknown', '?accountStatus=unknown', '?advisingReason=unknown', '?pendingRequestType=unknown', `?workflowStatus=${'x'.repeat(201)}`, `?${Array.from({ length: 101 }, () => 'major=MET').join('&')}`]) {
         assert.equal((await list(cookie, query)).status, 400);
       }
       const denied = await fetch(`${base}/api/advising-students/filter-options`, { headers: { Cookie: await cookieFor(normal) } });

@@ -1,3 +1,4 @@
+import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Filter } from 'lucide-react';
 import StudentSchedulePage from '../StudentSchedulePage.jsx';
@@ -400,59 +401,59 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
         >
           <label>
             Student type
-            <select value={filters.studentType} onChange={(event) => updateFilter('studentType', event.target.value)}>
+            <Dropdown value={filters.studentType} onChange={(event) => updateFilter('studentType', event.target.value)}>
               <option value="">All student types</option>
               {filterOptions.studentTypes.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
+            </Dropdown>
           </label>
           <label>
             Assigned Advisor
-            <select value={filters.advisor} onChange={(event) => updateFilter('advisor', event.target.value)}>
+            <Dropdown value={filters.advisor} onChange={(event) => updateFilter('advisor', event.target.value)}>
               <option value="">All advisors</option>
               {filterOptions.advisors.map((advisor) => <option key={advisor.id} value={advisor.id}>{advisor.fullName}</option>)}
-            </select>
+            </Dropdown>
           </label>
           <label>
             Major
-            <select value={filters.major} onChange={(event) => updateFilter('major', event.target.value)}>
+            <Dropdown value={filters.major} onChange={(event) => updateFilter('major', event.target.value)}>
               <option value="">All majors</option>
               {filterOptions.majors.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
+            </Dropdown>
           </label>
           <label>
             Current semester
-            <select value={filters.semester} onChange={(event) => updateFilter('semester', event.target.value)}>
+            <Dropdown value={filters.semester} onChange={(event) => updateFilter('semester', event.target.value)}>
               <option value="">All semesters</option>
               {filterOptions.semesters.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
+            </Dropdown>
           </label>
           <label>
             Academic standing
-            <select value={filters.academicStanding} onChange={(event) => updateFilter('academicStanding', event.target.value)}>
+            <Dropdown value={filters.academicStanding} onChange={(event) => updateFilter('academicStanding', event.target.value)}>
               <option value="">All standings</option>
               {filterOptions.academicStandings.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
+            </Dropdown>
           </label>
           <label>
             Workflow status
-            <select value={filters.workflowStatus} onChange={(event) => updateFilter('workflowStatus', event.target.value)}>
+            <Dropdown value={filters.workflowStatus} onChange={(event) => updateFilter('workflowStatus', event.target.value)}>
               <option value="">All workflow statuses</option>
               {filterOptions.workflowStatuses.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
+            </Dropdown>
           </label>
           <label>
             Blocking step
-            <select value={filters.blockingStep} onChange={(event) => updateFilter('blockingStep', event.target.value)}>
+            <Dropdown value={filters.blockingStep} onChange={(event) => updateFilter('blockingStep', event.target.value)}>
               <option value="">All blocking steps</option>
               {filterOptions.blockingSteps.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
+            </Dropdown>
           </label>
           <label>
             Account status
-            <select value={filters.accountStatus} onChange={(event) => updateFilter('accountStatus', event.target.value)}>
+            <Dropdown value={filters.accountStatus} onChange={(event) => updateFilter('accountStatus', event.target.value)}>
               <option value="">All accounts</option>
               {filterOptions.accountStatuses.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-            </select>
+            </Dropdown>
           </label>
           {activeFilterCount > 0 && (
             <button

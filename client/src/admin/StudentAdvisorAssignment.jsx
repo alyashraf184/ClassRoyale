@@ -1,3 +1,4 @@
+import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
 
 export default function StudentAdvisorAssignment({ student, onAssigned, onSessionExpired }) {
@@ -75,10 +76,10 @@ export default function StudentAdvisorAssignment({ student, onAssigned, onSessio
           <form className="admin-form advisor-form" onSubmit={assign}>
             <div className="admin-field">
               <label htmlFor="student-assigned-advisor">Choose an advisor</label>
-              <select id="student-assigned-advisor" value={advisorId} disabled={saving} required onChange={(event) => setAdvisorId(event.target.value)}>
+              <Dropdown id="student-assigned-advisor" value={advisorId} disabled={saving} required onChange={(event) => setAdvisorId(event.target.value)}>
                 <option value="">Select an active advisor</option>
                 {advisors.map((advisor) => <option key={advisor.id} value={advisor.id}>{advisor.fullName} — {advisor.email}</option>)}
-              </select>
+              </Dropdown>
             </div>
             {!advisors.length && <p className="admin-empty">No active advisors are available. Add an advisor in the Advisors tab first.</p>}
             {isCurrentAdvisor && <p role="status">This advisor is already assigned. You can confirm the current assignment or choose another advisor to reassign the student.</p>}

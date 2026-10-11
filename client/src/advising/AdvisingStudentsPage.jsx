@@ -1,3 +1,4 @@
+import Dropdown from '../components/Dropdown.jsx';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Filter } from 'lucide-react';
 import AdvisingStudentDetails from './AdvisingStudentDetails.jsx';
@@ -25,8 +26,8 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
   });
   const [selectedStudentId, setSelectedStudentId] = useState(null);
   const returnPosition = useRef(null);
-  const hasFilters = Object.values(filters).some(Boolean);
-  const activeFilterCount = Object.values(filters).filter(Boolean).length;
+  const activeFilterCount = Object.values(filters).filter((values) => values.length > 0).length;
+  const hasFilters = activeFilterCount > 0;
 
   useEffect(() => {
     if (selectedStudentId || !returnPosition.current) return;
@@ -57,7 +58,9 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
       try {
         const params = new URLSearchParams();
         if (search) params.set('search', search);
-        for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+        for (const [key, values] of Object.entries(filters)) {
+          for (const value of values) params.append(key, value);
+        }
         const response = await fetch(`/api/advising-students?${params}`, { credentials: 'include', signal: controller.signal });
         if (response.status === 401) { onSessionExpired(); return; }
         const result = await response.json();
@@ -116,10 +119,10 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
           <p className="filter-menu-heading">Filter advising students</p>
           <div className="advising-search-field">
             <label htmlFor="advising-filter-advisor">Assigned Advisor</label>
-            <select id="advising-filter-advisor" value={filters.advisor || ''} onChange={(event) => changeFilter('advisor', event.target.value)}>
+            <Dropdown multiple id="advising-filter-advisor" value={filters.advisor || []} onChange={(event) => changeFilter('advisor', event.target.value)}>
               <option value="">All advisors</option><option value="me">My assigned students</option><option value="unassigned">Unassigned students</option>
               {options.advisors.map((advisor) => <option key={advisor.id} value={advisor.id}>{advisor.fullName} — {advisor.email}</option>)}
-            </select>
+            </Dropdown>
           </div>
           {[
             ['major', 'Major', options.majors.map((value) => ({ value, label: value }))],
@@ -132,10 +135,10 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
             ['accountStatus', 'Account status', options.accountStatuses],
           ].map(([key, label, values]) => <div className="advising-search-field" key={key}>
             <label htmlFor={`advising-filter-${key}`}>{label}</label>
-            <select id={`advising-filter-${key}`} value={filters[key] || ''} onChange={(event) => changeFilter(key, event.target.value)}>
+            <Dropdown multiple id={`advising-filter-${key}`} value={filters[key] || []} onChange={(event) => changeFilter(key, event.target.value)}>
               <option value="">All</option>
               {values.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
+            </Dropdown>
           </div>)}
           {activeFilterCount > 0 && <button className="text-button" type="button" onClick={() => setFilters({})}>Clear filters</button>}
         </div>

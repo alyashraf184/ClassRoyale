@@ -43,36 +43,44 @@ router.get('/', async (request, response) => {
     return response.status(400).json({ error: 'Enter a search term of at most 200 characters.' });
   }
   const query = { role: 'advising_student' };
+  const filters = {};
   for (const key of ['advisor', 'major', 'semester', 'academicStanding', 'advisingReason', 'workflowStatus', 'blockingStep', 'accountStatus', 'pendingRequestType']) {
     const value = request.query[key];
-    if (value !== undefined && (typeof value !== 'string' || value.length > 200)) {
+    const values = value === undefined ? [] : Array.isArray(value) ? value : [value];
+    if (values.length > 100 || values.some((item) => typeof item !== 'string' || item.length > 200)) {
       return response.status(400).json({ error: `Invalid ${key} filter.` });
     }
+    filters[key] = [...new Set(values.map((item) => item.trim()).filter(Boolean))];
   }
-  const filter = (key) => request.query[key]?.trim();
-  const advisor = filter('advisor');
-  if (advisor) {
-    if (advisor === 'unassigned') query['studentProfile.assignedAdvisor'] = null;
-    else if (advisor === 'me') query['studentProfile.assignedAdvisor'] = request.authenticatedUserId;
-    else if (mongoose.isValidObjectId(advisor)) query['studentProfile.assignedAdvisor'] = new mongoose.Types.ObjectId(advisor);
-    else return response.status(400).json({ error: 'Select a valid Advisor filter.' });
+  // OR within each checkbox filter; AND between separate filter fields.
+  if (filters.advisor.length) {
+    const advisors = [];
+    for (const advisor of filters.advisor) {
+      if (advisor === 'unassigned') advisors.push(null);
+      else if (advisor === 'me') advisors.push(new mongoose.Types.ObjectId(request.authenticatedUserId));
+      else if (mongoose.isValidObjectId(advisor)) advisors.push(new mongoose.Types.ObjectId(advisor));
+      else return response.status(400).json({ error: 'Select a valid Advisor filter.' });
+    }
+    query['studentProfile.assignedAdvisor'] = { $in: advisors };
   }
-  if (filter('major')) query['studentProfile.major'] = filter('major');
-  if (filter('semester')) query['studentProfile.currentSemester'] = filter('semester');
-  if (filter('academicStanding')) query['studentProfile.academicStanding'] = filter('academicStanding');
-  if (filter('accountStatus') === 'active') query.isActive = true;
-  if (filter('accountStatus') === 'inactive') query.isActive = false;
-  const requestedWorkflowStatus = filter('workflowStatus');
-  if (requestedWorkflowStatus && !ADVISING_STUDENT_WORKFLOW_STATUSES.includes(requestedWorkflowStatus)) {
+  for (const [key, field] of [['major', 'major'], ['semester', 'currentSemester'], ['academicStanding', 'academicStanding']]) {
+    if (filters[key].length) query[`studentProfile.${field}`] = { $in: filters[key] };
+  }
+  if (filters.accountStatus.some((status) => !['active', 'inactive'].includes(status))) {
+    return response.status(400).json({ error: 'Select a valid account status.' });
+  }
+  if (filters.accountStatus.length) query.isActive = { $in: filters.accountStatus.map((status) => status === 'active') };
+  const requestedWorkflowStatuses = filters.workflowStatus;
+  if (requestedWorkflowStatuses.some((status) => !ADVISING_STUDENT_WORKFLOW_STATUSES.includes(status))) {
     return response.status(400).json({ error: 'Select a valid workflow status.' });
   }
-  if (filter('advisingReason')) {
-    if (!Object.hasOwn(ADVISING_REASONS, filter('advisingReason'))) return response.status(400).json({ error: 'Select a valid advising reason.' });
-    query['studentProfile.advisingReasons'] = filter('advisingReason');
+  if (filters.advisingReason.length) {
+    if (filters.advisingReason.some((reason) => !Object.hasOwn(ADVISING_REASONS, reason))) return response.status(400).json({ error: 'Select a valid advising reason.' });
+    query['studentProfile.advisingReasons'] = { $in: filters.advisingReason };
   }
-  if (filter('pendingRequestType')) {
-    if (!Object.hasOwn(ADVISING_REQUEST_TYPES, filter('pendingRequestType'))) return response.status(400).json({ error: 'Select a valid pending-request type.' });
-    query._id = { $in: await AdvisingRequest.distinct('student', { status: 'pending', type: filter('pendingRequestType') }) };
+  if (filters.pendingRequestType.length) {
+    if (filters.pendingRequestType.some((type) => !Object.hasOwn(ADVISING_REQUEST_TYPES, type))) return response.status(400).json({ error: 'Select a valid pending-request type.' });
+    query._id = { $in: await AdvisingRequest.distinct('student', { status: 'pending', type: { $in: filters.pendingRequestType } }) };
   }
   if (search?.trim()) {
     // Treat user input as literal text, never as a regex or MongoDB query.
@@ -110,12 +118,12 @@ router.get('/', async (request, response) => {
       lastUpdated: workflowStates.get(String(student._id))?.lastUpdated ?? student.updatedAt ?? null,
     };
   });
-  const filteredStudents = requestedWorkflowStatus
-    ? result.filter((student) => student.workflowStatus === requestedWorkflowStatus)
+  const filteredStudents = requestedWorkflowStatuses.length
+    ? result.filter((student) => requestedWorkflowStatuses.includes(student.workflowStatus))
     : result;
-  const requestedBlockingStep = filter('blockingStep');
-  const blockingFilteredStudents = requestedBlockingStep
-    ? filteredStudents.filter((student) => student.blockingStep === requestedBlockingStep)
+  const requestedBlockingSteps = filters.blockingStep;
+  const blockingFilteredStudents = requestedBlockingSteps.length
+    ? filteredStudents.filter((student) => requestedBlockingSteps.includes(student.blockingStep))
     : filteredStudents;
   return response.json({ count: blockingFilteredStudents.length, students: blockingFilteredStudents });
 });

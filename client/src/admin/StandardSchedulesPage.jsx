@@ -1,3 +1,4 @@
+import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useMemo, useState } from 'react';
 
 function groupOptions(offering, type) {
@@ -247,16 +248,16 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
         <form className="schedule-form" onSubmit={saveTemplate}>
           <div className="schedule-form-grid">
             <label>Academic term
-              <select value={form.term} onChange={(e) => setForm({ ...form, term: e.target.value })} required>
+              <Dropdown value={form.term} onChange={(e) => setForm({ ...form, term: e.target.value })} required>
                 <option value="">Select term</option>
                 {terms.map((term) => <option key={term._id} value={term._id}>{term.name}</option>)}
-              </select>
+              </Dropdown>
             </label>
             <label>Major
-              <select value={form.major} onChange={(e) => setForm({ ...form, major: e.target.value })}>
+              <Dropdown value={form.major} onChange={(e) => setForm({ ...form, major: e.target.value })}>
                 <option value="MET">MET</option>
                 <option value="DMET">DMET</option>
-              </select>
+              </Dropdown>
             </label>
             <label>Semester
               <input type="number" min="1" max="10" value={form.semester} onChange={(e) => setForm({ ...form, semester: e.target.value })} required />
@@ -271,21 +272,21 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
             const offering = offerings.find((item) => String(item._id) === String(course.courseOffering));
             return (
               <div className="template-course-row" key={index}>
-                <select value={course.courseOffering} onChange={(e) => selectOffering(index, e.target.value)}>
+                <Dropdown value={course.courseOffering} onChange={(e) => selectOffering(index, e.target.value)}>
                   <option value="">Select published course</option>
                   {publishedOfferings.map((item) => (
                     <option key={item._id} value={item._id}>{item.course?.code} — {item.course?.name}</option>
                   ))}
-                </select>
+                </Dropdown>
                 {['Lecture', 'Tutorial', 'Lab'].map((type) => {
                   const key = `${type.toLowerCase()}Group`;
                   const groups = groupOptions(offering, type);
                   return <div className="template-course-slot" key={type}>
                     <label>{type} group
-                      <select value={course[key]} disabled={!groups.length} onChange={(event) => updateCourse(index, key, event.target.value)} required={groups.length > 0}>
+                      <Dropdown value={course[key]} disabled={!groups.length} onChange={(event) => updateCourse(index, key, event.target.value)} required={groups.length > 0}>
                         <option value="">{groups.length ? 'Select group' : `No ${type.toLowerCase()} slot`}</option>
                         {groups.map((group) => <option key={group.groupNumber} value={group.groupNumber}>Group {group.groupNumber}</option>)}
-                      </select>
+                      </Dropdown>
                     </label>
                     {course[key] && <div>{slotLabel(offering, type, course[key])}</div>}
                   </div>;
@@ -342,14 +343,14 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
                   <td>{student.currentSemester || '—'}</td>
                   <td>{student.standardScheduleGroup ? `${student.standardScheduleGroup.major} / ${student.standardScheduleGroup.studyGroup}` : 'Unassigned'}</td>
                   <td>
-                    <select value={assignmentTemplate[student.id] || ''} onChange={(e) => setAssignmentTemplate({ ...assignmentTemplate, [student.id]: e.target.value })}>
+                    <Dropdown value={assignmentTemplate[student.id] || ''} onChange={(e) => setAssignmentTemplate({ ...assignmentTemplate, [student.id]: e.target.value })}>
                       <option value="">Select group</option>
                       {['1', '2', '3'].map((group) => (
                         <option key={group} value={group} disabled={!hasPublishedGroup(student, group)}>
                           Group {group}{hasPublishedGroup(student, group) ? '' : ' (template unavailable)'}
                         </option>
                       ))}
-                    </select>
+                    </Dropdown>
                     <button type="button" onClick={() => assignStudent(student)}>Assign</button>
                   </td>
                 </tr>

@@ -1,3 +1,4 @@
+import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
 import CourseImport from './CourseImport.jsx';
 
@@ -319,16 +320,16 @@ export default function CoursesPage({ onSessionExpired }) {
             </div>
             <div className="admin-field">
               <label htmlFor="course-type">Course type</label>
-              <select id="course-type" value={form.type} onChange={(e) => setField('type', e.target.value)}>
+              <Dropdown id="course-type" value={form.type} onChange={(e) => setField('type', e.target.value)}>
                 {TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
+              </Dropdown>
               {fieldErrors.type && <p className="field-error">{fieldErrors.type}</p>}
             </div>
             <div className="admin-field">
               <label htmlFor="course-faculty">Faculty / major</label>
-              <select id="course-faculty" value={form.faculty} onChange={(e) => setField('faculty', e.target.value)}>
+              <Dropdown id="course-faculty" value={form.faculty} onChange={(e) => setField('faculty', e.target.value)}>
                 {FACULTIES.map((faculty) => <option key={faculty}>{faculty}</option>)}
-              </select>
+              </Dropdown>
               {fieldErrors.faculty && <p className="field-error">{fieldErrors.faculty}</p>}
             </div>
             <div className="admin-field">

@@ -1,3 +1,4 @@
+import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
 import './academic.css';
@@ -119,9 +120,9 @@ export default function TranscriptView({ baseEndpoint, onBack, onSessionExpired 
       {years.length > 0 && <div className="transcript-toolbar no-print">
         <div className="advising-search-field transcript-year-picker">
           <label htmlFor="transcript-academic-year">Academic year</label>
-          <select id="transcript-academic-year" value={years.includes(selectedYear) ? selectedYear : years[0]} disabled={loading} onChange={(event) => { setDownloadError(''); setSelectedYear(event.target.value); }}>
+          <Dropdown id="transcript-academic-year" value={years.includes(selectedYear) ? selectedYear : years[0]} disabled={loading} onChange={(event) => { setDownloadError(''); setSelectedYear(event.target.value); }}>
             {years.map((year) => <option key={year} value={year}>{year}</option>)}
-          </select>
+          </Dropdown>
         </div>
         <button className="advising-search-button" type="button" disabled={loading || downloading || Boolean(error) || !transcript} onClick={downloadPdf}>{downloading ? 'Preparing PDF…' : 'Download PDF'}</button>
         {downloadError && <p className="advising-directory-error transcript-download-error" role="alert">{downloadError}</p>}

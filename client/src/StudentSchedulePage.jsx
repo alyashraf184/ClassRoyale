@@ -1,3 +1,4 @@
+import Dropdown from './components/Dropdown.jsx';
 import { useEffect, useMemo, useState } from 'react';
 
 const meetingsOf = (slot) => !slot ? [] : slot.meetings?.length ? slot.meetings : [slot];
@@ -122,9 +123,9 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
                 const groups = offering?.groups.filter((g) => g.type === type) || [];
                 if (!groups.length) return null;
                 const key = `${type.toLowerCase()}Group`;
-                return <label key={type}>{type} group <select value={assignment[key]} onChange={(event) => setAssignments((current) => current.map((item, i) => i === index ? { ...item, [key]: event.target.value } : item))}>
+                return <label key={type}>{type} group <Dropdown value={assignment[key]} onChange={(event) => setAssignments((current) => current.map((item, i) => i === index ? { ...item, [key]: event.target.value } : item))}>
                   <option value="">Not assigned</option>{groups.map((g) => <option key={g.groupNumber} value={g.groupNumber}>Group {g.groupNumber} — {meetingsOf(g).map((m) => `${m.day} ${m.startTime}–${m.endTime}`).join(', ')}</option>)}
-                </select></label>;
+                </Dropdown></label>;
               })}
             </fieldset>;
           })}
@@ -167,9 +168,9 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
         <div className="section-heading">
           <div><p className="eyebrow">COURSE INFORMATION</p><h2 id="course-details-title">Course details</h2></div>
           <label className="course-picker">Select a registered course
-            <select value={selectedCourse?.courseCode || ''} onChange={(event) => setSelectedCourseCode(event.target.value)}>
+            <Dropdown value={selectedCourse?.courseCode || ''} onChange={(event) => setSelectedCourseCode(event.target.value)}>
               {schedule.courses.map((course) => <option key={course.courseCode} value={course.courseCode}>{course.courseCode} — {course.courseName}</option>)}
-            </select>
+            </Dropdown>
           </label>
         </div>
         {selectedCourse && (

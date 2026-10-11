@@ -1,3 +1,4 @@
+import Dropdown from '../components/Dropdown.jsx';
 import { Fragment, useEffect, useState } from 'react';
 
 const MAJORS = ['MET', 'DMET'];
@@ -50,9 +51,9 @@ export default function CourseOfferingsPage() {
       const number = n + 1;
       const meeting = group.meetings?.[number] || { day: 'Sunday', startTime: '', endTime: '', room: '' };
       return <fieldset key={number}><legend>Weekly meeting {number + 1}</legend>
-        <label>Day<select value={meeting.day} onChange={e => updateMeeting(index, number, 'day', e.target.value)}>
+        <label>Day<Dropdown value={meeting.day} onChange={e => updateMeeting(index, number, 'day', e.target.value)}>
           {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(day => <option key={day}>{day}</option>)}
-        </select></label>
+        </Dropdown></label>
         <label>Start time<input type="time" value={meeting.startTime} onChange={e => updateMeeting(index, number, 'startTime', e.target.value)} required /></label>
         <label>End time<input type="time" value={meeting.endTime} onChange={e => updateMeeting(index, number, 'endTime', e.target.value)} required /></label>
         <label>Location<input value={meeting.room} onChange={e => updateMeeting(index, number, 'room', e.target.value)} required /></label>
@@ -242,11 +243,11 @@ export default function CourseOfferingsPage() {
       <h3>{editingOfferingId ? 'Edit course offering' : 'Create course offering'}</h3>
       <div className="admin-field offering-course-field">
         <label htmlFor="offering-course">Course</label>
-        <select id="offering-course" value={newOffering.course} onChange={e => setNewOffering({...newOffering, course: e.target.value})} required>
+        <Dropdown id="offering-course" value={newOffering.course} onChange={e => setNewOffering({...newOffering, course: e.target.value})} required>
           <option value="">Select Course</option>
           {courses.length === 0 && <option disabled>No courses found in database</option>}
           {courses.map(c => <option key={c._id} value={c._id}>{c.code} - {c.name} ({c.creditHours} credits)</option>)}
-        </select>
+        </Dropdown>
       </div>
       {selectedCourse && (
         <fieldset className="offering-slot-allocation">
@@ -277,11 +278,11 @@ export default function CourseOfferingsPage() {
       <div className="admin-form-grid offering-details-grid">
         <div className="admin-field">
           <label htmlFor="offering-term">Term</label>
-          <select id="offering-term" value={newOffering.term} onChange={e => setNewOffering({...newOffering, term: e.target.value})} required>
+          <Dropdown id="offering-term" value={newOffering.term} onChange={e => setNewOffering({...newOffering, term: e.target.value})} required>
             <option value="">Select Term</option>
             {terms.length === 0 && <option disabled>No terms found in database</option>}
             {terms.map(t => <option key={t._id} value={t._id}>{t.season} {t.year}</option>)}
-          </select>
+          </Dropdown>
         </div>
         <div className="admin-field">
           <label htmlFor="offering-instructors">Instructor GUC emails (comma separated)</label>
@@ -328,9 +329,9 @@ export default function CourseOfferingsPage() {
               <div className="offering-group-fields">
                 <div className="admin-field">
                   <label htmlFor={`offering-group-type-${index}`}>Type</label>
-                  <select id={`offering-group-type-${index}`} value={group.type} onChange={e => updateGroup(index, 'type', e.target.value)}>
+                  <Dropdown id={`offering-group-type-${index}`} value={group.type} onChange={e => updateGroup(index, 'type', e.target.value)}>
                     {['Lecture', 'Tutorial', 'Lab'].map(type => <option key={type}>{type}</option>)}
-                  </select>
+                  </Dropdown>
                 </div>
                 <div className="admin-field">
                   <label htmlFor={`offering-group-number-${index}`}>Group number</label>
@@ -338,9 +339,9 @@ export default function CourseOfferingsPage() {
                 </div>
                 <div className="admin-field">
                   <label htmlFor={`offering-group-day-${index}`}>Day</label>
-                  <select id={`offering-group-day-${index}`} value={group.day} onChange={e => updateGroup(index, 'day', e.target.value)}>
+                  <Dropdown id={`offering-group-day-${index}`} value={group.day} onChange={e => updateGroup(index, 'day', e.target.value)}>
                     {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(day => <option key={day}>{day}</option>)}
-                  </select>
+                  </Dropdown>
                 </div>
                 <div className="admin-field">
                   <label htmlFor={`offering-group-start-${index}`}>Start time</label>
@@ -400,11 +401,11 @@ export default function CourseOfferingsPage() {
           <h3>{editingOfferingId ? 'Edit course offering' : 'Create course offering'}</h3>
           <div className="admin-field offering-course-field">
             <label htmlFor="offering-course">Course</label>
-            <select id="offering-course" value={newOffering.course} onChange={e => setNewOffering({...newOffering, course: e.target.value})} required>
+            <Dropdown id="offering-course" value={newOffering.course} onChange={e => setNewOffering({...newOffering, course: e.target.value})} required>
               <option value="">Select Course</option>
               {courses.length === 0 && <option disabled>No courses found in database</option>}
               {courses.map(c => <option key={c._id} value={c._id}>{c.code} - {c.name} ({c.creditHours} credits)</option>)}
-            </select>
+            </Dropdown>
           </div>
           {selectedCourse && (
             <fieldset className="offering-slot-allocation">
@@ -435,11 +436,11 @@ export default function CourseOfferingsPage() {
           <div className="admin-form-grid offering-details-grid">
             <div className="admin-field">
               <label htmlFor="offering-term">Term</label>
-              <select id="offering-term" value={newOffering.term} onChange={e => setNewOffering({...newOffering, term: e.target.value})} required>
+              <Dropdown id="offering-term" value={newOffering.term} onChange={e => setNewOffering({...newOffering, term: e.target.value})} required>
                 <option value="">Select Term</option>
                 {terms.length === 0 && <option disabled>No terms found in database</option>}
                 {terms.map(t => <option key={t._id} value={t._id}>{t.season} {t.year}</option>)}
-              </select>
+              </Dropdown>
             </div>
             <div className="admin-field">
               <label htmlFor="offering-instructors">Instructor GUC emails (comma separated)</label>
@@ -486,10 +487,10 @@ export default function CourseOfferingsPage() {
                   <div className="offering-group-fields">
                     <div className="admin-field">
                       <label htmlFor={`offering-group-type-${index}`}>Type</label>
-                      <select id={`offering-group-type-${index}`} value={group.type}
+                      <Dropdown id={`offering-group-type-${index}`} value={group.type}
                         onChange={e => updateGroup(index, 'type', e.target.value)}>
                         {['Lecture', 'Tutorial', 'Lab'].map(type => <option key={type}>{type}</option>)}
-                      </select>
+                      </Dropdown>
                     </div>
                     <div className="admin-field">
                       <label htmlFor={`offering-group-number-${index}`}>Group number</label>
@@ -498,11 +499,11 @@ export default function CourseOfferingsPage() {
                     </div>
                     <div className="admin-field">
                       <label htmlFor={`offering-group-day-${index}`}>Day</label>
-                      <select id={`offering-group-day-${index}`} value={group.day}
+                      <Dropdown id={`offering-group-day-${index}`} value={group.day}
                         onChange={e => updateGroup(index, 'day', e.target.value)}>
                         {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
                           .map(day => <option key={day}>{day}</option>)}
-                      </select>
+                      </Dropdown>
                     </div>
                     <div className="admin-field">
                       <label htmlFor={`offering-group-start-${index}`}>Start time</label>
