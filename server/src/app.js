@@ -36,7 +36,7 @@ app.use(cors({
 }));
 app.use(express.json());
 app.use(session({
-  name: 'batates.sid',
+  name: 'classroyale.sid',
   secret: process.env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,

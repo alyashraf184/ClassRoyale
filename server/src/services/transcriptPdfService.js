@@ -109,7 +109,7 @@ export function renderTranscriptPdf(transcript) {
         dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Cairo',
       }).format(new Date());
 
-      line('Batates — GUC Advising', { size: 10, color: COLORS.muted, gap: 6 });
+      line('ClassRoyale — GUC Advising', { size: 10, color: COLORS.muted, gap: 6 });
       line('Academic transcript', { font: 'Helvetica-Bold', size: 20, gap: 4 });
       line('Unofficial copy', { font: 'Helvetica-Oblique', size: 10, color: COLORS.muted, gap: 14 });
       for (const [label, value] of [
@@ -147,7 +147,7 @@ export function renderTranscriptPdf(transcript) {
         doc.page.margins.bottom = 0;
         doc.font('Helvetica').fontSize(8).fillColor(COLORS.muted);
         const footerY = doc.page.height - FOOTER_OFFSET;
-        doc.text('Batates — GUC Advising · Unofficial copy', MARGIN, footerY, { width: TABLE_WIDTH, align: 'left', lineBreak: false });
+        doc.text('ClassRoyale — GUC Advising · Unofficial copy', MARGIN, footerY, { width: TABLE_WIDTH, align: 'left', lineBreak: false });
         doc.text(`Page ${index + 1} of ${pages.count}`, MARGIN, footerY, { width: TABLE_WIDTH, align: 'right', lineBreak: false });
       }
       doc.end();

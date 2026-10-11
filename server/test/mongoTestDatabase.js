@@ -6,7 +6,7 @@ const testDatabasePattern = /^bt_[a-f0-9]{32}$/;
 
 export async function connectToTestDatabase(databaseName) {
   if (!testDatabasePattern.test(databaseName)) {
-    throw new Error('Test database name is not a valid isolated Batates test database.');
+    throw new Error('Test database name is not a valid isolated ClassRoyale test database.');
   }
 
   const configuredUri = process.env.MONGODB_URI;

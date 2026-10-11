@@ -17,11 +17,11 @@ export async function sendAdvisorMembershipEmail(entry, transport = createMailTr
   const result = await transport.sendMail({
     from: process.env.MAIL_FROM,
     to: entry.email.recipient,
-    messageId: `<advisor-membership-${entry._id}@batates.local>`,
+    messageId: `<advisor-membership-${entry._id}@classroyale.local>`,
     subject: added ? 'You have been added to the GUC advising system' : 'You have been removed from the GUC advising system',
     text: `Hello ${entry.email.fullName},\n\nYou have been ${added ? 'added to' : 'removed from'} the GUC advising system by a Coordinator on ${changedAt} (Cairo time).\n\n${added
       ? 'You can participate in advising using your existing GUC account. Your account has been changed to the Advisor role. Students reassigned since your removal will stay with their current Advisor.'
-      : 'Your account remains active as a Teaching Assistant, and you can continue signing in with your existing credentials. Your currently assigned students have been unassigned; their schedules and previous advising actions have been preserved. If you are added as an Advisor again, students who have not been assigned another Advisor may be reassigned to you automatically.'}\n\nIf you have questions about this change, please contact your Coordinator.\n\nGUC Advising — Batates`,
+      : 'Your account remains active as a Teaching Assistant, and you can continue signing in with your existing credentials. Your currently assigned students have been unassigned; their schedules and previous advising actions have been preserved. If you are added as an Advisor again, students who have not been assigned another Advisor may be reassigned to you automatically.'}\n\nIf you have questions about this change, please contact your Coordinator.\n\nGUC Advising — ClassRoyale`,
   });
   if (result.rejected?.length || (Array.isArray(result.accepted) && !result.accepted.length)) {
     throw new Error('The mail server rejected the recipient.');

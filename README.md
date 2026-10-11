@@ -1,6 +1,6 @@
-# Batates University Schedule Management System
+# ClassRoyale University Schedule Management System
 
-Batates is a MERN application for the German University in Cairo (GUC). It brings student timetables, academic advising, course administration, scheduling preferences, academic history, transcripts and wallet records into one role-based portal. Normal Students, Advising Students, Advisors, Coordinators, Administrators and Teaching Assistants receive access appropriate to their responsibilities.
+ClassRoyale is a MERN application for the German University in Cairo (GUC). It brings student timetables, academic advising, course administration, scheduling preferences, academic history, transcripts and wallet records into one role-based portal. Normal Students, Advising Students, Advisors, Coordinators, Administrators and Teaching Assistants receive access appropriate to their responsibilities.
 
 This guide follows the supplied README template and documents the current implementation for Sprint 2 review. Requirement numbers in the detailed reference identify the corresponding coursework requirements; they are not claims that every requirement in the assignment has been completed.
 
@@ -8,7 +8,7 @@ This guide follows the supplied README template and documents the current implem
 
 ## Motivation
 
-University scheduling involves more than selecting courses: students need suitable lecture, tutorial and lab groups, staff need to track advising progress, and academic decisions depend on prerequisites and completed coursework. Batates aims to put those connected tasks in one place, reduce repeated manual coordination, and make current schedules and pending actions visible to students and staff. It is developed as an Advanced Computer Lab coursework project using the MERN stack.
+University scheduling involves more than selecting courses: students need suitable lecture, tutorial and lab groups, staff need to track advising progress, and academic decisions depend on prerequisites and completed coursework. ClassRoyale aims to put those connected tasks in one place, reduce repeated manual coordination, and make current schedules and pending actions visible to students and staff. It is developed as an Advanced Computer Lab coursework project using the MERN stack.
 
 ## Code Style
 
@@ -27,13 +27,13 @@ Most modules use two-space indentation, single-quoted JavaScript strings and sem
 
 ## Screenshots
 
-Five real screenshots of the running development application, captured on 11 October 2026 using the seeded **Test Advising Student** account. These are stored in the repository, so they render on GitHub without external image hosting. Demo data and deadline state may differ after reseeding.
+Five screenshots of the running development application, refreshed on 11 October 2026 with ClassRoyale branding using a local read-only capture harness and the seeded **Test Advising Student** data. The harness blocks API writes and supplies the demo account session locally. These are stored in the repository, so they render on GitHub without external image hosting. Demo data and deadline state may differ after reseeding.
 
 ### 1. Sign in
 
 Students and staff enter their GUC email and password; password recovery starts from this page.
 
-![Batates sign-in page with GUC email and password fields](docs/screenshots/01-sign-in.jpg)
+![ClassRoyale sign-in page with GUC email and password fields](docs/screenshots/01-sign-in.jpg)
 
 ### 2. Student profile
 
@@ -81,7 +81,7 @@ The main stack is **MongoDB, Express, React and Node.js (MERN)**. Exact installe
 ### Project layout
 
 ```text
-Batates/
+ClassRoyale/
 ├── README.md
 ├── package.json                 # Workspace scripts
 ├── package-lock.json            # Dependency lockfile
@@ -201,8 +201,8 @@ export function hasSubmittedPreferences(preference) {
 1. Clone the repository and enter its directory:
 
    ```sh
-   git clone https://github.com/Advanced-Computer-Lab-2026/Batates.git
-   cd Batates
+   git clone https://github.com/Advanced-Computer-Lab-2026/Batates.git ClassRoyale
+   cd ClassRoyale
    ```
 
 2. Install both workspaces from the root using the committed lockfile:
@@ -220,7 +220,7 @@ export function hasSubmittedPreferences(preference) {
    Add the following configuration, replacing the placeholder secret and optional SMTP values:
 
    ```dotenv
-   MONGODB_URI=mongodb://127.0.0.1:27017/batates
+   MONGODB_URI=mongodb://127.0.0.1:27017/classroyale
    SESSION_SECRET=replace-with-the-generated-secret
    PORT=5000
    CLIENT_ORIGIN=http://localhost:5173
@@ -296,7 +296,7 @@ Vite's development proxy currently targets API port 5000. Changing `PORT` alone 
 
 ## API reference
 
-Development base URL: `http://localhost:5000`. Request/response bodies are JSON except transcript PDFs. Sign in first and keep the `batates.sid` session cookie; browser requests use `credentials: 'include'`. Use the API host consistently in Postman so its cookie jar can preserve the session. IDs in staff routes are MongoDB document IDs, not the formatted academic student ID.
+Development base URL: `http://localhost:5000`. Request/response bodies are JSON except transcript PDFs. Sign in first and keep the `classroyale.sid` session cookie; browser requests use `credentials: 'include'`. Use the API host consistently in Postman so its cookie jar can preserve the session. IDs in staff routes are MongoDB document IDs, not the formatted academic student ID.
 
 | Method and route | Access | Input / result |
 | --- | --- | --- |
@@ -346,7 +346,7 @@ const { wallet } = await response.json();
 console.log(wallet.balanceMinor / 100, wallet.currency);
 ```
 
-A wallet balance of `170000` minor units represents EGP 1,700.00; amounts are stored as whole piastres. For five-plus runnable API checks, import the [Postman collection](docs/postman/Batates.postman_collection.json).
+A wallet balance of `170000` minor units represents EGP 1,700.00; amounts are stored as whole piastres. For five-plus runnable API checks, import the [Postman collection](docs/postman/ClassRoyale.postman_collection.json).
 
 ## Tests
 
@@ -386,7 +386,7 @@ node --input-type=module -e "import assert from 'node:assert/strict'; import { i
 
 ### Postman API tests
 
-The rubric accepts Postman tests. Import [`docs/postman/Batates.postman_collection.json`](docs/postman/Batates.postman_collection.json), set `baseUrl` to `http://localhost:5000`, set `email` to the demo Advising Student and set `password` privately to the password used during seeding. Start the API, then run the collection **in order** with the cookie jar enabled. No SMTP or wallet seed is required; an empty wallet/history is a valid result. The collection signs in, makes read-only checks and logs out; it does not modify academic or financial records.
+The rubric accepts Postman tests. Import [`docs/postman/ClassRoyale.postman_collection.json`](docs/postman/ClassRoyale.postman_collection.json), set `baseUrl` to `http://localhost:5000`, set `email` to the demo Advising Student and set `password` privately to the password used during seeding. Start the API, then run the collection **in order** with the cookie jar enabled. No SMTP or wallet seed is required; an empty wallet/history is a valid result. The collection signs in, makes read-only checks and logs out; it does not modify academic or financial records.
 
 | Postman check | Expected result |
 | --- | --- |
@@ -402,9 +402,9 @@ The rubric accepts Postman tests. Import [`docs/postman/Batates.postman_collecti
 The collection contains actual `pm.test` assertions for these cases. On 11 October 2026 it was executed with **Newman**, the Postman collection runner: **9 requests and 18 assertions passed, with zero failures**. The [verification record](docs/TEST_RESULTS.md) includes the results. To repeat from PowerShell, set the demo password privately in the environment and run:
 
 ```powershell
-$env:BATATES_DEMO_PASSWORD = "your-seeded-demo-password"
-npx.cmd --yes newman run docs/postman/Batates.postman_collection.json --env-var "password=$env:BATATES_DEMO_PASSWORD"
-Remove-Item Env:BATATES_DEMO_PASSWORD
+$env:CLASSROYALE_DEMO_PASSWORD = "your-seeded-demo-password"
+npx.cmd --yes newman run docs/postman/ClassRoyale.postman_collection.json --env-var "password=$env:CLASSROYALE_DEMO_PASSWORD"
+Remove-Item Env:CLASSROYALE_DEMO_PASSWORD
 ```
 
 This downloads/runs Newman from npm without adding it to the project's dependencies. Save the Postman Runner report if the assessor specifically requires execution evidence from the Postman desktop interface; the verified Newman run executes the same collection assertions. The Node suite is an additional, separate test run.
@@ -437,7 +437,7 @@ Do not commit `server/.env`, real credentials, personal student records or gener
 
 ## Credits
 
-The project is maintained by the **Batates team** in the [Advanced Computer Lab 2026 repository](https://github.com/Advanced-Computer-Lab-2026/Batates). Git history records individual contributors. GUC and the course's scheduling/advising requirements provide the academic context. The README structure follows the template supplied with the coursework guidelines.
+The project is maintained by the **ClassRoyale team** in the [Advanced Computer Lab 2026 repository](https://github.com/Advanced-Computer-Lab-2026/Batates). Git history records individual contributors. GUC and the course's scheduling/advising requirements provide the academic context. The README structure follows the template supplied with the coursework guidelines.
 
 The following official references document technologies used in this repository and were consulted while checking this guide:
 
@@ -463,7 +463,7 @@ Direct dependency licenses were checked from installed package metadata during t
 | Nodemailer | MIT-0 |
 | Lucide React | ISC, with MIT notices for icons derived from Feather |
 
-Keep the applicable license/copyright notices when distributing third-party code. Transitive packages can carry additional terms; review the lockfile and bundled license files for the versions you distribute. These dependency licenses do not license Batates's own code. No Stripe package/integration is present, so the rubric's Stripe example is not claimed as a project dependency.
+Keep the applicable license/copyright notices when distributing third-party code. Transitive packages can carry additional terms; review the lockfile and bundled license files for the versions you distribute. These dependency licenses do not license ClassRoyale's own code. No Stripe package/integration is present, so the rubric's Stripe example is not claimed as a project dependency.
 
 ## Detailed implementation reference
 
@@ -484,7 +484,7 @@ $env:SEED_PASSWORD = "DevTestPass123!"
 npm.cmd run seed --workspace=server
 ```
 
-All seeded accounts use that password. The script creates active accounts for each role and one inactive student account. Passwords are stored as hashes. The script refuses to run when `NODE_ENV=production`; these fake accounts are for local development only. In Compass, refresh the `batates` database and open the `users` collection. Run the seed command again whenever you want to reset these accounts to the chosen test password.
+All seeded accounts use that password. The script creates active accounts for each role and one inactive student account. Passwords are stored as hashes. The script refuses to run when `NODE_ENV=production`; these fake accounts are for local development only. In Compass, refresh the `classroyale` database and open the `users` collection. Run the seed command again whenever you want to reset these accounts to the chosen test password.
 
 To add a separate demo cohort, first seed the standard test accounts, then run `npm.cmd run seed:demo-cohort --workspace=server`. This creates 6 normal students, 5 advising students, 4 Advisors, and 2 Administrators, with student IDs and three course-history records per student. Accounts use `demo.*` email addresses and share the standard test account password. Rerunning refreshes the demo names, passwords, and formatted student IDs without duplicating academic records. When an active Coordinator account exists, the Advisors are also added to the active advisor roster without sending email.
 

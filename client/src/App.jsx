@@ -582,9 +582,9 @@ export default function App() {
         <a
           className="wordmark"
           href="/"
-          aria-label="Batates home"
+          aria-label="ClassRoyale home"
         >
-          batates<span>.</span>
+          ClassRoyale<span>.</span>
         </a>
 
         {user ? (

@@ -81,7 +81,7 @@ router.post('/logout', (request, response, next) => {
   request.session.destroy((error) => {
     if (error) return next(error);
 
-    response.clearCookie('batates.sid', {
+    response.clearCookie('classroyale.sid', {
       path: '/',
       httpOnly: true,
       sameSite: 'lax',

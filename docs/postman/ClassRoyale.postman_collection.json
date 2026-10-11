@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "Batates API smoke tests",
+    "name": "ClassRoyale API smoke tests",
     "description": "Run in order against a development API. Set password privately to the seeded Advising Student password. Uses the Postman cookie jar. No SMTP calls or academic/financial mutations.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -69,7 +69,7 @@
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
               "pm.test('Correct demo owner and role', () => { const {user} = pm.response.json(); pm.expect(user.email).to.eql(pm.variables.get('email')); pm.expect(user.role).to.eql('advising_student'); });",
-              "pm.test('Session cookie issued', () => pm.expect(pm.response.headers.get('Set-Cookie')).to.include('batates.sid='));"
+              "pm.test('Session cookie issued', () => pm.expect(pm.response.headers.get('Set-Cookie')).to.include('classroyale.sid='));"
             ]
           }
         }

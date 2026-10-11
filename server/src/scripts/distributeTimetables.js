@@ -104,7 +104,7 @@ async function main() {
       weeklyMeetings: plans.reduce((sum, offering) => sum + offering.groups.reduce((n, g) => n + g.meetings.length, 0), 0),
       refreshedStudents: studentPlans.map(({ student }) => student.fullName), refreshedDrafts: draftPlans.length, histogram }, null, 2));
     if (!APPLY) return;
-    const backup = path.join(os.tmpdir(), `batates-timetables-${Date.now()}.json`);
+    const backup = path.join(os.tmpdir(), `classroyale-timetables-${Date.now()}.json`);
     await fs.writeFile(backup, JSON.stringify({ offerings, students, drafts }, null, 2));
     const session = await mongoose.startSession();
     try {

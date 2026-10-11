@@ -7,7 +7,7 @@ const demoNotifications = [
   {
     email: 'normal.student@student.guc.edu.eg',
     items: [
-      { title: 'Welcome to Batates', message: 'Your advising account is ready to use.', isRead: true },
+      { title: 'Welcome to ClassRoyale', message: 'Your advising account is ready to use.', isRead: true },
       { title: 'Schedule review pending', message: 'Your proposed schedule is waiting for advisor review.', isRead: false },
       { title: 'Profile details available', message: 'Your current academic profile is available to view.', isRead: false },
     ],
@@ -15,7 +15,7 @@ const demoNotifications = [
   {
     email: 'advising.student@student.guc.edu.eg',
     items: [
-      { title: 'Welcome to Batates', message: 'Your advising account is ready to use.', isRead: true },
+      { title: 'Welcome to ClassRoyale', message: 'Your advising account is ready to use.', isRead: true },
       { title: 'Advisor review requested', message: 'Your schedule is ready for an advising review.', isRead: false },
       { title: 'Profile details available', message: 'Your current academic profile is available to view.', isRead: false },
     ],
@@ -23,7 +23,7 @@ const demoNotifications = [
   {
     email: 'test.advisor@guc.edu.eg',
     items: [
-      { title: 'Welcome to Batates', message: 'Your advisor account is ready to use.', isRead: true },
+      { title: 'Welcome to ClassRoyale', message: 'Your advisor account is ready to use.', isRead: true },
       { title: 'Student schedule needs review', message: 'A student schedule is waiting for your review.', isRead: false },
       { title: 'Advising period update', message: 'Review your assigned advising activities.', isRead: false },
     ],
@@ -31,7 +31,7 @@ const demoNotifications = [
   {
     email: 'test.coordinator@guc.edu.eg',
     items: [
-      { title: 'Welcome to Batates', message: 'Your coordinator account is ready to use.', isRead: true },
+      { title: 'Welcome to ClassRoyale', message: 'Your coordinator account is ready to use.', isRead: true },
       { title: 'Schedule review pending', message: 'A schedule is waiting for coordinator follow-up.', isRead: false },
       { title: 'Advising period update', message: 'Review the current advising activity.', isRead: false },
     ],
@@ -39,7 +39,7 @@ const demoNotifications = [
   {
     email: 'test.administrator@guc.edu.eg',
     items: [
-      { title: 'Welcome to Batates', message: 'Your administrator account is ready to use.', isRead: true },
+      { title: 'Welcome to ClassRoyale', message: 'Your administrator account is ready to use.', isRead: true },
       { title: 'System activity update', message: 'There is new activity in the advising portal.', isRead: false },
       { title: 'Advising period update', message: 'Review the current advising activity.', isRead: false },
     ],

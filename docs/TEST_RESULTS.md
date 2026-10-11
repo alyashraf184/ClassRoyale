@@ -1,4 +1,4 @@
-# Batates documentation verification
+# ClassRoyale documentation verification
 
 Verified on **11 October 2026** against the local development checkout. This records completed checks; it is not a continuous-integration guarantee.
 
@@ -7,7 +7,7 @@ Verified on **11 October 2026** against the local development checkout. This rec
 | React production build | `npm run build` | Passed; Vite built 1,931 modules into `client/dist` |
 | Focused validation/planner tests | `node --test server/test/studentId.test.js server/test/workflowStatus.test.js server/test/courseCreditValidation.test.js server/test/courseOfferingGroupValidation.test.js server/test/timetableDistribution.test.js` | 23 passed, 0 failed |
 | Complete automated suite | `node --test --test-concurrency=1 server/test/*.test.js` | 197 passed, 0 failed, 0 skipped/cancelled; approximately 233 seconds |
-| Postman collection via Newman | `npx.cmd --yes newman run docs/postman/Batates.postman_collection.json --env-var "password=<seeded-demo-password>"` | 9 requests, 18 assertions, 0 failures; approximately 2.9 seconds |
+| Postman collection via Newman | `npx.cmd --yes newman run docs/postman/ClassRoyale.postman_collection.json --env-var "password=<seeded-demo-password>"` | 9 requests, 18 assertions, 0 failures; approximately 2.9 seconds |
 
 The complete suite used the repository's isolated temporary MongoDB database helper. Database-backed tests create/drop their own uniquely named test databases, rather than using the application's database name. The Newman run used the documented demo Advising Student account and the local API at `http://localhost:5000`; it changed only its authentication session.
 
