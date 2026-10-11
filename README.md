@@ -66,6 +66,26 @@ Student IDs use a two-digit cohort prefix from `01`, `04`, `07`, …, `70` (pref
 
 ## Project layout
 
+### Course import (requirement 128)
+
+Administrators can import the existing flat CSV template or upload an XLSX workbook containing
+`MET and DMET Curriculum` (a single-sheet course workbook also works). CSV exports of the curriculum
+sheet use the same section layout: split course codes, repeated headers, semester headings,
+`Total Hours`, and `Prerequisite 1`–`3`; `X` means no prerequisite. Credit hours accept every whole
+number from 2 to 12, including 3, 5, 7, 9 and 11, in imports and catalogue forms.
+
+For the curriculum layout, semester headings set the recommended semester and offering season
+(odd semesters Winter, even semesters Spring). CSEN sections map to MET, DMET sections to DMET,
+and common sections to MET. Courses default to core; HUMA and language courses use huma.
+Language sections accept values such as `2 Hours` and default to semester 1 and all seasons.
+Use the flat template to specify different metadata. Lecture/tutorial/lab hours are reference
+columns; the catalogue stores Total Hours rather than an offering slot allocation.
+
+The entire file is validated before upserting course codes. Placeholder codes, duplicates, invalid
+totals and prerequisite errors block every row. The supplied reference workbook contains these
+data issues and must be corrected before a successful import. Run
+`npm.cmd run test:course-import --workspace=server` for parser, model and HTTP import tests.
+
 - `client/` - React UI and Vite development server
 - `server/` - Express API and Mongoose connection setup
 - `server/.env` - private application and database configuration

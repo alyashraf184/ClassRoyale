@@ -23,10 +23,10 @@ test('catalogue credits and offering weekly slots', async (t) => {
     assert.equal('lectureSlots' in result.value, false);
   });
 
-  await t.test('rejects odd course credits', () => {
+  await t.test('accepts odd course credits', () => {
     const result = validateCourseFields({ ...baseCourse, creditHours: '5' });
-    assert.equal(result.isValid, false);
-    assert.match(result.fieldErrors.creditHours, /multiple of 2/);
+    assert.equal(result.isValid, true);
+    assert.equal(result.value.creditHours, 5);
   });
 
   await t.test('validates an offering against exactly one slot per two course credits', () => {
@@ -56,11 +56,12 @@ test('catalogue credits and offering weekly slots', async (t) => {
     assert.equal(valid.courses[0].creditHours, 2);
   });
 
-  await t.test('Mongoose enforces even whole course credits', async () => {
+  await t.test('Mongoose accepts odd whole credits and rejects fractions', async () => {
     const matching = new Course({ ...baseCourse, creditHours: 6 });
     await assert.doesNotReject(matching.validate());
 
-    const invalid = new Course({ ...baseCourse, creditHours: 5 });
+    await assert.doesNotReject(new Course({ ...baseCourse, creditHours: 5 }).validate());
+    const invalid = new Course({ ...baseCourse, creditHours: 5.5 });
     await assert.rejects(invalid.validate(), (error) => Boolean(error.errors.creditHours));
   });
 });

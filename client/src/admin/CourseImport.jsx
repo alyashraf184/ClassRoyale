@@ -3,7 +3,7 @@ import { useState } from 'react';
 const COLUMNS = [
   ['code', 'Course code, e.g. CSEN 102', true],
   ['name', 'Course name', true],
-  ['credit_hours', 'Even whole number from 2 to 12', true],
+  ['credit_hours', 'Whole number from 2 to 12, including odd values', true],
   ['course_type', 'core, elective or huma', true],
   ['faculty_major', 'MET or DMET', true],
   ['recommended_semester', 'Whole number 1 to 10', true],
@@ -40,18 +40,19 @@ export default function CourseImport({ onCancel, onImported, onSessionExpired })
   async function handleImport(event) {
     event.preventDefault();
     if (!file) {
-      setMessage('Choose a CSV file first.');
+      setMessage('Choose a CSV or XLSX file first.');
       return;
     }
     setIsImporting(true);
     setMessage('');
     setErrors([]);
     try {
+      const isWorkbook = /\.xlsx$/i.test(file.name);
       const response = await fetch('/api/courses/import', {
         method: 'POST',
-        headers: { 'Content-Type': 'text/csv' },
+        headers: { 'Content-Type': isWorkbook ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv' },
         credentials: 'include',
-        body: await file.text(),
+        body: isWorkbook ? await file.arrayBuffer() : await file.text(),
       });
       if (response.status === 401) return onSessionExpired();
       const result = await response.json();
@@ -71,7 +72,7 @@ export default function CourseImport({ onCancel, onImported, onSessionExpired })
   return (
     <div className="admin-panel">
       <div className="admin-panel-heading">
-        <h2>Import courses from CSV</h2>
+        <h2>Import courses from CSV or Excel</h2>
         <button className="text-button" type="button" onClick={onCancel}>
           Cancel and go back to courses
         </button>
@@ -80,6 +81,16 @@ export default function CourseImport({ onCancel, onImported, onSessionExpired })
       <p className="import-intro">
         Each row is one course. New course codes are created and existing codes are updated, so nothing is
         duplicated. If any row is invalid, nothing is imported until the file is corrected.
+      </p>
+      <p className="import-intro">
+        You can upload the MET and DMET Curriculum sheet directly as XLSX, or export it as CSV.
+        Split course codes, semester headings, Total Hours and Prerequisite 1–3 are supported;
+        X means no prerequisite. Semester headings determine the recommended semester and
+        Winter (odd semester) or Spring (even semester). CSEN sections use MET; DMET sections
+        use DMET; common sections use MET. Courses default to core, with HUMA and language
+        courses using huma. Language courses default to semester 1 and all seasons.
+        Use the flat template below to specify other values. Placeholder codes, duplicate courses
+        and invalid totals must be corrected before importing.
       </p>
 
       <div className="admin-table-wrap import-columns">
@@ -101,8 +112,8 @@ export default function CourseImport({ onCancel, onImported, onSessionExpired })
 
       <form className="admin-form import-form" onSubmit={handleImport}>
         <div className="admin-field">
-          <label htmlFor="course-csv">CSV file</label>
-          <input id="course-csv" type="file" accept=".csv,text/csv" onChange={chooseFile} />
+          <label htmlFor="course-csv">CSV or XLSX file</label>
+          <input id="course-csv" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={chooseFile} />
         </div>
         <div className="admin-form-actions">
           <button className="submit-button" type="submit" disabled={isImporting}>

@@ -312,7 +312,7 @@ export default function CoursesPage({ onSessionExpired }) {
             </div>
             <div className="admin-field">
               <label htmlFor="course-credits">Credit hours</label>
-              <input id="course-credits" type="number" min="2" max="12" step="2" value={form.creditHours}
+              <input id="course-credits" type="number" min="2" max="12" step="1" value={form.creditHours}
                 onChange={(e) => setField('creditHours', e.target.value)} />
               <small>Weekly lecture, tutorial and lab slots are assigned when creating an offering.</small>
               {fieldErrors.creditHours && <p className="field-error">{fieldErrors.creditHours}</p>}

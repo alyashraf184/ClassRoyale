@@ -7,6 +7,7 @@ import StandardScheduleTemplate from '../models/StandardScheduleTemplate.js';
 import ScheduleDraft from '../models/ScheduleDraft.js';
 import User from '../models/User.js';
 import { planCourseImport } from '../validation/courseImport.js';
+import { planCourseWorkbookImport } from '../validation/courseWorkbookImport.js';
 import { checkPrerequisites, checkSemesterOrder, validateCourseFields } from '../validation/courseValidation.js';
 
 const router = Router();
@@ -21,13 +22,17 @@ router.get('/', async (_request, response) => {
 });
 
 // Req 128: the file is validated as a whole first; nothing is written unless every row is valid.
-router.post('/import', express.text({ type: () => true, limit: '2mb' }), async (request, response) => {
-  if (typeof request.body !== 'string') {
-    return response.status(400).json({ error: 'Send the CSV file contents as plain text.' });
+router.post('/import',
+  express.raw({ type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', limit: '2mb' }),
+  express.text({ type: () => true, limit: '2mb' }), async (request, response) => {
+  if (typeof request.body !== 'string' && !Buffer.isBuffer(request.body)) {
+    return response.status(400).json({ error: 'Send CSV text or an XLSX workbook.' });
   }
 
   const existingCourses = await Course.find().select('code creditHours recommendedSemester prerequisites').lean();
-  const { errors, courses } = planCourseImport(request.body, existingCourses);
+  const { errors, courses } = Buffer.isBuffer(request.body)
+    ? await planCourseWorkbookImport(request.body, existingCourses)
+    : planCourseImport(request.body, existingCourses);
   if (errors.length) {
     return response.status(400).json({
       error: 'The file was not imported. Fix the problems below and upload it again.',
