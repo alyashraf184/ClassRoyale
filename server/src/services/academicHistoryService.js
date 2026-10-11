@@ -15,8 +15,6 @@ export const GPA_DECIMALS = 2;
 // free-text studentProfile.major. This is the single place that links the two. Keys are
 // compared lower-cased and trimmed; an unlisted major has no program, so no remaining list.
 export const MAJOR_TO_FACULTY = {
-  'computer science': 'MET',
-  cs: 'MET',
   met: 'MET',
   dmet: 'DMET',
 };
@@ -47,7 +45,7 @@ export async function buildAcademicHistory(studentId) {
   if (!mongoose.isValidObjectId(studentId)) return null;
   const student = await User.findOne({ _id: studentId, role: 'advising_student' })
     .select('fullName email studentProfile.studentId studentProfile.major studentProfile.currentSemester studentProfile.assignedAdvisor')
-    .populate({ path: 'studentProfile.assignedAdvisor', select: 'fullName email' }).lean();
+    .populate({ path: 'studentProfile.assignedAdvisor', select: 'fullName email isActive' }).lean();
   if (!student) return null;
   const profile = student.studentProfile ?? {};
 
@@ -106,7 +104,7 @@ export async function buildAcademicHistory(studentId) {
       studentId: profile.studentId ?? null,
       major: profile.major ?? null,
       currentSemester: profile.currentSemester ?? null,
-      assignedAdvisor: profile.assignedAdvisor ? {
+      assignedAdvisor: profile.assignedAdvisor?.isActive ? {
         fullName: profile.assignedAdvisor.fullName,
         email: profile.assignedAdvisor.email,
       } : null,

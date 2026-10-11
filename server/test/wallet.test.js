@@ -5,6 +5,7 @@ import test from 'node:test';
 import express from 'express';
 import session from 'express-session';
 import mongoose from 'mongoose';
+import { connectToTestDatabase, dropTestDatabase } from './mongoTestDatabase.js';
 import User from '../src/models/User.js';
 import AdvisorMembership from '../src/models/AdvisorMembership.js';
 import WalletTransaction from '../src/models/WalletTransaction.js';
@@ -63,10 +64,10 @@ test('requirement 89: wallet posts are validated', async (t) => {
 });
 
 test('requirement 89: Advising Students view their wallet balance and transaction history', async (t) => {
-  const databaseName = `batates_req89_test_${randomUUID().replaceAll('-', '')}`;
+  const databaseName = `bt_${randomUUID().replaceAll('-', '')}`;
   let server;
   try {
-    await mongoose.connect(`mongodb://127.0.0.1:27017/${databaseName}`, { serverSelectionTimeoutMS: 5000 });
+    await connectToTestDatabase(databaseName);
     await Promise.all([User.init(), AdvisorMembership.init(), WalletTransaction.init()]);
     const create = (name, role, extra = {}) => User.create({
       fullName: name, email: `${name.toLowerCase().replaceAll(' ', '.')}@guc.edu.eg`, passwordHash: 'private', role, ...extra,
@@ -76,7 +77,7 @@ test('requirement 89: Advising Students view their wallet balance and transactio
     const admin = await create('Admin', 'administrator');
     const normal = await create('Normal Student', 'normal_student');
     await AdvisorMembership.create({ advisor: advisor._id, status: 'active' });
-    const own = await create('Alpha Student', 'advising_student', { studentProfile: { studentId: '64-12345', scheduleStatus: 'PRIVATE-STATUS' } });
+    const own = await create('Alpha Student', 'advising_student', { studentProfile: { studentId: '64-12345', scheduleStatus: 'Draft' } });
     const other = await create('Beta Student', 'advising_student');
     const busy = await create('Gamma Student', 'advising_student');
     const inactiveStudent = await create('Inactive Student', 'advising_student', { isActive: false });
@@ -276,11 +277,6 @@ test('requirement 89: Advising Students view their wallet balance and transactio
     });
   } finally {
     if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-    if (mongoose.connection.readyState === 1) {
-      assert.equal(mongoose.connection.name, databaseName);
-      assert.match(databaseName, /^batates_req89_test_[a-f0-9]{32}$/);
-      await mongoose.connection.dropDatabase();
-    }
-    await mongoose.disconnect();
+    await dropTestDatabase(databaseName);
   }
 });

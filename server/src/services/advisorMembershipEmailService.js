@@ -10,8 +10,8 @@ export function membershipHistoryEntry(advisor, action, coordinatorId, performed
 }
 
 export async function sendAdvisorMembershipEmail(entry, transport = createMailTransport()) {
-  const recipient = process.env.NODE_ENV !== 'production' && process.env.ADVISOR_EMAIL_TEST_RECIPIENT
-    ? process.env.ADVISOR_EMAIL_TEST_RECIPIENT : entry.email.recipient;
+  const recipient = process.env.NODE_ENV !== 'production' && process.env.OTP_TEST_RECIPIENT
+    ? process.env.OTP_TEST_RECIPIENT : entry.email.recipient;
   const added = entry.action === 'added';
   const changedAt = new Intl.DateTimeFormat('en-GB', {
     dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Cairo',
@@ -22,8 +22,8 @@ export async function sendAdvisorMembershipEmail(entry, transport = createMailTr
     messageId: `<advisor-membership-${entry._id}@batates.local>`,
     subject: added ? 'You have been added to the GUC advising system' : 'You have been removed from the GUC advising system',
     text: `Hello ${entry.email.fullName},\n\nYou have been ${added ? 'added to' : 'removed from'} the GUC advising system by a Coordinator on ${changedAt} (Cairo time).\n\n${added
-      ? 'You can participate in advising using your existing GUC account.'
-      : 'Your active advising access has ended. Your account and previous advising actions have been preserved.'}\n\nIf you have questions about this change, please contact your Coordinator.\n\nGUC Advising — Batates`,
+      ? 'You can participate in advising using your existing GUC account. Your account has been changed to the Advisor role. Students reassigned since your removal will stay with their current Advisor.'
+      : 'Your account remains active as a Teaching Assistant, and you can continue signing in with your existing credentials. Your currently assigned students have been unassigned; their schedules and previous advising actions have been preserved. If you are added as an Advisor again, students who have not been assigned another Advisor may be reassigned to you automatically.'}\n\nIf you have questions about this change, please contact your Coordinator.\n\nGUC Advising — Batates`,
   });
   if (result.rejected?.length || (Array.isArray(result.accepted) && !result.accepted.length)) {
     throw new Error('The mail server rejected the recipient.');

@@ -5,6 +5,7 @@ import test from 'node:test';
 import express from 'express';
 import session from 'express-session';
 import mongoose from 'mongoose';
+import { connectToTestDatabase, dropTestDatabase } from './mongoTestDatabase.js';
 import User from '../src/models/User.js';
 import Course from '../src/models/Course.js';
 import Term from '../src/models/Term.js';
@@ -143,10 +144,10 @@ test('requirement 57: preference validation rules', async (t) => {
 });
 
 test('requirement 57: Advising Students submit and update scheduling preferences', async (t) => {
-  const databaseName = `batates_req57_test_${randomUUID().replaceAll('-', '')}`;
+  const databaseName = `bt_${randomUUID().replaceAll('-', '')}`;
   let server;
   try {
-    await mongoose.connect(`mongodb://127.0.0.1:27017/${databaseName}`, { serverSelectionTimeoutMS: 5000 });
+    await connectToTestDatabase(databaseName);
     await Promise.all([User.init(), Course.init(), Term.init(), CourseOffering.init(), AdvisorMembership.init(), SchedulingPreference.init()]);
     const create = (name, role, extra = {}) => User.create({
       fullName: name, email: `${name.toLowerCase().replaceAll(' ', '.')}@guc.edu.eg`, passwordHash: 'private', role, ...extra,
@@ -157,7 +158,7 @@ test('requirement 57: Advising Students submit and update scheduling preferences
     const normal = await create('Normal Student', 'normal_student', { studentProfile: { studentId: '64-99999' } });
     await AdvisorMembership.create({ advisor: advisor._id, status: 'active' });
     const own = await create('Alpha Student', 'advising_student', { studentProfile: {
-      studentId: '64-12345', major: 'Computer Science', assignedAdvisor: advisor._id, scheduleStatus: 'Advisor review required', blockingStep: 'Advisor review',
+      studentId: '64-12345', major: 'MET', assignedAdvisor: advisor._id, scheduleStatus: 'Processed', blockingStep: 'Advisor review',
       processedSchedule: { processedAt: new Date('2026-09-01'), groupNumber: 'G1', courses: [{ courseCode: 'CSEN 301', creditHours: 6 }] },
     } });
     const other = await create('Beta Student', 'advising_student', { studentProfile: { studentId: '64-23456' } });
@@ -396,11 +397,6 @@ test('requirement 57: Advising Students submit and update scheduling preferences
     });
   } finally {
     if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-    if (mongoose.connection.readyState === 1) {
-      assert.equal(mongoose.connection.name, databaseName);
-      assert.match(databaseName, /^batates_req57_test_[a-f0-9]{32}$/);
-      await mongoose.connection.dropDatabase();
-    }
-    await mongoose.disconnect();
+    await dropTestDatabase(databaseName);
   }
 });

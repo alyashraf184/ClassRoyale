@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../config/loadEnvironment.js';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import { getWalletSummary, postWalletTransaction } from '../services/walletService.js';

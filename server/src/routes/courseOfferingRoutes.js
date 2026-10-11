@@ -1,8 +1,14 @@
 import express from 'express';
 const router = express.Router();
 import CourseOffering from '../models/CourseOffering.js';
-import Course from '../models/Course.js';
+import Course, { COURSE_FACULTIES } from '../models/Course.js';
 import Term from '../models/Term.js';
+
+function hasValidEligibleMajors(majors) {
+    return Array.isArray(majors)
+        && majors.length > 0
+        && majors.every((major) => COURSE_FACULTIES.includes(major));
+}
 
 // Helper function to calculate remaining capacity
 const addRemainingCapacity = (offering) => {
@@ -18,6 +24,10 @@ const addRemainingCapacity = (offering) => {
 router.post('/', async (req, res) => {
     try {
         const { course, term, instructors, eligibleMajors, eligibleSemesters, groups } = req.body;
+
+        if (!hasValidEligibleMajors(eligibleMajors)) {
+            return res.status(400).json({ error: 'Eligible majors must include MET, DMET, or both.' });
+        }
         
         // Validate that the course and term exist
         const courseExists = await Course.findById(course);
@@ -62,6 +72,9 @@ router.put('/:id', async (req, res) => {
         const offering = await CourseOffering.findById(req.params.id);
 
         if (!offering) return res.status(404).json({ error: 'Offering not found' });
+        if (otherUpdates.eligibleMajors !== undefined && !hasValidEligibleMajors(otherUpdates.eligibleMajors)) {
+            return res.status(400).json({ error: 'Eligible majors must include MET, DMET, or both.' });
+        }
 
         // Handle group updates specifically to check capacity rules
         if (groups) {

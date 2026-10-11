@@ -1026,30 +1026,25 @@ export default function App() {
                       </dd>
                     </div>
 
-                    {profile.role === 'advising_student' && profile.assignedAdvisor ? (
+                    {profile.role === 'advising_student' && (
                       <>
                         <div>
                           <dt>Advisor name</dt>
-                          <dd>{profile.assignedAdvisor.fullName}</dd>
+                          <dd>{profile.assignedAdvisor?.fullName || 'Not assigned'}</dd>
                         </div>
                         <div>
                           <dt>Advisor GUC email</dt>
                           <dd>
-                            <a className="profile-advisor-email" href={`mailto:${profile.assignedAdvisor.email}`}>
-                              {profile.assignedAdvisor.email}
-                            </a>
+                            {profile.assignedAdvisor?.email
+                              ? (
+                                <a className="profile-advisor-email" href={`mailto:${profile.assignedAdvisor.email}`}>
+                                  {profile.assignedAdvisor.email}
+                                </a>
+                              )
+                              : 'Not applicable'}
                           </dd>
                         </div>
                       </>
-                    ) : (
-                      <div>
-                        <dt>Assigned advisor</dt>
-                        <dd>
-                          {profile.assignedAdvisor
-                            ? `${profile.assignedAdvisor.fullName} · ${profile.assignedAdvisor.email}`
-                            : 'No advisor assigned yet'}
-                        </dd>
-                      </div>
                     )}
 
                     <div>

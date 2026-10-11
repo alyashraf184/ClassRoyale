@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../config/loadEnvironment.js';
 import mongoose from 'mongoose';
 import Notification from '../models/Notification.js';
 import User from '../models/User.js';

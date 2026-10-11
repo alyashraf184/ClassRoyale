@@ -5,19 +5,22 @@ import test from 'node:test';
 import express from 'express';
 import session from 'express-session';
 import mongoose from 'mongoose';
+import { connectToTestDatabase, dropTestDatabase } from './mongoTestDatabase.js';
 import User from '../src/models/User.js';
 import Course from '../src/models/Course.js';
 import Term from '../src/models/Term.js';
 import AdvisorMembership from '../src/models/AdvisorMembership.js';
 import AcademicRecord from '../src/models/AcademicRecord.js';
+import CourseOffering from '../src/models/CourseOffering.js';
+import StandardScheduleTemplate from '../src/models/StandardScheduleTemplate.js';
 import academicHistoryRouter from '../src/routes/academicHistoryRoutes.js';
 
 test('requirement 54: academic history for advising students, Advisors and Coordinators', async (t) => {
-  const databaseName = `batates_req54_test_${randomUUID().replaceAll('-', '')}`;
+  const databaseName = `bt_${randomUUID().replaceAll('-', '')}`;
   let server;
   try {
-    await mongoose.connect(`mongodb://127.0.0.1:27017/${databaseName}`, { serverSelectionTimeoutMS: 5000 });
-    await Promise.all([User.init(), Course.init(), Term.init(), AdvisorMembership.init(), AcademicRecord.init()]);
+    await connectToTestDatabase(databaseName);
+    await Promise.all([User.init(), Course.init(), Term.init(), AdvisorMembership.init(), AcademicRecord.init(), StandardScheduleTemplate.init()]);
     const create = (name, role, extra = {}) => User.create({
       fullName: name, email: `${name.toLowerCase().replaceAll(' ', '.')}@guc.edu.eg`, passwordHash: 'private', role, ...extra,
     });
@@ -26,17 +29,16 @@ test('requirement 54: academic history for advising students, Advisors and Coord
     const removed = await create('Removed Advisor', 'advisor');
     const coordinator = await create('Coordinator', 'coordinator');
     const admin = await create('Admin', 'administrator');
-    const normal = await create('Normal Student', 'normal_student', { studentProfile: { studentId: '64-99999', major: 'Computer Science' } });
+    const normal = await create('Normal Student', 'normal_student', { studentProfile: { studentId: '64-99999', major: 'MET' } });
     await AdvisorMembership.create([
       { advisor: advisor._id, status: 'active' }, { advisor: otherAdvisor._id, status: 'active' },
       { advisor: removed._id, status: 'removed' },
     ]);
     const own = await create('Alpha Student', 'advising_student', { studentProfile: {
-      studentId: '64-12345', major: 'Computer Science', currentSemester: 'Semester 5', assignedAdvisor: advisor._id,
-      academicStanding: 'PRIVATE-STANDING', scheduleStatus: 'PRIVATE-STATUS',
+      studentId: '64-12345', major: 'MET', currentSemester: 'Semester 5', assignedAdvisor: advisor._id,
+      academicStanding: 'PRIVATE-STANDING', scheduleStatus: 'Draft',
     } });
     const empty = await create('Beta Student', 'advising_student', { studentProfile: { studentId: '64-23456', major: 'DMET' } });
-    const unknownMajor = await create('Gamma Student', 'advising_student', { studentProfile: { major: 'Pharmacy' } });
     const incomplete = await create('Missing Profile Student', 'advising_student');
     const inactiveStudent = await create('Inactive Student', 'advising_student', { isActive: false, studentProfile: { major: 'MET' } });
 
@@ -110,7 +112,7 @@ test('requirement 54: academic history for advising students, Advisors and Coord
     });
 
     await t.test('active Advisors and Coordinators may open any advising student; everyone else is refused', async () => {
-      for (const target of [own, empty, unknownMajor, incomplete, inactiveStudent]) {
+      for (const target of [own, empty, incomplete, inactiveStudent]) {
         for (const viewer of [advisor, otherAdvisor, coordinator]) {
           const result = await history(target, await cookieFor(viewer));
           assert.equal(result.status, 200);
@@ -133,7 +135,7 @@ test('requirement 54: academic history for advising students, Advisors and Coord
     await t.test('header shows the advisor, major, GPA, completed hours and current semester', async () => {
       const { student, summary, programFaculty } = (await history(own)).body.academicHistory;
       assert.deepEqual(student, {
-        id: String(own._id), fullName: 'Alpha Student', email: own.email, studentId: '64-12345', major: 'Computer Science',
+        id: String(own._id), fullName: 'Alpha Student', email: own.email, studentId: '64-12345', major: 'MET',
         currentSemester: 'Semester 5', assignedAdvisor: { fullName: advisor.fullName, email: advisor.email },
       });
       assert.equal(programFaculty, 'MET');
@@ -177,14 +179,20 @@ test('requirement 54: academic history for advising students, Advisors and Coord
       assert.deepEqual(result.remaining.map((row) => row.code), ['DMET 101']);
     });
 
-    await t.test('missing profile data is null and an unmapped major has no remaining list', async () => {
+    await t.test('missing profile data has no remaining-program list and only MET/DMET majors validate', async () => {
       const missing = (await history(incomplete)).body.academicHistory;
       for (const key of ['studentId', 'major', 'currentSemester', 'assignedAdvisor']) assert.equal(missing.student[key], null);
-      for (const target of [incomplete, unknownMajor]) {
-        const result = (await history(target)).body.academicHistory;
-        assert.equal(result.programFaculty, null);
-        assert.deepEqual(result.remaining, []);
-      }
+      assert.equal(missing.programFaculty, null);
+      assert.deepEqual(missing.remaining, []);
+      await assert.rejects(create('Unsupported Major', 'advising_student', { studentProfile: { major: 'Engineering' } }));
+      const invalidTemplate = new StandardScheduleTemplate({
+        term: new mongoose.Types.ObjectId(), major: 'Engineering', semester: 1, studyGroup: '1',
+      });
+      await assert.rejects(invalidTemplate.validate());
+      const invalidOffering = new CourseOffering({
+        course: new mongoose.Types.ObjectId(), term: new mongoose.Types.ObjectId(), eligibleMajors: ['Engineering'],
+      });
+      await assert.rejects(invalidOffering.validate(), (error) => Boolean(error.errors['eligibleMajors.0']));
       assert.equal((await history(inactiveStudent)).body.academicHistory.summary.completedHours, 2);
     });
 
@@ -222,11 +230,6 @@ test('requirement 54: academic history for advising students, Advisors and Coord
     });
   } finally {
     if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-    if (mongoose.connection.readyState === 1) {
-      assert.equal(mongoose.connection.name, databaseName);
-      assert.match(databaseName, /^batates_req54_test_[a-f0-9]{32}$/);
-      await mongoose.connection.dropDatabase();
-    }
-    await mongoose.disconnect();
+    await dropTestDatabase(databaseName);
   }
 });

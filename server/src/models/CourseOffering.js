@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { STUDENT_MAJORS } from '../utils/majors.js';
 
 const groupSchema = new mongoose.Schema({
     type: { 
@@ -27,7 +28,7 @@ const courseOfferingSchema = new mongoose.Schema({
         required: true 
     },
     instructors: [{ type: String }], 
-    eligibleMajors: [{ type: String }], 
+    eligibleMajors: [{ type: String, enum: STUDENT_MAJORS }],
     eligibleSemesters: [{ type: Number }], 
     isPublished: { 
         type: Boolean, 

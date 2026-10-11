@@ -5,6 +5,7 @@ import test from 'node:test';
 import express from 'express';
 import session from 'express-session';
 import mongoose from 'mongoose';
+import { connectToTestDatabase, dropTestDatabase } from './mongoTestDatabase.js';
 import User from '../src/models/User.js';
 import Course from '../src/models/Course.js';
 import Term from '../src/models/Term.js';
@@ -14,10 +15,10 @@ import academicHistoryRouter from '../src/routes/academicHistoryRoutes.js';
 import { academicYearFor } from '../src/services/academicHistoryService.js';
 
 test('requirement 55: transcripts per attended academic year', async (t) => {
-  const databaseName = `batates_req55_test_${randomUUID().replaceAll('-', '')}`;
+  const databaseName = `bt_${randomUUID().replaceAll('-', '')}`;
   let server;
   try {
-    await mongoose.connect(`mongodb://127.0.0.1:27017/${databaseName}`, { serverSelectionTimeoutMS: 5000 });
+    await connectToTestDatabase(databaseName);
     await Promise.all([User.init(), Course.init(), Term.init(), AdvisorMembership.init(), AcademicRecord.init()]);
     const create = (name, role, extra = {}) => User.create({
       fullName: name, email: `${name.toLowerCase().replaceAll(' ', '.')}@guc.edu.eg`, passwordHash: 'private', role, ...extra,
@@ -27,14 +28,14 @@ test('requirement 55: transcripts per attended academic year', async (t) => {
     const removed = await create('Removed Advisor', 'advisor');
     const coordinator = await create('Coordinator', 'coordinator');
     const admin = await create('Admin', 'administrator');
-    const normal = await create('Normal Student', 'normal_student', { studentProfile: { studentId: '64-99999', major: 'Computer Science' } });
+    const normal = await create('Normal Student', 'normal_student', { studentProfile: { studentId: '64-99999', major: 'MET' } });
     await AdvisorMembership.create([
       { advisor: advisor._id, status: 'active' }, { advisor: otherAdvisor._id, status: 'active' },
       { advisor: removed._id, status: 'removed' },
     ]);
     const own = await create('Alpha Student', 'advising_student', { studentProfile: {
-      studentId: '64-12345', major: 'Computer Science', currentSemester: 'Semester 5', assignedAdvisor: advisor._id,
-      academicStanding: 'PRIVATE-STANDING', scheduleStatus: 'PRIVATE-STATUS',
+      studentId: '64-12345', major: 'MET', currentSemester: 'Semester 5', assignedAdvisor: advisor._id,
+      academicStanding: 'PRIVATE-STANDING', scheduleStatus: 'Draft',
     } });
     const empty = await create('Beta Student', 'advising_student', { studentProfile: { studentId: '64-23456', major: 'DMET' } });
     const incomplete = await create('Missing Profile Student', 'advising_student');
@@ -163,7 +164,7 @@ test('requirement 55: transcripts per attended academic year', async (t) => {
 
     await t.test('a transcript groups Winter, Spring and Summer with makeup sections only where present', async () => {
       const result = (await transcript(own, '2025-2026')).body.transcript;
-      assert.deepEqual(result.student, { fullName: 'Alpha Student', studentId: '64-12345', major: 'Computer Science' });
+      assert.deepEqual(result.student, { fullName: 'Alpha Student', studentId: '64-12345', major: 'MET' });
       assert.equal(result.academicYear, '2025-2026');
       assert.deepEqual(result.seasons.map((season) => [season.season, season.termName]), [['Winter', 'Winter 2025'], ['Spring', 'Spring 2026'], ['Summer', 'Summer 2026']]);
       const [winter, spring, summer] = result.seasons;
@@ -265,11 +266,6 @@ test('requirement 55: transcripts per attended academic year', async (t) => {
     });
   } finally {
     if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-    if (mongoose.connection.readyState === 1) {
-      assert.equal(mongoose.connection.name, databaseName);
-      assert.match(databaseName, /^batates_req55_test_[a-f0-9]{32}$/);
-      await mongoose.connection.dropDatabase();
-    }
-    await mongoose.disconnect();
+    await dropTestDatabase(databaseName);
   }
 });

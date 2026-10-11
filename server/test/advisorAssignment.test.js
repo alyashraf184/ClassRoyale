@@ -5,16 +5,17 @@ import test from 'node:test';
 import express from 'express';
 import session from 'express-session';
 import mongoose from 'mongoose';
+import { connectToTestDatabase, dropTestDatabase } from './mongoTestDatabase.js';
 import User from '../src/models/User.js';
 import AdvisorMembership from '../src/models/AdvisorMembership.js';
 import studentRouter from '../src/routes/studentDirectoryRoutes.js';
 import profileRouter from '../src/routes/profileRoutes.js';
 
 test('requirements 14–15: assignment, preserved student work and own advisor details', async (t) => {
-  const databaseName = `batates_req14_test_${randomUUID().replaceAll('-', '')}`;
+  const databaseName = `bt_${randomUUID().replaceAll('-', '')}`;
   let server;
   try {
-    await mongoose.connect(`mongodb://127.0.0.1:27017/${databaseName}`, { serverSelectionTimeoutMS: 5000 });
+    await connectToTestDatabase(databaseName);
     await Promise.all([User.init(), AdvisorMembership.init()]);
     const makeUser = (fullName, role, extra = {}) => ({ fullName, role, email: `${fullName.replaceAll(' ', '.')}@guc.edu.eg`, passwordHash: 'preserved', ...extra });
     const [coordinator, admin, first, second, removed, inactive, outsider, student, normal, inactiveCoordinator] = await User.create([
@@ -175,13 +176,33 @@ test('requirements 14–15: assignment, preserved student work and own advisor d
       assert.equal(saved.advisorAssignmentHistory[0].previousAdvisor.email, removed.email);
       assert.equal(saved.studentProfile.scheduleStatus, 'Processed');
     });
+    await t.test('requirement 16: Administrators can deactivate and reactivate accounts without deleting student history', async () => {
+      const statusPath = `/api/students/${student._id}/status`;
+      const adminCookie = await cookieFor(admin);
+      assert.equal((await request(statusPath, { body: { isActive: false } })).status, 403);
+      assert.equal((await request('/api/students/bad/status', { body: { isActive: false }, auth: adminCookie })).status, 400);
+      assert.equal((await request(statusPath, { body: { isActive: 'false' }, auth: adminCookie })).status, 400);
+      assert.equal((await request(`/api/students/${first._id}/status`, { body: { isActive: false }, auth: adminCookie })).status, 404);
+
+      const deactivated = await request(statusPath, { body: { isActive: false }, auth: adminCookie });
+      assert.equal(deactivated.status, 200);
+      assert.equal(deactivated.body.student.isActive, false);
+      const inactiveStudent = await User.findById(student._id).lean();
+      assert.equal(inactiveStudent.studentProfile.scheduleStatus, 'Draft');
+      assert.equal(inactiveStudent.studentProfile.processedSchedule.groupNumber, 'G1');
+      assert.equal(inactiveStudent.advisorAssignmentHistory.length, 4);
+      for (const [index, record] of preservedRecords.entries()) {
+        assert.deepEqual(await mongoose.connection.db.collection(preservedCollections[index]).findOne({ _id: record._id }), record);
+      }
+      assert.equal((await request('/api/profile/me', { auth: await cookieFor(student) })).status, 401);
+
+      const reactivated = await request(statusPath, { body: { isActive: true }, auth: adminCookie });
+      assert.equal(reactivated.status, 200);
+      assert.equal(reactivated.body.student.isActive, true);
+      assert.equal((await request('/api/profile/me', { auth: await cookieFor(student) })).status, 200);
+    });
   } finally {
     if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-    if (mongoose.connection.readyState === 1) {
-      assert.equal(mongoose.connection.name, databaseName);
-      assert.match(databaseName, /^batates_req14_test_[a-f0-9]{32}$/);
-      await mongoose.connection.dropDatabase();
-    }
-    await mongoose.disconnect();
+    await dropTestDatabase(databaseName);
   }
 });

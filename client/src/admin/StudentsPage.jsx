@@ -1,16 +1,44 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Filter } from 'lucide-react';
 import StudentSchedulePage from '../StudentSchedulePage.jsx';
 import StudentAdvisorAssignment from './StudentAdvisorAssignment.jsx';
 import AcademicHistoryView from '../academic/AcademicHistoryView.jsx';
 import StudentPreferencesPanel from '../preferences/StudentPreferencesPanel.jsx';
 import MandatoryCandidatesPanel from '../academic/MandatoryCandidatesPanel.jsx';
 
+function formatLastUpdated(value) {
+  if (!value) return '-';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '-' : date.toLocaleString();
+}
+
 export default function StudentsPage({ onSessionExpired, userRole }) {
   const [students, setStudents] = useState([]);
   const [search, setSearch] = useState('');
-  const [studentType, setStudentType] = useState('');
-  const [semester, setSemester] = useState('');
-  const [accountStatus, setAccountStatus] = useState('');
+  const [filters, setFilters] = useState({
+    studentType: '',
+    advisor: '',
+    major: '',
+    semester: '',
+    academicStanding: '',
+    workflowStatus: '',
+    blockingStep: '',
+    accountStatus: '',
+  });
+  const [filterOptions, setFilterOptions] = useState({
+    studentTypes: ['Normal Student', 'Advising Student'],
+    advisors: [],
+    majors: [],
+    semesters: Array.from({ length: 10 }, (_, index) => `Semester ${index + 1}`),
+    academicStandings: [],
+    workflowStatuses: [],
+    blockingSteps: [],
+    accountStatuses: [
+      { value: 'active', label: 'Active' },
+      { value: 'inactive', label: 'Inactive' },
+    ],
+  });
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -18,8 +46,14 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   const [preferencesStudentId, setPreferencesStudentId] = useState(null);
   const [candidatesStudentId, setCandidatesStudentId] = useState(null);
   const [scheduleStudentId, setScheduleStudentId] = useState(null);
+  const [openingStudentId, setOpeningStudentId] = useState(null);
+  const [updatingAccountStudentId, setUpdatingAccountStudentId] = useState(null);
+  const [accountStatusMessage, setAccountStatusMessage] = useState('');
+  const latestStudentRequest = useRef(0);
 
   async function loadStudents() {
+    const requestId = latestStudentRequest.current + 1;
+    latestStudentRequest.current = requestId;
     setLoading(true);
     setError('');
 
@@ -29,16 +63,8 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
       params.set('search', search.trim());
     }
 
-    if (studentType) {
-      params.set('studentType', studentType);
-    }
-
-    if (semester) {
-      params.set('semester', semester);
-    }
-
-    if (accountStatus) {
-      params.set('accountStatus', accountStatus);
+    for (const [key, value] of Object.entries(filters)) {
+      if (value) params.set(key, value);
     }
 
     try {
@@ -51,6 +77,8 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
 
       const result = await response.json();
 
+      if (requestId !== latestStudentRequest.current) return;
+
       if (response.status === 401) {
         onSessionExpired();
         return;
@@ -62,14 +90,19 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
 
       setStudents(result.students);
     } catch {
-      setError('Unable to load the student directory.');
+      if (requestId === latestStudentRequest.current) {
+        setError('Unable to load the student directory.');
+      }
     } finally {
-      setLoading(false);
+      if (requestId === latestStudentRequest.current) {
+        setLoading(false);
+      }
     }
   }
 
   async function openStudent(id) {
     setError('');
+    setOpeningStudentId(id);
 
     try {
       const response = await fetch(`/api/students/${id}`, {
@@ -90,12 +123,95 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
       setSelectedStudent(result.student);
     } catch {
       setError('Unable to load student details.');
+    } finally {
+      setOpeningStudentId(null);
+    }
+  }
+
+  async function updateAccountStatus(student) {
+    const isActive = !student.isActive;
+    if (!isActive && !window.confirm(
+      `Deactivate ${student.fullName}'s account? They will no longer be able to log in. Their academic, scheduling, and audit history will be kept.`
+    )) {
+      return;
+    }
+
+    setError('');
+    setAccountStatusMessage('');
+    setUpdatingAccountStudentId(student.id);
+    try {
+      const response = await fetch(`/api/students/${encodeURIComponent(student.id)}/status`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive }),
+      });
+      const result = await response.json();
+
+      if (response.status === 401) {
+        onSessionExpired();
+        return;
+      }
+      if (!response.ok) {
+        throw new Error(result.error || `Unable to ${isActive ? 'activate' : 'deactivate'} this account.`);
+      }
+
+      setStudents((current) => current
+        .filter((entry) => (
+          filters.accountStatus === 'active' ? isActive
+            : filters.accountStatus === 'inactive' ? !isActive
+              : true
+        ))
+        .map((entry) => entry.id === student.id ? { ...entry, isActive: result.student.isActive } : entry));
+      setSelectedStudent((current) => current?.id === student.id
+        ? { ...current, isActive: result.student.isActive }
+        : current);
+      setAccountStatusMessage(result.message);
+    } catch (statusError) {
+      setError(statusError.message || 'Unable to update account status.');
+    } finally {
+      setUpdatingAccountStudentId(null);
     }
   }
 
   useEffect(() => {
-    loadStudents();
-  }, []);
+    const timeout = setTimeout(() => {
+      loadStudents();
+    }, search.trim() ? 250 : 0);
+
+    return () => clearTimeout(timeout);
+  }, [search, filters]);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/students/filter-options', { credentials: 'include' })
+      .then(async (response) => {
+        const result = await response.json();
+        if (response.status === 401) {
+          onSessionExpired();
+          return null;
+        }
+        if (!response.ok) {
+          throw new Error(result.error || 'Unable to load filter options.');
+        }
+        return result;
+      })
+      .then((result) => {
+        if (active && result) setFilterOptions(result);
+      })
+      .catch(() => {
+        if (active) setError('Unable to load student filter options.');
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [onSessionExpired]);
+
+  const activeFilterCount = Object.values(filters).filter(Boolean).length;
+  const updateFilter = (key, value) => {
+    setFilters((current) => ({ ...current, [key]: value }));
+  };
 
   if (scheduleStudentId) {
     return (
@@ -146,6 +262,109 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
     );
   }
 
+  if (selectedStudent) {
+    return (
+      <section className="student-directory">
+        <div className="admin-panel-heading">
+          <div>
+            <h2>{selectedStudent.fullName}</h2>
+            <p>{selectedStudent.studentType || 'Student'} profile</p>
+          </div>
+          <button className="admin-secondary-button" type="button" onClick={() => setSelectedStudent(null)}>
+            Back to student directory
+          </button>
+        </div>
+
+        {error && <p className="form-error" role="alert">{error}</p>}
+        {accountStatusMessage && <p className="profile-status" role="status">{accountStatusMessage}</p>}
+
+        <section className="student-directory-detail" aria-label={`${selectedStudent.fullName} profile`}>
+          <dl className="profile-grid">
+            <div><dt>Full name</dt><dd>{selectedStudent.fullName}</dd></div>
+            <div><dt>GUC email</dt><dd>{selectedStudent.email}</dd></div>
+            <div><dt>Student ID</dt><dd>{selectedStudent.studentId || '-'}</dd></div>
+            <div><dt>Student type</dt><dd>{selectedStudent.studentType || '-'}</dd></div>
+            <div><dt>Major</dt><dd>{selectedStudent.major || '-'}</dd></div>
+            <div><dt>Current semester</dt><dd>{selectedStudent.currentSemester || '-'}</dd></div>
+            <div><dt>Academic standing</dt><dd>{selectedStudent.academicStanding || '-'}</dd></div>
+            {selectedStudent.role === 'advising_student' && (
+              <>
+                <div>
+                  <dt>Advisor name</dt>
+                  <dd>{selectedStudent.assignedAdvisor?.fullName || 'Not assigned'}</dd>
+                </div>
+                {selectedStudent.assignedAdvisor && (
+                  <div>
+                    <dt>Advisor GUC email</dt>
+                    <dd>
+                      <a href={`mailto:${selectedStudent.assignedAdvisor.email}`}>
+                        {selectedStudent.assignedAdvisor.email}
+                      </a>
+                    </dd>
+                  </div>
+                )}
+              </>
+            )}
+            <div><dt>Workflow status</dt><dd>{selectedStudent.workflowStatus || '-'}</dd></div>
+            <div><dt>Blocking step</dt><dd>{selectedStudent.blockingStep || '-'}</dd></div>
+            <div><dt>Last updated</dt><dd>{formatLastUpdated(selectedStudent.lastUpdated)}</dd></div>
+            <div><dt>Account status</dt><dd>{selectedStudent.isActive ? 'Active' : 'Inactive'}</dd></div>
+          </dl>
+
+          {userRole === 'administrator' && (
+            <button
+              className="admin-secondary-button"
+              type="button"
+              onClick={() => updateAccountStatus(selectedStudent)}
+              disabled={updatingAccountStudentId === selectedStudent.id}
+            >
+              {updatingAccountStudentId === selectedStudent.id
+                ? 'Updating…'
+                : selectedStudent.isActive ? 'Deactivate account' : 'Activate account'}
+            </button>
+          )}
+
+          {userRole === 'coordinator' && selectedStudent.role === 'advising_student' && (
+            <StudentAdvisorAssignment
+              key={selectedStudent.id}
+              student={selectedStudent}
+              onSessionExpired={onSessionExpired}
+              onAssigned={(result) => {
+                setSelectedStudent((current) => current?.id === selectedStudent.id
+                  ? {
+                      ...current,
+                      assignedAdvisor: result.assignedAdvisor,
+                      advisorAssignmentVersion: result.advisorAssignmentVersion,
+                      lastUpdated: result.lastUpdated ?? current.lastUpdated,
+                    }
+                  : current);
+                setStudents((current) => current.map((student) => (
+                  student.id === selectedStudent.id
+                    ? { ...student, assignedAdvisor: result.assignedAdvisor, lastUpdated: result.lastUpdated ?? student.lastUpdated }
+                    : student
+                )));
+              }}
+            />
+          )}
+
+          {userRole === 'coordinator' && selectedStudent.role === 'advising_student' && (
+            <div className="student-directory-profile-actions">
+              <button className="admin-secondary-button" type="button" onClick={() => setHistoryStudentId(selectedStudent.id)}>
+                View academic history
+              </button>
+              <button className="admin-secondary-button" type="button" onClick={() => setPreferencesStudentId(selectedStudent.id)}>
+                View scheduling preferences
+              </button>
+              <button className="admin-secondary-button" type="button" onClick={() => setCandidatesStudentId(selectedStudent.id)}>
+                View mandatory-course candidates
+              </button>
+            </div>
+          )}
+        </section>
+      </section>
+    );
+  }
+
   return (
     <section className="student-directory">
       <div className="admin-panel-heading"><h2>Student directory</h2></div>
@@ -159,41 +378,105 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
           onChange={(event) => setSearch(event.target.value)}
         />
 
-        <select
-          aria-label="Student type"
-          value={studentType}
-          onChange={(event) => setStudentType(event.target.value)}
+        <button
+          className="student-directory-filter-button"
+          type="button"
+          aria-label={`Filters${activeFilterCount > 0 ? `, ${activeFilterCount} active` : ''}`}
+          aria-expanded={filtersOpen}
+          aria-controls="student-directory-filter-menu"
+          onClick={() => setFiltersOpen((open) => !open)}
         >
-          <option value="">All student types</option>
-          <option value="Normal Student">Normal Student</option>
-          <option value="Advising Student">Advising Student</option>
-        </select>
-
-        <select
-          aria-label="Semester"
-          value={semester}
-          onChange={(event) => setSemester(event.target.value)}
-        >
-          <option value="">All semesters</option>
-          <option value="Semester 5">Semester 5</option>
-        </select>
-
-        <select
-          aria-label="Account status"
-          value={accountStatus}
-          onChange={(event) => setAccountStatus(event.target.value)}
-        >
-          <option value="">All accounts</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </select>
-
-        <button className="submit-button" type="button" onClick={loadStudents}>
-          Search
+          <Filter size={17} aria-hidden="true" />
+          Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
         </button>
       </div>
 
+      {filtersOpen && (
+        <div
+          className="student-directory-filter-menu"
+          id="student-directory-filter-menu"
+          role="group"
+          aria-label="Filter students"
+        >
+          <label>
+            Student type
+            <select value={filters.studentType} onChange={(event) => updateFilter('studentType', event.target.value)}>
+              <option value="">All student types</option>
+              {filterOptions.studentTypes.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <label>
+            Assigned Advisor
+            <select value={filters.advisor} onChange={(event) => updateFilter('advisor', event.target.value)}>
+              <option value="">All advisors</option>
+              {filterOptions.advisors.map((advisor) => <option key={advisor.id} value={advisor.id}>{advisor.fullName}</option>)}
+            </select>
+          </label>
+          <label>
+            Major
+            <select value={filters.major} onChange={(event) => updateFilter('major', event.target.value)}>
+              <option value="">All majors</option>
+              {filterOptions.majors.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <label>
+            Current semester
+            <select value={filters.semester} onChange={(event) => updateFilter('semester', event.target.value)}>
+              <option value="">All semesters</option>
+              {filterOptions.semesters.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <label>
+            Academic standing
+            <select value={filters.academicStanding} onChange={(event) => updateFilter('academicStanding', event.target.value)}>
+              <option value="">All standings</option>
+              {filterOptions.academicStandings.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <label>
+            Workflow status
+            <select value={filters.workflowStatus} onChange={(event) => updateFilter('workflowStatus', event.target.value)}>
+              <option value="">All workflow statuses</option>
+              {filterOptions.workflowStatuses.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <label>
+            Blocking step
+            <select value={filters.blockingStep} onChange={(event) => updateFilter('blockingStep', event.target.value)}>
+              <option value="">All blocking steps</option>
+              {filterOptions.blockingSteps.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <label>
+            Account status
+            <select value={filters.accountStatus} onChange={(event) => updateFilter('accountStatus', event.target.value)}>
+              <option value="">All accounts</option>
+              {filterOptions.accountStatuses.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          {activeFilterCount > 0 && (
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => setFilters({
+                studentType: '',
+                advisor: '',
+                major: '',
+                semester: '',
+                academicStanding: '',
+                workflowStatus: '',
+                blockingStep: '',
+                accountStatus: '',
+              })}
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+      )}
+
       {error && <p className="form-error" role="alert">{error}</p>}
+      {accountStatusMessage && <p className="profile-status" role="status">{accountStatusMessage}</p>}
 
       {loading ? (
         <p className="profile-status" role="status">Loading students…</p>
@@ -209,7 +492,9 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
               <th>Major</th>
               <th>Semester</th>
               <th>Advisor</th>
-              <th>Status</th>
+              <th>Workflow status</th>
+              <th>Blocking step</th>
+              <th>Last updated</th>
               <th>Account</th>
               <th><span className="visually-hidden">Actions</span></th>
             </tr>
@@ -224,98 +509,48 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
                 <td>{student.studentType || '-'}</td>
                 <td>{student.major || '-'}</td>
                 <td>{student.currentSemester || '-'}</td>
-                <td>{student.assignedAdvisor?.fullName || 'Not assigned'}</td>
+                <td>
+                  {student.role === 'advising_student'
+                    ? student.assignedAdvisor?.fullName || 'Not assigned'
+                    : 'Not applicable'}
+                </td>
                 <td>{student.workflowStatus || '-'}</td>
+                <td>{student.blockingStep || '-'}</td>
+                <td>{formatLastUpdated(student.lastUpdated)}</td>
                 <td>{student.isActive ? 'Active' : 'Inactive'}</td>
                 <td>
                   <button
                     className="table-action"
                     type="button"
                     onClick={() => openStudent(student.id)}
+                    disabled={openingStudentId === student.id}
                   >
-                    View
+                    {openingStudentId === student.id ? 'Loading…' : 'View'}
                   </button>
                   <button className="table-action" type="button" onClick={() => setScheduleStudentId(student.id)}>
                     Weekly schedule
                   </button>
+                  {userRole === 'administrator' && (
+                    <button
+                      className="table-action"
+                      type="button"
+                      onClick={() => updateAccountStatus(student)}
+                      disabled={updatingAccountStudentId === student.id}
+                    >
+                      {updatingAccountStudentId === student.id
+                        ? 'Updating…'
+                        : student.isActive ? 'Deactivate' : 'Activate'}
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
-            {students.length === 0 && <tr><td colSpan="10" className="admin-empty">No students match these filters.</td></tr>}
+            {students.length === 0 && <tr><td colSpan="12" className="admin-empty">No students match these filters.</td></tr>}
           </tbody>
         </table>
         </div>
       )}
 
-      {selectedStudent && (
-        <section className="student-directory-detail">
-          <h3>{selectedStudent.fullName}</h3>
-
-          <p>Student ID: {selectedStudent.studentId || '-'}</p>
-          <p>Email: {selectedStudent.email}</p>
-          <p>Type: {selectedStudent.studentType || '-'}</p>
-          <p>Major: {selectedStudent.major || '-'}</p>
-          <p>Semester: {selectedStudent.currentSemester || '-'}</p>
-          <p>Academic standing: {selectedStudent.academicStanding || '-'}</p>
-          <p>
-            Advisor:{' '}
-            {selectedStudent.assignedAdvisor
-              ? selectedStudent.assignedAdvisor.fullName
-              : 'Not assigned'}
-          </p>
-          <p>Workflow status: {selectedStudent.workflowStatus || '-'}</p>
-          <p>Blocking step: {selectedStudent.blockingStep || '-'}</p>
-          <p>
-            Account: {selectedStudent.isActive ? 'Active' : 'Inactive'}
-          </p>
-
-          {userRole === 'coordinator' && selectedStudent.role === 'advising_student' && (
-            <StudentAdvisorAssignment key={selectedStudent.id} student={selectedStudent} onSessionExpired={onSessionExpired}
-              onAssigned={(result) => {
-                setSelectedStudent((current) => current?.id === selectedStudent.id ? { ...current, assignedAdvisor: result.assignedAdvisor, advisorAssignmentVersion: result.advisorAssignmentVersion, lastUpdated: result.lastUpdated ?? current.lastUpdated } : current);
-                setStudents((current) => current.map((student) => student.id === selectedStudent.id ? { ...student, assignedAdvisor: result.assignedAdvisor, lastUpdated: result.lastUpdated ?? student.lastUpdated } : student));
-              }} />
-          )}
-
-          {userRole === 'coordinator' && selectedStudent.role === 'advising_student' && (
-            <button
-              className="admin-secondary-button"
-              type="button"
-              onClick={() => setHistoryStudentId(selectedStudent.id)}
-            >
-              View academic history
-            </button>
-          )}
-
-          {userRole === 'coordinator' && selectedStudent.role === 'advising_student' && (
-            <button
-              className="admin-secondary-button"
-              type="button"
-              onClick={() => setPreferencesStudentId(selectedStudent.id)}
-            >
-              View scheduling preferences
-            </button>
-          )}
-
-          {userRole === 'coordinator' && selectedStudent.role === 'advising_student' && (
-            <button
-              className="admin-secondary-button"
-              type="button"
-              onClick={() => setCandidatesStudentId(selectedStudent.id)}
-            >
-              View mandatory-course candidates
-            </button>
-          )}
-
-          <button
-            className="admin-secondary-button"
-            type="button"
-            onClick={() => setSelectedStudent(null)}
-          >
-            Close
-          </button>
-        </section>
-      )}
     </section>
   );
 }

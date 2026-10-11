@@ -5,6 +5,7 @@ import test from 'node:test';
 import express from 'express';
 import session from 'express-session';
 import mongoose from 'mongoose';
+import { connectToTestDatabase, dropTestDatabase } from './mongoTestDatabase.js';
 import User from '../src/models/User.js';
 import Course from '../src/models/Course.js';
 import Term from '../src/models/Term.js';
@@ -17,10 +18,10 @@ const day = (value) => new Date(`${value}T00:00:00.000Z`);
 const ranked = (items) => items.map((item, index) => ({ ...item, rank: index + 1 }));
 
 test('requirement 58: Advisors and Coordinators view an advising student\'s scheduling preferences', async (t) => {
-  const databaseName = `batates_req58_test_${randomUUID().replaceAll('-', '')}`;
+  const databaseName = `bt_${randomUUID().replaceAll('-', '')}`;
   let server;
   try {
-    await mongoose.connect(`mongodb://127.0.0.1:27017/${databaseName}`, { serverSelectionTimeoutMS: 5000 });
+    await connectToTestDatabase(databaseName);
     await Promise.all([User.init(), Course.init(), Term.init(), CourseOffering.init(), AdvisorMembership.init(), SchedulingPreference.init()]);
     const create = (name, role, extra = {}) => User.create({
       fullName: name, email: `${name.toLowerCase().replaceAll(' ', '.')}@guc.edu.eg`, passwordHash: 'private', role, ...extra,
@@ -35,7 +36,7 @@ test('requirement 58: Advisors and Coordinators view an advising student\'s sche
       { advisor: advisor._id, status: 'active' }, { advisor: otherAdvisor._id, status: 'active' }, { advisor: removed._id, status: 'removed' },
     ]);
     const own = await create('Alpha Student', 'advising_student', { studentProfile: {
-      studentId: '64-12345', major: 'Computer Science', assignedAdvisor: advisor._id, scheduleStatus: 'PRIVATE-STATUS', academicStanding: 'PRIVATE-STANDING',
+      studentId: '64-12345', major: 'MET', assignedAdvisor: advisor._id, scheduleStatus: 'Draft', academicStanding: 'PRIVATE-STANDING',
     } });
     const second = await create('Beta Student', 'advising_student', { studentProfile: { studentId: '64-23456', major: 'DMET', assignedAdvisor: otherAdvisor._id } });
     const unassigned = await create('Gamma Student', 'advising_student', { studentProfile: { studentId: '64-34567' } });
@@ -138,7 +139,7 @@ test('requirement 58: Advisors and Coordinators view an advising student\'s sche
     await t.test('preferences come back in priority order with the note and both timestamps, without the version', async () => {
       const stored = await SchedulingPreference.findOne({ student: own._id, term: winter._id }).lean();
       const result = await view(own);
-      assert.deepEqual(result.body.student, { fullName: 'Alpha Student', studentId: '64-12345', major: 'Computer Science' });
+      assert.deepEqual(result.body.student, { fullName: 'Alpha Student', studentId: '64-12345', major: 'MET' });
       assert.deepEqual(result.body.term, { id: String(winter._id), name: 'Winter 2026', season: 'Winter', year: 2026, advisingDeadline: '2026-10-20T00:00:00.000Z' });
       assert.equal(result.body.isOpen, true);
       const { preferences } = result.body;
@@ -254,11 +255,6 @@ test('requirement 58: Advisors and Coordinators view an advising student\'s sche
     });
   } finally {
     if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-    if (mongoose.connection.readyState === 1) {
-      assert.equal(mongoose.connection.name, databaseName);
-      assert.match(databaseName, /^batates_req58_test_[a-f0-9]{32}$/);
-      await mongoose.connection.dropDatabase();
-    }
-    await mongoose.disconnect();
+    await dropTestDatabase(databaseName);
   }
 });

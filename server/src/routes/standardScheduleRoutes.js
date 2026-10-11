@@ -268,7 +268,7 @@ router.patch('/students/:studentId/standard-group', async (req, res) => {
       groupNumber: template.studyGroup,
       courses: buildProcessedSchedule(template, resolved),
     };
-    student.studentProfile.scheduleStatus = 'Processed';
+    student.studentProfile.scheduleStatus = 'Schedule Assigned';
     await student.save();
 
     await changeAssignedCounts(template, 1);

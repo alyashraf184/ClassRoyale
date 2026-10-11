@@ -6,26 +6,26 @@ import AdvisingRequest, { ADVISING_REQUEST_TYPES } from '../models/AdvisingReque
 import { ADVISING_REASONS } from '../models/advisingReasons.js';
 import '../models/Term.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { getWorkflowStateMap } from '../services/workflowStatus.js';
+import { ADVISING_STUDENT_WORKFLOW_STATUSES } from '../utils/workflowStatus.js';
+import { STUDENT_MAJORS } from '../utils/majors.js';
 
 const router = Router();
 router.use(requireAuth, requireRole('advisor'));
 
 router.get('/filter-options', async (request, response) => {
   const studentQuery = { role: 'advising_student' };
-  const [assignedIds, memberships, majors, statuses] = await Promise.all([
+  const [assignedIds, memberships] = await Promise.all([
     User.distinct('studentProfile.assignedAdvisor', studentQuery),
     AdvisorMembership.find({ status: 'active' }).select('advisor').lean(),
-    User.distinct('studentProfile.major', studentQuery),
-    User.distinct('studentProfile.scheduleStatus', studentQuery),
   ]);
   const ids = [...new Set([...assignedIds, ...memberships.map((entry) => entry.advisor)].filter(Boolean).map(String))];
-  const advisors = await User.find({ _id: { $in: ids }, role: 'advisor' }).select('fullName email').sort({ fullName: 1, _id: 1 }).lean();
-  const options = (values) => values.filter((value) => typeof value === 'string' && value.trim()).sort();
+  const advisors = await User.find({ _id: { $in: ids }, role: 'advisor', isActive: true }).select('fullName email').sort({ fullName: 1, _id: 1 }).lean();
   const labels = (values) => Object.entries(values).map(([value, label]) => ({ value, label }));
   response.json({
     currentAdvisorId: request.authenticatedUserId,
     advisors: advisors.map((advisor) => ({ id: advisor._id, fullName: advisor.fullName, email: advisor.email })),
-    majors: options(majors), workflowStatuses: options(statuses),
+    majors: STUDENT_MAJORS, workflowStatuses: ADVISING_STUDENT_WORKFLOW_STATUSES,
     advisingReasons: labels(ADVISING_REASONS), pendingRequestTypes: labels(ADVISING_REQUEST_TYPES),
   });
 });
@@ -53,7 +53,10 @@ router.get('/', async (request, response) => {
     else return response.status(400).json({ error: 'Select a valid Advisor filter.' });
   }
   if (filter('major')) query['studentProfile.major'] = filter('major');
-  if (filter('workflowStatus')) query['studentProfile.scheduleStatus'] = filter('workflowStatus');
+  const requestedWorkflowStatus = filter('workflowStatus');
+  if (requestedWorkflowStatus && !ADVISING_STUDENT_WORKFLOW_STATUSES.includes(requestedWorkflowStatus)) {
+    return response.status(400).json({ error: 'Select a valid workflow status.' });
+  }
   if (filter('advisingReason')) {
     if (!Object.hasOwn(ADVISING_REASONS, filter('advisingReason'))) return response.status(400).json({ error: 'Select a valid advising reason.' });
     query['studentProfile.advisingReasons'] = filter('advisingReason');
@@ -73,8 +76,9 @@ router.get('/', async (request, response) => {
   }
   const students = await User.find(query)
     .select('fullName email studentProfile.studentId studentProfile.major studentProfile.currentSemester studentProfile.assignedAdvisor studentProfile.scheduleStatus studentProfile.blockingStep updatedAt')
-    .populate({ path: 'studentProfile.assignedAdvisor', select: 'fullName email' })
+    .populate({ path: 'studentProfile.assignedAdvisor', select: 'fullName email isActive' })
     .sort({ fullName: 1, _id: 1 }).lean();
+  const workflowStates = await getWorkflowStateMap(students);
 
   const result = students.map((student) => {
     const profile = student.studentProfile ?? {};
@@ -85,17 +89,20 @@ router.get('/', async (request, response) => {
       studentId: profile.studentId ?? null,
       major: profile.major ?? null,
       currentSemester: profile.currentSemester ?? null,
-      assignedAdvisor: profile.assignedAdvisor ? {
+      assignedAdvisor: profile.assignedAdvisor?.isActive ? {
         id: profile.assignedAdvisor._id,
         fullName: profile.assignedAdvisor.fullName,
         email: profile.assignedAdvisor.email,
       } : null,
-      workflowStatus: profile.scheduleStatus ?? null,
+      workflowStatus: workflowStates.get(String(student._id))?.status ?? null,
       blockingStep: profile.blockingStep ?? null,
-      lastUpdated: student.updatedAt ?? null,
+      lastUpdated: workflowStates.get(String(student._id))?.lastUpdated ?? student.updatedAt ?? null,
     };
   });
-  return response.json({ count: result.length, students: result });
+  const filteredStudents = requestedWorkflowStatus
+    ? result.filter((student) => student.workflowStatus === requestedWorkflowStatus)
+    : result;
+  return response.json({ count: filteredStudents.length, students: filteredStudents });
 });
 
 router.get('/:id', async (request, response) => {
@@ -104,9 +111,10 @@ router.get('/:id', async (request, response) => {
   // Coordinator reassignment or access to another author's private plan drafts.
   const student = await User.findOne({ _id: request.params.id, role: 'advising_student' })
     .select('fullName email studentProfile.studentId studentProfile.major studentProfile.currentSemester studentProfile.academicStanding studentProfile.advisingReasons studentProfile.assignedAdvisor studentProfile.scheduleStatus studentProfile.blockingStep studentProfile.processedSchedule updatedAt')
-    .populate({ path: 'studentProfile.assignedAdvisor', select: 'fullName email' })
+    .populate({ path: 'studentProfile.assignedAdvisor', select: 'fullName email isActive' })
     .populate({ path: 'studentProfile.processedSchedule.term', select: 'name season year' }).lean();
   if (!student) return response.status(404).json({ error: 'Advising student not found.' });
+  const workflowStates = await getWorkflowStateMap([student]);
   const profile = student.studentProfile ?? {};
   const processed = profile.processedSchedule;
   const slot = (value) => value ? {
@@ -127,11 +135,11 @@ router.get('/:id', async (request, response) => {
     studentId: profile.studentId ?? null, major: profile.major ?? null,
     currentSemester: profile.currentSemester ?? null, academicStanding: profile.academicStanding ?? null,
     advisingReasons: profile.advisingReasons == null ? null : profile.advisingReasons.map((value) => ({ value, label: ADVISING_REASONS[value] ?? value })),
-    assignedAdvisor: profile.assignedAdvisor ? {
+    assignedAdvisor: profile.assignedAdvisor?.isActive ? {
       id: profile.assignedAdvisor._id, fullName: profile.assignedAdvisor.fullName, email: profile.assignedAdvisor.email,
     } : null,
-    workflowStatus: profile.scheduleStatus ?? null, blockingStep: profile.blockingStep ?? null,
-    lastUpdated: student.updatedAt ?? null, processedSchedule,
+    workflowStatus: workflowStates.get(String(student._id))?.status ?? null, blockingStep: profile.blockingStep ?? null,
+    lastUpdated: workflowStates.get(String(student._id))?.lastUpdated ?? student.updatedAt ?? null, processedSchedule,
   } });
 });
 

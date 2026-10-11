@@ -16,16 +16,16 @@ MERN application for the GUC University Schedule Management System. Current Spri
 	npm install
 	```
 
-2. Configure `server/.env` from `server/.env.example`. Set a unique `SESSION_SECRET`, your `MONGODB_URI`, and SMTP settings. For Gmail, `SMTP_PASS` must be a Google App Password, not your normal account password. Keep `.env` private; it is ignored by Git.
+2. Create `server/.env` with a unique `SESSION_SECRET`, your online MongoDB `MONGODB_URI`, and SMTP settings. For Gmail, `SMTP_PASS` must be a Google App Password, not your normal account password. Keep `.env` private; it is ignored by Git.
 
 	From the project root in PowerShell:
 
 	```powershell
-	Copy-Item server/.env.example server/.env
+	New-Item -ItemType File -Path server/.env -Force
 	node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 	```
 
-	Use the generated value for `SESSION_SECRET` in `server/.env`. The template uses `mongodb://127.0.0.1:27017/batates`, which requires a local MongoDB server. If you use MongoDB Atlas, replace `MONGODB_URI` with your Atlas connection URI. Restart `npm run dev` after changing `.env`.
+	Add your MongoDB Atlas connection URI as `MONGODB_URI`, the generated value as `SESSION_SECRET`, and your SMTP settings to `server/.env`. Restart `npm run dev` after changing `.env`.
 
 3. Start the React client and Express API:
 
@@ -36,6 +36,8 @@ MERN application for the GUC University Schedule Management System. Current Spri
 4. Open `http://localhost:5173`. The page reports whether the API is reachable. The API health endpoint is `http://localhost:5000/api/health`.
 
 In PowerShell, use `npm.cmd` instead of `npm` if script execution policy blocks `npm.ps1`.
+
+Database integration tests use `MONGODB_URI` from `server/.env` and create uniquely named, isolated test databases on that MongoDB deployment. The configured database user must be allowed to create and drop those test databases; tests remove their temporary databases when they finish.
 
 If Atlas startup fails with `querySrv ECONNREFUSED`, the DNS resolver is refusing the cluster lookup. Set `DNS_SERVERS=1.1.1.1,8.8.8.8` in `server/.env` to use those resolvers for the API's DNS queries, then restart `npm run dev`. Omit this setting to use your system DNS (or use your network's approved DNS server addresses).
 
@@ -50,31 +52,39 @@ npm.cmd run seed --workspace=server
 
 All seeded accounts use that password. The script creates active accounts for each role and one inactive student account. Passwords are stored as hashes. The script refuses to run when `NODE_ENV=production`; these fake accounts are for local development only. In Compass, refresh the `batates` database and open the `users` collection. Run the seed command again whenever you want to reset these accounts to the chosen test password.
 
+To add a separate demo cohort, first seed the standard test accounts, then run `npm.cmd run seed:demo-cohort --workspace=server`. This creates 6 normal students, 5 advising students, 4 Advisors, and 2 Administrators, with student IDs and three course-history records per student. Accounts use `demo.*` email addresses and share the standard test account password. Rerunning refreshes the demo names, passwords, and formatted student IDs without duplicating academic records. When an active Coordinator account exists, the Advisors are also added to the active advisor roster without sending email.
+
+Seed four basic Teaching Assistant accounts with `npm.cmd run seed:teaching-assistants --workspace=server`. They use `demo.ta.01@guc.edu.eg` through `demo.ta.04@guc.edu.eg`, have no special application actions, and share the standard test account password. A Coordinator can enter a TA's GUC email under **Administration → Advisors → Add advisor**. Adding them promotes the existing account to Advisor and adds them to the active advising roster without changing their name, email, password, or account history. On the next login, the account receives the Advisor interface.
+
+Student IDs use a two-digit cohort prefix from `01`, `04`, `07`, …, `70` (prefix = `1 + 3x`, where `x` is an integer from 0 through 23), a hyphen, and a 4- or 5-digit student number. IDs are unique. After deployment, format existing student IDs once with `npm.cmd run format:student-ids --workspace=server`; this preserves IDs already matching the rule and assigns IDs to the others by major and current semester. The command refuses to run in production.
+
 ## Project layout
 
 - `client/` - React UI and Vite development server
 - `server/` - Express API and Mongoose connection setup
-- `server/.env.example` - local configuration template
+- `server/.env` - private application and database configuration
 
 Authentication endpoints include `POST /api/auth/login`, `POST /api/auth/logout`, and `GET /api/auth/me`. Sessions are stored in MongoDB and use an HTTP-only cookie. The login API expects existing seeded/database users; no signup endpoint is provided.
 
-Signed-in users can open their own profile from the account menu. `GET /api/profile/me` resolves the profile only from the current session. Student fields live under `studentProfile`; non-student profiles omit those fields. To populate the existing local demo students without changing their passwords, run `npm.cmd run seed:profiles --workspace=server`.
+Signed-in users can open their own profile from the account menu. `GET /api/profile/me` resolves the profile only from the current session. Student fields live under `studentProfile`; non-student profiles omit those fields. To populate the existing demo students without changing their passwords, run `npm.cmd run seed:profiles --workspace=server`.
+
+The Coordinator/Administrator student directory reports workflow status from completed schedule and draft actions, not from an unrestricted text field. Normal Students use **Schedule Assigned**, **Swap Request Open**, **Swap Completed**, **Swap Withdrawn**, or **Swap Expired**. Advising Students use **Not Started**, **Draft**, **Ready for Student Review**, **Change Request Pending**, **Pending Approval**, **Awaiting Payment Choice**, **Deferred to Next Installment**, **Ready to Process**, **Processed**, or **Reopened**. The `User` model validates statuses against the student's role. Normalize existing records with `npm.cmd run migrate:workflow-statuses --workspace=server`; statuses are derived from assigned/processed schedules and active advising drafts, while unsupported or stale values are replaced with the correct initial/derived status. Normal Students without a completed schedule or recorded swap action have no workflow status yet, rather than receiving a fabricated one. Advisors do not have a student-directory status-edit endpoint.
 
 Signed-in users can open recent notifications from the bell or view all notifications on the notifications page. `GET /api/notifications?limit=5` returns the recent list; `GET /api/notifications` returns all of the signed-in user's notifications; `PATCH /api/notifications/:notificationId/read-state` changes one notification's read state. Notification queries and updates are scoped to the active session. Seed local demo notifications with `npm.cmd run seed:notifications --workspace=server`; this command preserves existing read states.
 
 ## Advisor membership (requirements 11–13)
 
-Coordinators can open **Administration → Advisors**, between Student directory and Standard schedules, and choose **Add advisor**. Enter an existing Advisor's `@guc.edu.eg` email; the stored full name appears automatically before adding. Unknown accounts, incorrect roles, inactive accounts and duplicate memberships cannot be added. Accounts and credentials must already exist; this flow does not create login accounts.
+Coordinators can open **Administration → Advisors**, between Student directory and Standard schedules, and choose **Add advisor**. Enter an existing Advisor's `@guc.edu.eg` email; the stored full name appears automatically before adding. Unknown accounts, incorrect roles, ineligible inactive accounts and duplicate memberships cannot be added. Accounts and credentials must already exist; this flow does not create login accounts.
 
-The Coordinator-only API exposes `GET /api/advisors`, `GET /api/advisors/lookup?email=...`, `POST /api/advisors`, and `PATCH /api/advisors/remove`. Both mutations accept `{ "email": "advisor@guc.edu.eg" }`. Membership lives in `advisor_memberships`, separately from account activation, and records each adding/removing Coordinator and time. Existing Advisor accounts and seeded assignments do not automatically become roster memberships; add them through this flow.
+The Coordinator-only API exposes `GET /api/advisors`, `GET /api/advisors/lookup?email=...`, `POST /api/advisors`, and `PATCH /api/advisors/remove`. Both mutations accept `{ "email": "advisor@guc.edu.eg" }`. Membership lives in `advisor_memberships` and records each adding/removing Coordinator and time. Existing Advisor accounts and seeded assignments do not automatically become roster memberships; add them through this flow.
 
-Choose **Remove by email**, or **Remove** on an Advisor's row, to look up their name and confirm removal. The confirmation shows their assigned advising-student count. Removal retains the account, role, current student references, schedules and historical actions; the Coordinator can reassign those students separately in Student directory. It removes the Advisor from the active roster and blocks Advisor actions protected by the shared `requireRole('advisor', ...)` guard. Login and personal account access remain governed by account activation. Re-adding restores membership without erasing earlier entries. Inactive accounts can also be removed.
+Choose **Remove by email**, or **Remove** on an Advisor's row, to look up their name and confirm removal. The confirmation shows their assigned advising-student count. Removal changes the account role to Teaching Assistant, keeps the account active for login, removes the account from active Advisor lists, and clears its assigned-advisor reference from every Advising Student. Student schedules, Advisor identity, and historical assignment/action records remain stored. Re-adding a previously removed Advisor promotes the same active TA account back to Advisor and restores roster membership. Students are automatically reassigned to that Advisor only if they have remained unassigned since removal; students assigned to another Advisor are never overwritten. Assignment versions enforce this condition even if a student was reassigned and later became unassigned again.
 
 Every successful addition or removal sends the Advisor a membership email using the existing SMTP configuration. Delivery status is stored in the same history entry as the membership change. A mail failure does not undo the change: **Membership emails awaiting delivery** displays pending/failed messages, including removal messages, with **Retry email** and **Refresh emails** actions. Coordinator-only endpoints are `GET /api/advisors/email-notifications` and `POST /api/advisors/email-notifications/:eventId/retry`. Already-sent emails and duplicate membership requests do not send again; concurrent retry attempts share an atomic delivery claim. After an interrupted send, a claim can be retried after one minute. Retries are explicit, not a background job. SMTP acceptance is recorded as sent; it does not prove inbox delivery, and a process interruption after SMTP acceptance but before saving can require a resend with the same Message-ID.
 
-For local tests with fake GUC addresses, set `ADVISOR_EMAIL_TEST_RECIPIENT=your-test-inbox@example.com` in your private `server/.env` and restart the server. It redirects membership emails only in development; production always sends to the Advisor's GUC email. `OTP_TEST_RECIPIENT` continues to affect password emails only. Without the membership override, membership mail goes to the Advisor's registered GUC address. Automated tests capture mail without contacting an SMTP server.
+During local development, `OTP_TEST_RECIPIENT` receives both password codes and Advisor membership notifications for seeded accounts with fake email addresses. Membership notifications greet the Advisor by their stored name. In production, the override is ignored and each notification is sent to the Advisor's registered GUC email. Automated tests capture mail without contacting an SMTP server.
 
-Run `npm.cmd run test:advisors --workspace=server` with local MongoDB on port 27017. The integration tests create and remove a uniquely named temporary database; they do not load `server/.env` or modify the application database.
+Run `npm.cmd run test:advisors --workspace=server` to run the integration tests against an isolated temporary database on the MongoDB deployment configured in `server/.env`. Tests do not modify the application database.
 
 ## Advisor assignment (requirement 14)
 
@@ -134,7 +144,7 @@ Records live in the new `academic_records` collection (`server/src/models/Academ
 
 The rules are named constants in `server/src/services/academicHistoryService.js`. An attempt is passed when its grade is at most `PASSING_GRADE_MAX` (4.0). GPA is the credit-hour-weighted average of every completed attempt, including failed attempts and retakes, rounded to two decimals; it is `null` (shown as **Not available**) without completed attempts. Set `GPA_COUNTS_EVERY_ATTEMPT` to `false` to count only each course's latest attempt. Completed hours add the credit hours of passed courses, counting a course once even when it was passed more than once. Remaining courses are the catalogue courses of the student's program that are neither passed nor current, so a failed course remains; they are sorted by recommended semester, then code, and each prerequisite is flagged as passed or not.
 
-The catalogue groups courses by `faculty` (`MET` or `DMET`), while `studentProfile.major` is free text. `MAJOR_TO_FACULTY` in the same service is the only link, compared case-insensitively: `Computer Science`, `CS` and `MET` map to `MET`; `DMET` maps to `DMET`. A missing or unlisted major returns `programFaculty: null` and an empty remaining list, and the page says the remaining courses cannot be determined. Add new majors to that mapping.
+The supported student majors are `MET` and `DMET`, matching the course catalogue's `faculty` values; both the User profile and standard schedule template schemas validate against those values. `MAJOR_TO_FACULTY` in `server/src/services/academicHistoryService.js` maps them case-insensitively to their corresponding catalogue faculty. A missing major returns `programFaculty: null` and an empty remaining list, and the page says the remaining courses cannot be determined.
 
 Seed demo data for `advising.student@student.guc.edu.eg` with `npm.cmd run seed:academic-history --workspace=server` after the account seed. It adds completed records (including a failed attempt and its retake) and current records, and inserts a few demo MET courses only when their codes are missing; existing courses, records and users are never modified, and the script refuses to run in production. Run `npm.cmd run test:academic-history --workspace=server` with local MongoDB on port 27017; like the advisor tests it uses a uniquely named temporary database. It covers own access, cross-student refusal, Advisor membership, Coordinator access, prohibited callers and targets, GPA and completed hours with a failed and a retaken course, remaining-course rules, empty histories, private-field exclusion and record validation.
 
@@ -216,7 +226,7 @@ Seed demo data with `npm.cmd run seed:wallet --workspace=server` after the accou
 
 ## Password reset
 
-The login page's **Forgot password?** flow requests a six-digit code through `POST /api/auth/password-reset/request`, then confirms the code and new password through `POST /api/auth/password-reset/confirm`. Codes expire after 10 minutes, allow at most five verification attempts, and are stored as keyed digests. A successful reset stores a bcrypt hash as the user's new password hash. Reset requests and confirmations are rate limited.
+The login page's **Forgot password?** flow requests a six-digit code through `POST /api/auth/password-reset/request`, then confirms the code and new password through `POST /api/auth/password-reset/confirm`. Codes expire after 10 minutes, allow at most five verification attempts, and are stored as keyed digests. A successful reset stores a bcrypt hash as the user's new password hash. Reset requests are limited to three per email address and 20 per client IP in 15 minutes; requests for different accounts no longer share the strict per-account limit. Confirmations are also rate limited.
 
 During local development, `OTP_TEST_RECIPIENT` receives codes for seeded accounts with fake GUC inboxes. In production, that override is ignored and codes are sent to the account's registered GUC email. Use a real inbox only in your private `server/.env`; never commit SMTP credentials. The profile's **Change password** action reuses this same OTP flow.
 

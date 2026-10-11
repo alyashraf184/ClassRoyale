@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../config/loadEnvironment.js';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
@@ -10,12 +10,11 @@ const testAccounts = [
     role: 'normal_student',
     isActive: true,
     studentProfile: {
-      studentId: 'S000001',
+      studentId: '55-0001',
       studentType: 'Normal Student',
-      major: 'Computer Science',
+      major: 'MET',
       currentSemester: 'Semester 5',
       academicStanding: 'Good standing',
-      scheduleStatus: 'Pending advising',
     },
   },
   {
@@ -24,12 +23,12 @@ const testAccounts = [
     role: 'advising_student',
     isActive: true,
     studentProfile: {
-      studentId: 'S000002',
+      studentId: '55-0002',
       studentType: 'Advising Student',
-      major: 'Computer Science',
+      major: 'MET',
       currentSemester: 'Semester 5',
       academicStanding: 'Good standing',
-      scheduleStatus: 'Advisor review required',
+      scheduleStatus: 'Not Started',
     },
   },
   {
@@ -85,10 +84,14 @@ async function seedUsers() {
     const testAdvisor = await User.findOne({ email: 'test.advisor@guc.edu.eg' }).select('_id');
     if (testAdvisor) {
       await User.updateMany(
-        { email: { $in: ['normal.student@student.guc.edu.eg', 'advising.student@student.guc.edu.eg'] } },
+        { email: 'advising.student@student.guc.edu.eg', role: 'advising_student' },
         { $set: { 'studentProfile.assignedAdvisor': testAdvisor._id } },
       );
     }
+    await User.updateMany(
+      { role: 'normal_student', 'studentProfile.assignedAdvisor': { $exists: true } },
+      { $unset: { 'studentProfile.assignedAdvisor': '' } },
+    );
 
     console.log(`Seeded ${testAccounts.length} test accounts into the users collection.`);
     for (const { email, role, isActive } of testAccounts) {

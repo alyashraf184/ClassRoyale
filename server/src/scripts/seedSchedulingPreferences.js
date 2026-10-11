@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../config/loadEnvironment.js';
 import mongoose from 'mongoose';
 import Course from '../models/Course.js';
 import CourseOffering from '../models/CourseOffering.js';

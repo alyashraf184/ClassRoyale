@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { STUDENT_MAJORS } from '../utils/majors.js';
 
 const templateCourseSchema = new mongoose.Schema(
   {
@@ -25,6 +26,7 @@ const standardScheduleTemplateSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
+      enum: STUDENT_MAJORS,
     },
     semester: {
       type: Number,

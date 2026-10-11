@@ -6,6 +6,13 @@ const advisorMembershipSchema = new mongoose.Schema(
   {
     advisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
     status: { type: String, enum: ['active', 'removed'], default: 'active', required: true },
+    removedStudentAssignments: {
+      type: [{
+        student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+        advisorAssignmentVersion: { type: Number, required: true, default: 0 },
+      }],
+      default: [],
+    },
     history: {
       type: [{
         action: { type: String, enum: ['added', 'removed'], required: true },

@@ -5,6 +5,7 @@ import test from 'node:test';
 import express from 'express';
 import session from 'express-session';
 import mongoose from 'mongoose';
+import { connectToTestDatabase, dropTestDatabase } from './mongoTestDatabase.js';
 import User from '../src/models/User.js';
 import Course from '../src/models/Course.js';
 import Term from '../src/models/Term.js';
@@ -32,10 +33,10 @@ test('requirement 61: term order follows the academic year, then the exam period
 });
 
 test('requirement 61: failed and unattended courses as mandatory-course candidates', async (t) => {
-  const databaseName = `batates_req61_test_${randomUUID().replaceAll('-', '')}`;
+  const databaseName = `bt_${randomUUID().replaceAll('-', '')}`;
   let server;
   try {
-    await mongoose.connect(`mongodb://127.0.0.1:27017/${databaseName}`, { serverSelectionTimeoutMS: 5000 });
+    await connectToTestDatabase(databaseName);
     await Promise.all([User.init(), Course.init(), Term.init(), AdvisorMembership.init(), AcademicRecord.init(), MandatoryCourseRemoval.init()]);
     const create = (name, role, extra = {}) => User.create({
       fullName: name, email: `${name.toLowerCase().replaceAll(' ', '.')}@guc.edu.eg`, passwordHash: 'private', role, ...extra,
@@ -50,7 +51,7 @@ test('requirement 61: failed and unattended courses as mandatory-course candidat
       { advisor: advisor._id, status: 'active' }, { advisor: otherAdvisor._id, status: 'active' }, { advisor: removed._id, status: 'removed' },
     ]);
     const own = await create('Alpha Student', 'advising_student', { studentProfile: {
-      studentId: '64-12345', major: 'Computer Science', assignedAdvisor: advisor._id, scheduleStatus: 'PRIVATE-STATUS', academicStanding: 'PRIVATE-STANDING',
+      studentId: '64-12345', major: 'MET', assignedAdvisor: advisor._id, scheduleStatus: 'Draft', academicStanding: 'PRIVATE-STANDING',
     } });
     const second = await create('Beta Student', 'advising_student', { studentProfile: { studentId: '64-23456', major: 'DMET', assignedAdvisor: otherAdvisor._id } });
     const clean = await create('Missing Profile Student', 'advising_student');
@@ -176,7 +177,7 @@ test('requirement 61: failed and unattended courses as mandatory-course candidat
 
     await t.test('failed or unattended courses without a later pass are mandatory, ordered by semester then code', async () => {
       const { body } = await candidates(own);
-      assert.deepEqual(body.student, { fullName: 'Alpha Student', studentId: '64-12345', major: 'Computer Science' });
+      assert.deepEqual(body.student, { fullName: 'Alpha Student', studentId: '64-12345', major: 'MET' });
       // Not candidates: CSEN 102 (failed then passed), CSEN 202 (unattended then passed),
       // HUMA 101 (cleared by an undated pass), CSEN 403 (passed in the second makeup).
       assert.deepEqual(codes(body.mandatory), ['CHEM 102', 'MATH 103', 'PHYS 101', 'CSEN 301', 'ELCT 201', 'CSEN 401', 'OLDC 100']);
@@ -313,11 +314,6 @@ test('requirement 61: failed and unattended courses as mandatory-course candidat
     });
   } finally {
     if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-    if (mongoose.connection.readyState === 1) {
-      assert.equal(mongoose.connection.name, databaseName);
-      assert.match(databaseName, /^batates_req61_test_[a-f0-9]{32}$/);
-      await mongoose.connection.dropDatabase();
-    }
-    await mongoose.disconnect();
+    await dropTestDatabase(databaseName);
   }
 });

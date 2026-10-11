@@ -1,9 +1,13 @@
 import mongoose from 'mongoose';
 import { ADVISING_REASONS } from './advisingReasons.js';
+import { isValidStudentId } from '../utils/studentId.js';
+import { isWorkflowStatusAllowed, STUDENT_WORKFLOW_STATUSES } from '../utils/workflowStatus.js';
+import { STUDENT_MAJORS } from '../utils/majors.js';
 
 export const USER_ROLES = [
   'normal_student',
   'advising_student',
+  'teaching_assistant',
   'advisor',
   'coordinator',
   'administrator',
@@ -61,9 +65,18 @@ const userSchema = new mongoose.Schema(
       default: [],
     },
     studentProfile: {
-      studentId: { type: String, trim: true },
+      studentId: {
+        type: String,
+        trim: true,
+        unique: true,
+        sparse: true,
+        validate: {
+          validator: (studentId) => studentId == null || isValidStudentId(studentId),
+          message: 'Student ID must use a valid cohort prefix and contain 4 or 5 digits.',
+        },
+      },
       studentType: { type: String, trim: true },
-      major: { type: String, trim: true },
+      major: { type: String, trim: true, enum: STUDENT_MAJORS },
       currentSemester: { type: String, trim: true },
       academicStanding: { type: String, trim: true },
       advisingReasons: { type: [{ type: String, enum: Object.keys(ADVISING_REASONS) }], default: undefined },
@@ -71,7 +84,11 @@ const userSchema = new mongoose.Schema(
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
       },
-      scheduleStatus: { type: String, trim: true },
+      scheduleStatus: {
+        type: String,
+        trim: true,
+        enum: STUDENT_WORKFLOW_STATUSES,
+      },
       processedSchedule: {
         processedAt: Date,
         templateId: { type: mongoose.Schema.Types.ObjectId, ref: 'StandardScheduleTemplate' },
@@ -134,6 +151,47 @@ const userSchema = new mongoose.Schema(
     collection: 'users',
   },
 );
+
+userSchema.pre('validate', function removeAdvisorFromNormalStudent() {
+  if (this.role === 'normal_student' && this.studentProfile?.assignedAdvisor) {
+    this.set('studentProfile.assignedAdvisor', undefined);
+  }
+  const scheduleStatus = this.studentProfile?.scheduleStatus;
+  if (scheduleStatus && !isWorkflowStatusAllowed(this.role, scheduleStatus)) {
+    this.invalidate(
+      'studentProfile.scheduleStatus',
+      `Workflow status "${scheduleStatus}" is not valid for role "${this.role}".`,
+    );
+  }
+});
+
+userSchema.pre(['updateOne', 'updateMany', 'findOneAndUpdate', 'replaceOne', 'findOneAndReplace'], async function validateWorkflowStatusQuery() {
+  const update = this.getUpdate() ?? {};
+  const sets = update.$set ?? update;
+  const profile = sets.studentProfile;
+  const insert = update.$setOnInsert ?? {};
+  const insertProfile = insert.studentProfile;
+  const status = sets['studentProfile.scheduleStatus']
+    ?? profile?.scheduleStatus
+    ?? insert['studentProfile.scheduleStatus']
+    ?? insertProfile?.scheduleStatus;
+  if (status == null) return;
+
+  const role = sets.role ?? insert.role ?? this.getQuery().role;
+  let roles;
+  if (typeof role === 'string') {
+    roles = [role];
+  } else if (this.op !== 'updateMany' && (this.getQuery()._id || this.getQuery().email)) {
+    const student = await this.model.findOne(this.getQuery()).select('role').lean();
+    roles = student ? [student.role] : [];
+  } else {
+    roles = await this.model.distinct('role', this.getQuery());
+  }
+
+  if (!roles.length || roles.some((studentRole) => !isWorkflowStatusAllowed(studentRole, status))) {
+    throw new Error(`Workflow status "${status}" is not valid for the matched student role.`);
+  }
+});
 
 const User = mongoose.model('User', userSchema);
 

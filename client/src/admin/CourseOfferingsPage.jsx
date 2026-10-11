@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+const MAJORS = ['MET', 'DMET'];
+
 export default function CourseOfferingsPage() {
   const [offerings, setOfferings] = useState([]);
   const [courses, setCourses] = useState([]);
@@ -9,7 +11,7 @@ export default function CourseOfferingsPage() {
   
   const [isCreating, setIsCreating] = useState(false);
   const [newOffering, setNewOffering] = useState({
-    course: '', term: '', instructors: '', eligibleMajors: '', eligibleSemesters: '',
+    course: '', term: '', instructors: '', eligibleMajors: [], eligibleSemesters: '',
     groups: [{ type: 'Lecture', groupNumber: 'L1', day: 'Sunday', startTime: '08:00', endTime: '10:00', room: 'H1', maxCapacity: 30 }]
   });
 
@@ -54,7 +56,6 @@ export default function CourseOfferingsPage() {
     const payload = {
       ...newOffering,
       instructors: newOffering.instructors.split(',').map(i => i.trim()),
-      eligibleMajors: newOffering.eligibleMajors.split(',').map(m => m.trim()),
       eligibleSemesters: newOffering.eligibleSemesters.split(',').map(s => Number(s.trim())),
     };
 
@@ -140,10 +141,21 @@ export default function CourseOfferingsPage() {
             <label htmlFor="offering-instructors">Instructors (comma separated)</label>
             <input id="offering-instructors" value={newOffering.instructors} onChange={e => setNewOffering({...newOffering, instructors: e.target.value})} required />
           </div>
-          <div className="admin-field">
-            <label htmlFor="offering-majors">Eligible majors (comma separated)</label>
-            <input id="offering-majors" value={newOffering.eligibleMajors} onChange={e => setNewOffering({...newOffering, eligibleMajors: e.target.value})} required />
-          </div>
+          <fieldset className="admin-field">
+            <legend>Eligible majors</legend>
+            {MAJORS.map((major) => (
+              <label key={major}>
+                <input type="checkbox" checked={newOffering.eligibleMajors.includes(major)}
+                  onChange={e => setNewOffering(current => ({
+                    ...current,
+                    eligibleMajors: e.target.checked
+                      ? [...current.eligibleMajors, major]
+                      : current.eligibleMajors.filter(value => value !== major),
+                  }))} />
+                {major}
+              </label>
+            ))}
+          </fieldset>
           <div className="admin-field">
             <label htmlFor="offering-semesters">Eligible semesters (comma separated)</label>
             <input id="offering-semesters" value={newOffering.eligibleSemesters} onChange={e => setNewOffering({...newOffering, eligibleSemesters: e.target.value})} required />

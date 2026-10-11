@@ -111,7 +111,10 @@ export default function AdvisorsPage({ onSessionExpired }) {
   }
 
   const currentAdvisor = lookup?.email === normalizedEmail ? lookup : null;
-  const canAdd = currentAdvisor?.isActive && !currentAdvisor.inAdvisingSystem && !saving;
+  const canAdd = currentAdvisor
+    && (currentAdvisor.isActive || currentAdvisor.canRestoreMembership)
+    && !currentAdvisor.inAdvisingSystem
+    && !saving;
   const canRemove = currentAdvisor?.inAdvisingSystem && !saving;
 
   function closeForm() {
@@ -176,12 +179,12 @@ export default function AdvisorsPage({ onSessionExpired }) {
       {notice && <p className="admin-notice" role="status">{notice}</p>}
       {isManaging ? (
         <form className="admin-form advisor-form" onSubmit={addAdvisor}>
-          <p className="admin-empty">Enter an existing advisor's GUC email. Their full name will appear before you {isRemoving ? 'remove' : 'add'} them.</p>
+          <p className="admin-empty">Enter an existing Advisor or Teaching Assistant's GUC email. Their full name will appear before you {isRemoving ? 'remove' : 'add'} them.</p>
           <div className="admin-field">
-            <label htmlFor="advisor-email">Advisor GUC email</label>
+            <label htmlFor="advisor-email">Advisor or TA GUC email</label>
             <input id="advisor-email" type="email" value={email} disabled={saving} required
               autoComplete="off" autoCapitalize="none" spellCheck="false"
-              placeholder="advisor@guc.edu.eg" aria-describedby="advisor-lookup-status"
+              placeholder="name@guc.edu.eg" aria-describedby="advisor-lookup-status"
               onChange={(event) => changeEmail(event.target.value)} />
           </div>
           <div id="advisor-lookup-status" aria-live="polite" aria-atomic="true">
@@ -198,18 +201,20 @@ export default function AdvisorsPage({ onSessionExpired }) {
                 <div><dt>GUC email</dt><dd>{currentAdvisor.email}</dd></div>
               </dl>
               {isAdding && currentAdvisor.inAdvisingSystem && <p className="admin-empty">This advisor is already in the advising system.</p>}
-              {isAdding && !currentAdvisor.isActive && <p className="field-error">This account is inactive. An Administrator must activate it before it can be added.</p>}
+              {isAdding && !currentAdvisor.isActive && !currentAdvisor.canRestoreMembership && <p className="field-error">This account is inactive. An Administrator must activate it before it can be added.</p>}
+              {isAdding && currentAdvisor.isTeachingAssistant && currentAdvisor.isActive && !currentAdvisor.inAdvisingSystem && <p className="admin-notice">Adding this TA will promote their existing account to Advisor. Their email, password, and account history will be preserved.</p>}
+              {isAdding && currentAdvisor.canRestoreMembership && <p className="admin-notice">Adding this former advisor will promote their active TA account back to Advisor. Previous student assignments will return only for students who have not been assigned another Advisor since removal.</p>}
               {isRemoving && !currentAdvisor.inAdvisingSystem && <p className="admin-empty">This advisor is not currently in the advising system.</p>}
               {isRemoving && currentAdvisor.inAdvisingSystem && <p className="advisor-removal-summary">
-                Remove {currentAdvisor.fullName} from active advising? Their account and previous actions will be retained.
-                {' '}{currentAdvisor.assignedStudentCount} advising student(s) remain assigned; you can reassign them separately.
+                Remove {currentAdvisor.fullName} from active advising? Their account will remain active but change to a Teaching Assistant account, so they can still sign in without Advisor access.
+                {' '}{currentAdvisor.assignedStudentCount} advising student(s) will become unassigned. Their schedules and historical records will be retained.
               </p>}
             </>}
           </div>
           {formError && <p className="form-error" role="alert">{formError}</p>}
           <div className="admin-form-actions">
             <button className={isRemoving ? 'danger-button advisor-remove-button' : 'submit-button'} type="submit" disabled={!(isRemoving ? canRemove : canAdd)}>
-              {saving ? (isRemoving ? 'Removing…' : 'Adding…') : (isRemoving ? 'Confirm removal' : 'Add to advising system')}
+              {saving ? (isRemoving ? 'Removing…' : 'Adding…') : (isRemoving ? 'Confirm removal' : currentAdvisor?.isTeachingAssistant ? 'Promote TA and add as advisor' : currentAdvisor && !currentAdvisor.isActive ? 'Reactivate and restore advisor' : 'Add to advising system')}
             </button>
             <button className="text-button" type="button" disabled={saving}
               onClick={closeForm}>Cancel</button>

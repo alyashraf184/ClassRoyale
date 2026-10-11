@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import './config/loadEnvironment.js';
 import { connectDatabase } from './config/database.js';
 import mongoose from 'mongoose';
 

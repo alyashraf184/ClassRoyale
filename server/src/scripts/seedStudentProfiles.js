@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../config/loadEnvironment.js';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 
@@ -6,23 +6,22 @@ const demoProfiles = [
   {
     email: 'normal.student@student.guc.edu.eg',
     studentProfile: {
-      studentId: 'S000001',
+      studentId: '55-0001',
       studentType: 'Normal Student',
-      major: 'Computer Science',
+      major: 'MET',
       currentSemester: 'Semester 5',
       academicStanding: 'Good standing',
-      scheduleStatus: 'Pending advising',
     },
   },
   {
     email: 'advising.student@student.guc.edu.eg',
     studentProfile: {
-      studentId: 'S000002',
+      studentId: '55-0002',
       studentType: 'Advising Student',
-      major: 'Computer Science',
+      major: 'MET',
       currentSemester: 'Semester 5',
       academicStanding: 'Good standing',
-      scheduleStatus: 'Advisor review required',
+      scheduleStatus: 'Not Started',
     },
   },
 ];
@@ -40,16 +39,22 @@ async function seedStudentProfiles() {
     let updatedCount = 0;
 
     for (const demoProfile of demoProfiles) {
-      const studentProfile = {
-        ...demoProfile.studentProfile,
-        assignedAdvisor: advisor?._id ?? null,
-      };
+      const isAdvisingStudent = demoProfile.studentProfile.studentType === 'Advising Student';
+      const studentProfile = isAdvisingStudent && advisor?._id
+        ? { ...demoProfile.studentProfile, assignedAdvisor: advisor._id }
+        : demoProfile.studentProfile;
       const result = await User.updateOne(
         { email: demoProfile.email, role: { $in: ['normal_student', 'advising_student'] } },
         { $set: { studentProfile } },
         { runValidators: true },
       );
       updatedCount += result.modifiedCount;
+      if (!isAdvisingStudent) {
+        await User.updateOne(
+          { email: demoProfile.email, role: 'normal_student' },
+          { $unset: { 'studentProfile.assignedAdvisor': '' } },
+        );
+      }
     }
 
     console.log(`Updated profile data for ${updatedCount} demo student account(s).`);

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
+import { otpRequestAccountLimiter, otpRequestIpLimiter } from '../middleware/otpRateLimiters.js';
 import User from '../models/User.js';
 import {
   sendPasswordOtp,
@@ -11,13 +12,6 @@ const router = Router();
 const studentRoles = new Set(['normal_student', 'advising_student']);
 const invalidCredentials = { error: 'Invalid email or password.' };
 const invalidOtp = { error: 'The code is invalid or expired. Request a new code and try again.' };
-const otpRequestLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 3,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: { error: 'Too many code requests. Please try again later.' },
-});
 const otpConfirmLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
@@ -98,7 +92,7 @@ router.post('/logout', (request, response, next) => {
   });
 });
 
-router.post('/password-reset/request', otpRequestLimiter, async (request, response) => {
+router.post('/password-reset/request', otpRequestIpLimiter, otpRequestAccountLimiter, async (request, response) => {
   const email = typeof request.body?.email === 'string'
     ? request.body.email.trim().toLowerCase()
     : '';
