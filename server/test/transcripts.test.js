@@ -42,7 +42,8 @@ test('requirement 55: transcripts per attended academic year', async (t) => {
     const inactiveStudent = await create('Inactive Student', 'advising_student', { isActive: false, studentProfile: { major: 'MET' } });
 
     const course = (code, name, creditHours) => Course.create({
-      code, name, creditHours, type: 'core', faculty: 'MET', recommendedSemester: 1, offeringSeasons: ['Winter'],
+      code, name, creditHours,
+      type: 'core', faculty: 'MET', recommendedSemester: 1, offeringSeasons: ['Winter'],
     });
     const programming = await course('CSEN 102', 'Introduction to Computer Science', 6);
     const maths = await course('MATH 103', 'Mathematics I', 4);

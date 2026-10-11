@@ -13,9 +13,6 @@ export const CSV_COLUMNS = [
   { header: 'recommended_semester', field: 'recommendedSemester', required: true },
   { header: 'offering_seasons', field: 'offeringSeasons', required: true },
   { header: 'prerequisites', field: 'prerequisites', required: true },
-  { header: 'lecture_hours', field: 'lectureHours', required: false },
-  { header: 'tutorial_hours', field: 'tutorialHours', required: false },
-  { header: 'lab_hours', field: 'labHours', required: false },
 ];
 
 const squash = (value) => value.toLowerCase().replace(/[^a-z0-9]/g, '');

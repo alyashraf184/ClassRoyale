@@ -12,22 +12,22 @@ const DEMO_STUDENT_EMAIL = 'advising.student@student.guc.edu.eg';
 // Every prerequisite is recommended in an earlier semester than the course that needs it.
 const demoCourses = [
   { code: 'CSEN 102', name: 'Introduction to Computer Science', creditHours: 6, recommendedSemester: 1, offeringSeasons: ['Winter'], prerequisites: [] },
-  { code: 'MATH 103', name: 'Mathematics I', creditHours: 6, recommendedSemester: 1, offeringSeasons: ['Winter', 'Summer'], prerequisites: [] },
-  { code: 'PHYS 101', name: 'Physics I', creditHours: 5, recommendedSemester: 1, offeringSeasons: ['Winter'], prerequisites: [] },
+  { code: 'MATH 103', name: 'Maths', creditHours: 8, recommendedSemester: 1, offeringSeasons: ['Winter', 'Summer'], prerequisites: [] },
+  { code: 'PHYS 101', name: 'Physics', creditHours: 6, recommendedSemester: 1, offeringSeasons: ['Winter'], prerequisites: [] },
   { code: 'CSEN 202', name: 'Introduction to Computer Programming', creditHours: 6, recommendedSemester: 2, offeringSeasons: ['Spring'], prerequisites: ['CSEN 102'] },
-  { code: 'MATH 203', name: 'Mathematics II', creditHours: 6, recommendedSemester: 2, offeringSeasons: ['Spring', 'Summer'], prerequisites: ['MATH 103'] },
+  { code: 'MATH 203', name: 'Mathematics I', creditHours: 8, recommendedSemester: 2, offeringSeasons: ['Spring', 'Summer'], prerequisites: ['MATH 103'] },
   { code: 'CSEN 301', name: 'Data Structures and Algorithms', creditHours: 6, recommendedSemester: 3, offeringSeasons: ['Winter'], prerequisites: ['CSEN 202'] },
   { code: 'CSEN 401', name: 'Computer Programming Lab', creditHours: 4, recommendedSemester: 4, offeringSeasons: ['Spring'], prerequisites: ['CSEN 301'] },
   { code: 'CSEN 403', name: 'Concepts of Programming Languages', creditHours: 4, recommendedSemester: 4, offeringSeasons: ['Spring'], prerequisites: ['CSEN 301'] },
-  { code: 'CSEN 501', name: 'Databases I', creditHours: 5, recommendedSemester: 5, offeringSeasons: ['Winter'], prerequisites: ['CSEN 301'] },
-  { code: 'CSEN 503', name: 'Introduction to Communication Networks', creditHours: 5, recommendedSemester: 5, offeringSeasons: ['Winter'], prerequisites: [] },
+  { code: 'CSEN 501', name: 'Data Base I', creditHours: 6, recommendedSemester: 5, offeringSeasons: ['Winter'], prerequisites: ['CSEN 301'] },
+  { code: 'CSEN 503', name: 'Introduction to Communication Networks', creditHours: 4, recommendedSemester: 5, offeringSeasons: ['Winter'], prerequisites: [] },
   { code: 'CSEN 601', name: 'Computer System Architecture', creditHours: 6, recommendedSemester: 6, offeringSeasons: ['Spring'], prerequisites: [] },
-  { code: 'CSEN 603', name: 'Software Engineering', creditHours: 5, recommendedSemester: 6, offeringSeasons: ['Spring'], prerequisites: ['CSEN 501'] },
-  { code: 'CSEN 701', name: 'Embedded Systems', creditHours: 5, recommendedSemester: 7, offeringSeasons: ['Winter'], prerequisites: ['CSEN 601'] },
+  { code: 'CSEN 603', name: 'Software Engineering', creditHours: 4, recommendedSemester: 6, offeringSeasons: ['Spring'], prerequisites: ['CSEN 501'] },
+  { code: 'CSEN 701', name: 'Embedded System Architecture', creditHours: 6, recommendedSemester: 7, offeringSeasons: ['Winter'], prerequisites: ['CSEN 601'] },
   // Requirement 61: courses for the mandatory-course candidate examples below.
-  { code: 'CHEM 102', name: 'Engineering Chemistry', creditHours: 4, recommendedSemester: 1, offeringSeasons: ['Winter'], prerequisites: [] },
-  { code: 'PHYS 202', name: 'Physics II', creditHours: 5, recommendedSemester: 2, offeringSeasons: ['Spring'], prerequisites: ['PHYS 101'] },
-  { code: 'ELCT 201', name: 'Digital Logic Design', creditHours: 6, recommendedSemester: 3, offeringSeasons: ['Winter'], prerequisites: [] },
+  { code: 'CHEMP 102', name: 'Chemistry', creditHours: 2, recommendedSemester: 1, offeringSeasons: ['Winter'], prerequisites: [] },
+  { code: 'PHYS 202', name: 'Physics II', creditHours: 6, recommendedSemester: 2, offeringSeasons: ['Spring'], prerequisites: ['PHYS 101'] },
+  { code: 'ELCT 201', name: 'Digital Logic Design', creditHours: 4, recommendedSemester: 2, offeringSeasons: ['Winter'], prerequisites: [] },
 ];
 
 // MATH 103 is failed once (grade above 4.0) and passed on the retake.
@@ -48,14 +48,14 @@ const demoRecords = [
   { code: 'CSEN 501', termName: 'Winter 2025', status: 'current' },
   { code: 'CSEN 503', termName: 'Winter 2025', status: 'current' },
   // Requirement 61: PHYS 202 is failed and never passed, and ELCT 201 was not attended, so
-  // both are mandatory. CHEM 102 is failed too, but its removal is approved below.
+  // both are mandatory. CHEMP 102 is failed too, but its removal is approved below.
   // MATH 103 (failed, then passed) and CSEN 403 (passed in a makeup) are not candidates.
   { code: 'PHYS 202', termName: 'Spring 2024', status: 'completed', grade: 5.0 },
   { code: 'ELCT 201', termName: 'Winter 2024', status: 'unattended' },
-  { code: 'CHEM 102', termName: 'Winter 2023', status: 'completed', grade: 4.7 },
+  { code: 'CHEMP 102', termName: 'Winter 2023', status: 'completed', grade: 4.7 },
 ];
 
-const DEMO_REMOVAL = { code: 'CHEM 102', approverEmail: 'test.coordinator@guc.edu.eg', reason: 'Replaced by another course in the updated study plan.' };
+const DEMO_REMOVAL = { code: 'CHEMP 102', approverEmail: 'test.coordinator@guc.edu.eg', reason: 'Replaced by another course in the updated study plan.' };
 
 async function seedAcademicHistory() {
   if (process.env.NODE_ENV === 'production') {
@@ -70,7 +70,7 @@ async function seedAcademicHistory() {
     for (const course of demoCourses) {
       const result = await Course.updateOne(
         { code: course.code },
-        { $setOnInsert: { ...course, type: 'core', faculty: 'MET' } },
+        { $setOnInsert: { ...course, type: 'core', faculty: course.code.startsWith('DMET') ? 'DMET' : 'MET' } },
         { upsert: true, runValidators: true },
       );
       courseCount += result.upsertedCount;

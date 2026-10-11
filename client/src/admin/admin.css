@@ -140,6 +140,27 @@
 .admin-field input:focus-visible, .admin-field select:focus-visible {
   outline: 0; border-color: var(--green); box-shadow: 0 0 0 3px rgba(23, 106, 80, 0.13);
 }
+.offering-form { gap: 18px; }
+.offering-form .offering-course-field { max-width: 720px; }
+.offering-details-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.offering-slot-allocation {
+  display: grid; gap: 14px; margin: 0; padding: 18px;
+  border: 1px solid var(--line); border-radius: 8px; background: #fff;
+}
+.offering-slot-allocation legend, .offering-majors legend {
+  padding: 0 6px; color: #33463d; font-size: 12px; font-weight: 700;
+}
+.offering-slot-help, .offering-slot-total { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.offering-slot-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 20px; }
+.offering-slot-total {
+  justify-self: start; padding: 8px 12px; border-radius: 6px;
+  background: #f4f6f1; color: #6b5631; font-weight: 600;
+}
+.offering-slot-total.is-complete { background: var(--surface-selected); color: var(--green-hover); }
+.offering-majors { min-width: 0; margin: 0; padding: 0; border: 0; }
+.offering-major-options { display: flex; align-items: center; gap: 20px; min-height: 44px; }
+.offering-major-options label { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; font-weight: 500; }
+.offering-major-options input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var(--green); }
 .admin-field-wide { grid-column: span 2; }
 .season-field { margin: 0; padding: 0; border: 0; min-width: 0; }
 .season-field legend { padding: 0; margin-bottom: 6px; color: #33463d; font-size: 12px; font-weight: 700; }
@@ -160,6 +181,7 @@
 
 @media (max-width: 640px) {
   .admin-field-wide { grid-column: auto; }
+  .offering-details-grid, .offering-slot-grid { grid-template-columns: minmax(0, 1fr); }
   .admin-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
   .admin-heading h1 { font-size: 32px; }
   .admin-heading .text-button { margin: 0; }

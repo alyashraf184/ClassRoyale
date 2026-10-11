@@ -43,7 +43,8 @@ test('requirement 54: academic history for advising students, Advisors and Coord
     const inactiveStudent = await create('Inactive Student', 'advising_student', { isActive: false, studentProfile: { major: 'MET' } });
 
     const course = (code, name, creditHours, recommendedSemester, extra = {}) => Course.create({
-      code, name, creditHours, type: 'core', faculty: 'MET', recommendedSemester, offeringSeasons: ['Winter'], ...extra,
+      code, name, creditHours,
+      type: 'core', faculty: 'MET', recommendedSemester, offeringSeasons: ['Winter'], ...extra,
     });
     const programming = await course('CSEN 102', 'Introduction to Computer Science', 6, 1);
     const maths = await course('MATH 103', 'Mathematics I', 4, 1, { offeringSeasons: ['Winter', 'Summer'] });

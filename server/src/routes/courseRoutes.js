@@ -2,6 +2,7 @@ import express, { Router } from 'express';
 import mongoose from 'mongoose';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import Course from '../models/Course.js';
+import CourseOffering from '../models/CourseOffering.js';
 import { planCourseImport } from '../validation/courseImport.js';
 import { checkPrerequisites, checkSemesterOrder, validateCourseFields } from '../validation/courseValidation.js';
 
@@ -10,7 +11,9 @@ const router = Router();
 router.use(requireAuth, requireRole('administrator'));
 
 router.get('/', async (_request, response) => {
-  const courses = await Course.find().sort({ recommendedSemester: 1, code: 1 }).lean();
+  const courses = await Course.find()
+    .select('code name creditHours type faculty recommendedSemester offeringSeasons prerequisites')
+    .sort({ recommendedSemester: 1, code: 1 }).lean();
   return response.json({ courses });
 });
 
@@ -20,7 +23,7 @@ router.post('/import', express.text({ type: () => true, limit: '2mb' }), async (
     return response.status(400).json({ error: 'Send the CSV file contents as plain text.' });
   }
 
-  const existingCourses = await Course.find().select('code recommendedSemester prerequisites').lean();
+  const existingCourses = await Course.find().select('code creditHours recommendedSemester prerequisites').lean();
   const { errors, courses } = planCourseImport(request.body, existingCourses);
   if (errors.length) {
     return response.status(400).json({
@@ -29,9 +32,33 @@ router.post('/import', express.text({ type: () => true, limit: '2mb' }), async (
     });
   }
 
+  const existingByCode = new Map(existingCourses.map((course) => [course.code, course]));
+  const creditChanges = courses.filter((course) => existingByCode.has(course.code)
+    && existingByCode.get(course.code).creditHours !== course.creditHours);
+  if (creditChanges.length) {
+    const offeredCourseIds = new Set((await CourseOffering.distinct('course', {
+      course: { $in: creditChanges.map((course) => existingByCode.get(course.code)._id) },
+    })).map(String));
+    const blockedCodes = creditChanges
+      .filter((course) => offeredCourseIds.has(String(existingByCode.get(course.code)._id)))
+      .map((course) => course.code);
+    if (blockedCodes.length) {
+      return response.status(409).json({
+        error: `Credit hours cannot be changed while course offerings exist: ${blockedCodes.join(', ')}. Update or remove the offerings first.`,
+      });
+    }
+  }
+
   const existingCodes = new Set(existingCourses.map((course) => course.code));
   await Course.bulkWrite(courses.map((course) => ({
-    updateOne: { filter: { code: course.code }, update: { $set: course }, upsert: true },
+    updateOne: {
+      filter: { code: course.code },
+      update: {
+        $set: course,
+        $unset: { lectureSlots: '', tutorialSlots: '', labSlots: '' },
+      },
+      upsert: true,
+    },
   })));
 
   const updated = courses.filter((course) => existingCodes.has(course.code)).length;
@@ -43,7 +70,9 @@ router.get('/:courseId', async (request, response) => {
     return response.status(404).json({ error: 'Course not found.' });
   }
 
-  const course = await Course.findById(request.params.courseId).lean();
+  const course = await Course.findById(request.params.courseId)
+    .select('code name creditHours type faculty recommendedSemester offeringSeasons prerequisites')
+    .lean();
   if (!course) return response.status(404).json({ error: 'Course not found.' });
 
   const [prerequisiteCourses, requiredBy] = await Promise.all([
@@ -91,11 +120,17 @@ router.put('/:courseId', async (request, response) => {
   if (!mongoose.isValidObjectId(request.params.courseId)) {
     return response.status(404).json({ error: 'Course not found.' });
   }
-  const existing = await Course.findById(request.params.courseId).select('code').lean();
+  const existing = await Course.findById(request.params.courseId).select('code creditHours').lean();
   if (!existing) return response.status(404).json({ error: 'Course not found.' });
 
   const problem = await findCourseProblem(request.body, existing.code);
   if (problem.error) return response.status(400).json(problem);
+  if (problem.value.creditHours !== existing.creditHours
+    && await CourseOffering.exists({ course: existing._id })) {
+    return response.status(409).json({
+      error: 'Credit hours cannot be changed while course offerings exist. Update or remove the offerings first.',
+    });
+  }
 
   try {
     const course = await Course.findByIdAndUpdate(
@@ -132,6 +167,11 @@ router.delete('/:courseId', async (request, response) => {
     return response.status(409).json({
       error: `${course.code} cannot be deleted because it is a prerequisite of: ${codes}. Remove it from those courses first.`,
       dependents: dependents.map((item) => item.code),
+    });
+  }
+  if (await CourseOffering.exists({ course: course._id })) {
+    return response.status(409).json({
+      error: `${course.code} cannot be deleted while course offerings exist. Remove the offerings first.`,
     });
   }
 

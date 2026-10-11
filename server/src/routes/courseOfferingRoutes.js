@@ -3,6 +3,8 @@ const router = express.Router();
 import CourseOffering from '../models/CourseOffering.js';
 import Course, { COURSE_FACULTIES } from '../models/Course.js';
 import Term from '../models/Term.js';
+import { validateOfferingSlots } from '../validation/courseOfferingValidation.js';
+import { validateInstructorEmails } from '../validation/instructorValidation.js';
 
 function hasValidEligibleMajors(majors) {
     return Array.isArray(majors)
@@ -23,7 +25,7 @@ const addRemainingCapacity = (offering) => {
 // --- REQUIREMENT 22: Create a course offering ---
 router.post('/', async (req, res) => {
     try {
-        const { course, term, instructors, eligibleMajors, eligibleSemesters, groups } = req.body;
+        const { course, term, eligibleMajors, eligibleSemesters, groups } = req.body;
 
         if (!hasValidEligibleMajors(eligibleMajors)) {
             return res.status(400).json({ error: 'Eligible majors must include MET, DMET, or both.' });
@@ -35,14 +37,28 @@ router.post('/', async (req, res) => {
         if (!courseExists || !termExists) {
             return res.status(400).json({ error: 'Invalid Course or Term ID' });
         }
+        const instructorCheck = await validateInstructorEmails(req.body.instructors);
+        if (Object.keys(instructorCheck.fieldErrors).length) {
+            return res.status(400).json({ error: instructorCheck.fieldErrors.instructors, fieldErrors: instructorCheck.fieldErrors });
+        }
+        const { fieldErrors } = validateOfferingSlots(req.body, courseExists.creditHours);
+        if (Object.keys(fieldErrors).length) {
+            return res.status(400).json({ error: 'Please correct the offering slot counts.', fieldErrors });
+        }
 
         const newOffering = new CourseOffering({
-            course, term, instructors, eligibleMajors, eligibleSemesters, groups
+            course, term, instructors: instructorCheck.instructors, eligibleMajors, eligibleSemesters, groups,
+            lectureSlots: req.body.lectureSlots,
+            tutorialSlots: req.body.tutorialSlots,
+            labSlots: req.body.labSlots,
         });
 
         await newOffering.save();
         res.status(201).json(newOffering);
     } catch (error) {
+        if (error.name === 'ValidationError') {
+            return res.status(400).json({ error: error.message });
+        }
         res.status(500).json({ error: error.message });
     }
 });
@@ -54,7 +70,7 @@ router.get('/', async (req, res) => {
         const filter = termId ? { term: termId } : {};
         
         const offerings = await CourseOffering.find(filter)
-            .populate('course', 'code name') // Get course code and name
+            .populate('course', 'code name creditHours') // Get course code, name and credits
             .populate('term', 'name');       // Get term name
 
         // Add calculated remaining capacity to the response
@@ -74,6 +90,13 @@ router.put('/:id', async (req, res) => {
         if (!offering) return res.status(404).json({ error: 'Offering not found' });
         if (otherUpdates.eligibleMajors !== undefined && !hasValidEligibleMajors(otherUpdates.eligibleMajors)) {
             return res.status(400).json({ error: 'Eligible majors must include MET, DMET, or both.' });
+        }
+        if (otherUpdates.instructors !== undefined) {
+            const instructorCheck = await validateInstructorEmails(otherUpdates.instructors);
+            if (Object.keys(instructorCheck.fieldErrors).length) {
+                return res.status(400).json({ error: instructorCheck.fieldErrors.instructors, fieldErrors: instructorCheck.fieldErrors });
+            }
+            otherUpdates.instructors = instructorCheck.instructors;
         }
 
         // Handle group updates specifically to check capacity rules
@@ -97,6 +120,9 @@ router.put('/:id', async (req, res) => {
         
         res.status(200).json(offering);
     } catch (error) {
+        if (error.name === 'ValidationError') {
+            return res.status(400).json({ error: error.message });
+        }
         res.status(500).json({ error: error.message });
     }
 });

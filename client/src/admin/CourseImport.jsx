@@ -3,20 +3,17 @@ import { useState } from 'react';
 const COLUMNS = [
   ['code', 'Course code, e.g. CSEN 102', true],
   ['name', 'Course name', true],
-  ['credit_hours', 'Credit hours (0.5 to 12)', true],
+  ['credit_hours', 'Even whole number from 2 to 12', true],
   ['course_type', 'core, elective or huma', true],
   ['faculty_major', 'MET or DMET', true],
   ['recommended_semester', 'Whole number 1 to 10', true],
   ['offering_seasons', 'Winter, Spring and/or Summer, separated by ; (e.g. Winter;Spring)', true],
   ['prerequisites', 'Course codes separated by ; (can be empty)', true],
-  ['lecture_hours', 'Whole number, defaults to 0', false],
-  ['tutorial_hours', 'Whole number, defaults to 0', false],
-  ['lab_hours', 'Whole number, defaults to 0', false],
 ];
 
 const TEMPLATE = `${COLUMNS.map(([name]) => name).join(',')}
-CSEN 102,Introduction to Computer Science,6,core,MET,1,Winter,,2,2,2
-CSEN 202,Introduction to Computer Programming,6,core,MET,2,Winter;Spring;Summer,CSEN 102,2,2,2
+CSEN 102,Introduction to Computer Science,6,core,MET,1,Winter,
+CSEN 202,Introduction to Computer Programming,6,core,MET,2,Winter;Spring;Summer,CSEN 102
 `;
 
 function downloadTemplate() {

@@ -54,11 +54,12 @@ async function ensurePublishedOffering(term) {
   const existing = await CourseOffering.findOne({ term: term._id, isPublished: true, 'groups.0': { $exists: true } });
   if (existing) return { offering: existing, created: false };
   const offered = await CourseOffering.distinct('course', { term: term._id });
-  const course = await Course.findOne({ _id: { $nin: offered } }).sort({ recommendedSemester: 1, code: 1 }).select('_id faculty recommendedSemester');
+  const course = await Course.findOne({ _id: { $nin: offered } }).sort({ recommendedSemester: 1, code: 1 }).select('_id faculty recommendedSemester creditHours');
   if (!course) return { offering: null, created: false };
   const offering = await CourseOffering.create({
     course: course._id, term: term._id, isPublished: true, instructors: ['Demo Instructor'],
     eligibleMajors: [course.faculty], eligibleSemesters: [course.recommendedSemester],
+    lectureSlots: course.creditHours / 2, tutorialSlots: 0, labSlots: 0,
     groups: [
       { type: 'Lecture', groupNumber: 'L1', day: 'Sunday', startTime: '08:15', endTime: '09:45', room: 'H1', maxCapacity: 30 },
       { type: 'Tutorial', groupNumber: 'T1', day: 'Monday', startTime: '10:00', endTime: '11:30', room: 'C1.01', maxCapacity: 30 },

@@ -58,7 +58,8 @@ test('requirement 61: failed and unattended courses as mandatory-course candidat
     const inactiveStudent = await create('Inactive Student', 'advising_student', { isActive: false });
 
     const course = (code, name, creditHours, recommendedSemester, extra = {}) => Course.create({
-      code, name, creditHours, type: 'core', faculty: 'MET', recommendedSemester, offeringSeasons: ['Winter'], ...extra,
+      code, name, creditHours,
+      type: 'core', faculty: 'MET', recommendedSemester, offeringSeasons: ['Winter'], ...extra,
     });
     const programming = await course('CSEN 102', 'Introduction to Computer Science', 6, 1);
     const maths = await course('MATH 103', 'Mathematics I', 4, 1, { offeringSeasons: ['Winter', 'Summer'] });
@@ -70,7 +71,7 @@ test('requirement 61: failed and unattended courses as mandatory-course candidat
     const logic = await course('ELCT 201', 'Digital Logic Design', 4, 3);
     const lab = await course('CSEN 401', 'Computer Programming Lab', 4, 4, { offeringSeasons: ['Spring'] });
     const concepts = await course('CSEN 403', 'Concepts of Programming Languages', 4, 4, { offeringSeasons: ['Spring'] });
-    const retired = await course('OLDC 100', 'Retired Course', 3, 2);
+    const retired = await course('OLDC 100', 'Retired Course', 4, 2);
 
     const winter2024 = await Term.create({ name: 'Winter 2024', season: 'Winter', year: 2024,
       termStart: new Date('2024-10-01'), termEnd: new Date('2025-01-31'), teachingStart: new Date('2024-10-01'), teachingEnd: new Date('2025-01-01'),
@@ -182,7 +183,7 @@ test('requirement 61: failed and unattended courses as mandatory-course candidat
       // HUMA 101 (cleared by an undated pass), CSEN 403 (passed in the second makeup).
       assert.deepEqual(codes(body.mandatory), ['CHEM 102', 'MATH 103', 'PHYS 101', 'CSEN 301', 'ELCT 201', 'CSEN 401', 'OLDC 100']);
       assert.deepEqual(body.removalApproved, []);
-      assert.deepEqual(body.totals, { mandatoryCount: 7, mandatoryCreditHours: 23, removalApprovedCount: 0 });
+      assert.deepEqual(body.totals, { mandatoryCount: 7, mandatoryCreditHours: 24, removalApprovedCount: 0 });
       const row = (code) => body.mandatory.find((entry) => entry.courseCode === code);
       assert.deepEqual(row('MATH 103'), {
         courseCode: 'MATH 103', courseName: 'Mathematics I', creditHours: 4, reasons: ['failed'],
@@ -205,7 +206,7 @@ test('requirement 61: failed and unattended courses as mandatory-course candidat
       assert.deepEqual(row('CSEN 401').lastAttempt, { termName: 'Winter 2024', grade: 4.3, status: 'completed' });
       // Deleted from the catalogue: listed from the record's snapshots, after catalogue courses.
       assert.deepEqual(row('OLDC 100'), {
-        courseCode: 'OLDC 100', courseName: 'Retired Course', creditHours: 3, reasons: ['failed'],
+        courseCode: 'OLDC 100', courseName: 'Retired Course', creditHours: 4, reasons: ['failed'],
         lastAttempt: { termName: 'Winter 2023', grade: 4.7, status: 'completed' }, attemptsCount: 1,
         prerequisites: [], offeringSeasons: [], currentlyEnrolled: false, inCatalogue: false,
       });
@@ -241,13 +242,13 @@ test('requirement 61: failed and unattended courses as mandatory-course candidat
         approvedAt: '2025-09-01T09:00:00.000Z', approvedBy: { fullName: 'Coordinator', role: 'coordinator' }, reason: 'Replaced in the updated study plan.',
       });
       assert.deepEqual(body.removalApproved[0].reasons, ['failed']);
-      assert.deepEqual(body.totals, { mandatoryCount: 6, mandatoryCreditHours: 21, removalApprovedCount: 1 });
+      assert.deepEqual(body.totals, { mandatoryCount: 6, mandatoryCreditHours: 22, removalApprovedCount: 1 });
 
       // Revoking the approval makes the course mandatory again.
       await MandatoryCourseRemoval.updateOne({ student: own._id, course: chemistry._id }, { $set: { status: 'revoked' } });
       const revoked = (await candidates(own)).body;
       assert.equal(codes(revoked.mandatory)[0], 'CHEM 102');
-      assert.deepEqual(revoked.totals, { mandatoryCount: 7, mandatoryCreditHours: 23, removalApprovedCount: 0 });
+      assert.deepEqual(revoked.totals, { mandatoryCount: 7, mandatoryCreditHours: 24, removalApprovedCount: 0 });
       // A new approval is a new document next to the revoked one.
       await MandatoryCourseRemoval.create(removal(chemistry, 'approved'));
       assert.deepEqual(codes((await candidates(own)).body.removalApproved), ['CHEM 102']);
@@ -260,7 +261,7 @@ test('requirement 61: failed and unattended courses as mandatory-course candidat
       assert.ok(!codes(body.mandatory).includes('MATH 103'));
       // MATH 103 is now a passed prerequisite of CSEN 301.
       assert.deepEqual(body.mandatory.find((entry) => entry.courseCode === 'CSEN 301').prerequisites, [{ code: 'CSEN 202', passed: true }, { code: 'MATH 103', passed: true }]);
-      assert.deepEqual(body.totals, { mandatoryCount: 5, mandatoryCreditHours: 17, removalApprovedCount: 1 });
+      assert.deepEqual(body.totals, { mandatoryCount: 5, mandatoryCreditHours: 18, removalApprovedCount: 1 });
     });
 
     await t.test('record and removal rules are validated', async () => {

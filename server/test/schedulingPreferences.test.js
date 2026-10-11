@@ -172,14 +172,19 @@ test('requirement 57: Advising Students submit and update scheduling preferences
     const winter = await term('Winter 2026', 'Winter', 2026, '2026-10-01', '2027-01-31', '2026-10-20');
     const spring = await term('Spring 2027', 'Spring', 2027, '2027-02-15', '2027-06-30', '2027-03-01');
 
-    const course = (code, name) => Course.create({ code, name, creditHours: 5, type: 'core', faculty: 'MET', recommendedSemester: 5, offeringSeasons: ['Winter'] });
+    const course = (code, name) => Course.create({ code, name, creditHours: 6, type: 'core', faculty: 'MET', recommendedSemester: 5, offeringSeasons: ['Winter'] });
     const databases = await course('CSEN 501', 'Databases I');
     const networks = await course('CSEN 503', 'Introduction to Communication Networks');
     const group = (type, groupNumber, dayName, startTime, endTime, assignedCount = 0) => ({ type, groupNumber, day: dayName, startTime, endTime, room: 'SECRET-ROOM', maxCapacity: 30, assignedCount });
     const published = await CourseOffering.create({ course: databases._id, term: winter._id, isPublished: true, instructors: ['SECRET-INSTRUCTOR'],
+      lectureSlots: 2, tutorialSlots: 1, labSlots: 0,
       groups: [group('Lecture', 'L1', 'Sunday', '08:15', '09:45', 7), group('Tutorial', 'T1', 'Monday', '10:00', '11:30', 3)] });
-    const unpublished = await CourseOffering.create({ course: networks._id, term: winter._id, isPublished: false, groups: [group('Lecture', 'L1', 'Tuesday', '08:15', '09:45')] });
-    const otherTerm = await CourseOffering.create({ course: networks._id, term: spring._id, isPublished: true, groups: [group('Lecture', 'L1', 'Tuesday', '08:15', '09:45')] });
+    await assert.rejects(
+      CourseOffering.create({ course: databases._id, term: winter._id, lectureSlots: 2, tutorialSlots: 0, labSlots: 0 }),
+      /exactly 3/,
+    );
+    const unpublished = await CourseOffering.create({ course: networks._id, term: winter._id, isPublished: false, lectureSlots: 3, groups: [group('Lecture', 'L1', 'Tuesday', '08:15', '09:45')] });
+    const otherTerm = await CourseOffering.create({ course: networks._id, term: spring._id, isPublished: true, lectureSlots: 3, groups: [group('Lecture', 'L1', 'Tuesday', '08:15', '09:45')] });
 
     let clock = new Date('2026-10-10T10:00:00Z');
     const app = express();

@@ -8,10 +8,16 @@ const courseSchema = new mongoose.Schema(
   {
     code: { type: String, required: true, unique: true, uppercase: true, trim: true },
     name: { type: String, required: true, trim: true, maxlength: 150 },
-    creditHours: { type: Number, required: true, min: 0.5, max: 12 },
-    lectureHours: { type: Number, required: true, min: 0, default: 0 },
-    tutorialHours: { type: Number, required: true, min: 0, default: 0 },
-    labHours: { type: Number, required: true, min: 0, default: 0 },
+    creditHours: {
+      type: Number,
+      required: true,
+      min: 2,
+      max: 12,
+      validate: [
+        { validator: Number.isInteger, message: 'Credit hours must be a whole number.' },
+        { validator: (credits) => credits % 2 === 0, message: 'Credit hours must be a multiple of 2.' },
+      ],
+    },
     type: { type: String, required: true, enum: COURSE_TYPES },
     faculty: { type: String, required: true, enum: COURSE_FACULTIES },
     recommendedSemester: { type: Number, required: true, min: 1, max: 10 },

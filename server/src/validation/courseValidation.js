@@ -24,22 +24,10 @@ export function validateCourseFields(body = {}) {
   if (!name || name.length > 150) fieldErrors.name = 'Course name is required (max 150 characters).';
   else value.name = name;
 
-  const credits = body.creditHours === '' || body.creditHours == null ? NaN : Number(body.creditHours);
-  if (!Number.isFinite(credits) || credits < 0.5 || credits > 12) {
-    fieldErrors.creditHours = 'Credit hours must be a number between 0.5 and 12.';
-  } else {
-    value.creditHours = credits;
-  }
-
-  for (const [field, label] of [
-    ['lectureHours', 'Lecture hours'],
-    ['tutorialHours', 'Tutorial hours'],
-    ['labHours', 'Lab hours'],
-  ]) {
-    const hours = body[field] === '' || body[field] == null ? 0 : wholeNumber(body[field], { min: 0, max: 20 });
-    if (hours === null) fieldErrors[field] = `${label} must be a whole number from 0 to 20.`;
-    else value[field] = hours;
-  }
+  const creditHours = wholeNumber(body.creditHours, { min: 2, max: 12 });
+  if (creditHours === null) fieldErrors.creditHours = 'Credit hours must be a whole number from 2 to 12.';
+  else if (creditHours % 2 !== 0) fieldErrors.creditHours = 'Credit hours must be a multiple of 2.';
+  else value.creditHours = creditHours;
 
   if (!COURSE_TYPES.includes(body.type)) fieldErrors.type = `Type must be one of: ${COURSE_TYPES.join(', ')}.`;
   else value.type = body.type;

@@ -11,6 +11,7 @@
     "seed:demo-cohort": "node src/scripts/seedDemoCohort.js",
     "seed:teaching-assistants": "node src/scripts/seedTeachingAssistants.js",
     "format:student-ids": "node src/scripts/formatStudentIds.js",
+    "migrate:offering-slots": "node src/scripts/migrateOfferingSlots.js",
     "migrate:workflow-statuses": "node src/scripts/migrateWorkflowStatuses.js",
     "seed:profiles": "node src/scripts/seedStudentProfiles.js",
     "seed:notifications": "node src/scripts/seedNotifications.js",

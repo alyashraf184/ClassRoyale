@@ -12,8 +12,12 @@ export default function CourseOfferingsPage() {
   const [isCreating, setIsCreating] = useState(false);
   const [newOffering, setNewOffering] = useState({
     course: '', term: '', instructors: '', eligibleMajors: [], eligibleSemesters: '',
+    lectureSlots: 0, tutorialSlots: 0, labSlots: 0,
     groups: [{ type: 'Lecture', groupNumber: 'L1', day: 'Sunday', startTime: '08:00', endTime: '10:00', room: 'H1', maxCapacity: 30 }]
   });
+  const selectedCourse = courses.find(course => course._id === newOffering.course);
+  const weeklySlotTotal = Number(newOffering.lectureSlots) + Number(newOffering.tutorialSlots) + Number(newOffering.labSlots);
+  const requiredWeeklySlots = selectedCourse ? selectedCourse.creditHours / 2 : 0;
 
   useEffect(() => {
     async function fetchData() {
@@ -53,10 +57,17 @@ export default function CourseOfferingsPage() {
   const handleCreate = async (e) => {
     e.preventDefault();
     setError('');
+    if (!selectedCourse || weeklySlotTotal !== requiredWeeklySlots) {
+      setError(`Weekly lecture, tutorial and lab slots must total exactly ${requiredWeeklySlots} for the selected course.`);
+      return;
+    }
     const payload = {
       ...newOffering,
-      instructors: newOffering.instructors.split(',').map(i => i.trim()),
+      instructors: newOffering.instructors.split(',').map(i => i.trim()).filter(Boolean),
       eligibleSemesters: newOffering.eligibleSemesters.split(',').map(s => Number(s.trim())),
+      lectureSlots: Number(newOffering.lectureSlots),
+      tutorialSlots: Number(newOffering.tutorialSlots),
+      labSlots: Number(newOffering.labSlots),
     };
 
     try {
@@ -120,46 +131,76 @@ export default function CourseOfferingsPage() {
       {isCreating && (
         <form className="admin-form offering-form" onSubmit={handleCreate}>
           <h3>Create course offering</h3>
-          <div className="admin-form-grid">
-          <div className="admin-field">
+          <div className="admin-field offering-course-field">
             <label htmlFor="offering-course">Course</label>
             <select id="offering-course" value={newOffering.course} onChange={e => setNewOffering({...newOffering, course: e.target.value})} required>
               <option value="">Select Course</option>
               {courses.length === 0 && <option disabled>No courses found in database</option>}
-              {courses.map(c => <option key={c._id} value={c._id}>{c.code} - {c.name}</option>)}
+              {courses.map(c => <option key={c._id} value={c._id}>{c.code} - {c.name} ({c.creditHours} credits)</option>)}
             </select>
           </div>
-          <div className="admin-field">
-            <label htmlFor="offering-term">Term</label>
-            <select id="offering-term" value={newOffering.term} onChange={e => setNewOffering({...newOffering, term: e.target.value})} required>
-              <option value="">Select Term</option>
-              {terms.length === 0 && <option disabled>No terms found in database</option>}
-              {terms.map(t => <option key={t._id} value={t._id}>{t.name}</option>)}
-            </select>
-          </div>
-          <div className="admin-field">
-            <label htmlFor="offering-instructors">Instructors (comma separated)</label>
-            <input id="offering-instructors" value={newOffering.instructors} onChange={e => setNewOffering({...newOffering, instructors: e.target.value})} required />
-          </div>
-          <fieldset className="admin-field">
-            <legend>Eligible majors</legend>
-            {MAJORS.map((major) => (
-              <label key={major}>
-                <input type="checkbox" checked={newOffering.eligibleMajors.includes(major)}
-                  onChange={e => setNewOffering(current => ({
-                    ...current,
-                    eligibleMajors: e.target.checked
-                      ? [...current.eligibleMajors, major]
-                      : current.eligibleMajors.filter(value => value !== major),
-                  }))} />
-                {major}
-              </label>
-            ))}
-          </fieldset>
-          <div className="admin-field">
-            <label htmlFor="offering-semesters">Eligible semesters (comma separated)</label>
-            <input id="offering-semesters" value={newOffering.eligibleSemesters} onChange={e => setNewOffering({...newOffering, eligibleSemesters: e.target.value})} required />
-          </div>
+          {selectedCourse && (
+            <fieldset className="offering-slot-allocation">
+              <legend>Weekly session allocation</legend>
+              <p className="offering-slot-help">
+                {selectedCourse.creditHours} credit hours require exactly {requiredWeeklySlots} weekly slots
+                (2 hours per slot).
+              </p>
+              <div className="offering-slot-grid">
+                {[
+                  ['lectureSlots', 'Lectures per week'],
+                  ['tutorialSlots', 'Tutorials per week'],
+                  ['labSlots', 'Labs per week'],
+                ].map(([field, label]) => (
+                  <div className="admin-field" key={field}>
+                    <label htmlFor={`offering-${field}`}>{label}</label>
+                    <input id={`offering-${field}`} type="number" min="0" max={requiredWeeklySlots}
+                      step="1" required value={newOffering[field]}
+                      onChange={e => setNewOffering(current => ({ ...current, [field]: e.target.value }))} />
+                  </div>
+                ))}
+              </div>
+              <p className={`offering-slot-total${weeklySlotTotal === requiredWeeklySlots ? ' is-complete' : ''}`} aria-live="polite">
+                Weekly slots assigned: {weeklySlotTotal} of {requiredWeeklySlots} required.
+              </p>
+            </fieldset>
+          )}
+          <div className="admin-form-grid offering-details-grid">
+            <div className="admin-field">
+              <label htmlFor="offering-term">Term</label>
+              <select id="offering-term" value={newOffering.term} onChange={e => setNewOffering({...newOffering, term: e.target.value})} required>
+                <option value="">Select Term</option>
+                {terms.length === 0 && <option disabled>No terms found in database</option>}
+                {terms.map(t => <option key={t._id} value={t._id}>{t.name}</option>)}
+              </select>
+            </div>
+            <div className="admin-field">
+              <label htmlFor="offering-instructors">Instructor GUC emails (comma separated)</label>
+              <input id="offering-instructors" type="text" placeholder="name@guc.edu.eg, another@guc.edu.eg"
+                value={newOffering.instructors} onChange={e => setNewOffering({...newOffering, instructors: e.target.value})} required />
+              <small>Each email must belong to an active Teaching Assistant or Advisor account.</small>
+            </div>
+            <div className="admin-field">
+              <label htmlFor="offering-semesters">Eligible semesters (comma separated)</label>
+              <input id="offering-semesters" value={newOffering.eligibleSemesters} onChange={e => setNewOffering({...newOffering, eligibleSemesters: e.target.value})} required />
+            </div>
+            <fieldset className="admin-field offering-majors">
+              <legend>Eligible majors</legend>
+              <div className="offering-major-options">
+                {MAJORS.map((major) => (
+                  <label key={major}>
+                    <input type="checkbox" checked={newOffering.eligibleMajors.includes(major)}
+                      onChange={e => setNewOffering(current => ({
+                        ...current,
+                        eligibleMajors: e.target.checked
+                          ? [...current.eligibleMajors, major]
+                          : current.eligibleMajors.filter(value => value !== major),
+                      }))} />
+                    {major}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
           </div>
           <div className="admin-form-actions"><button type="submit" className="submit-button">Save offering</button></div>
         </form>
@@ -172,7 +213,7 @@ export default function CourseOfferingsPage() {
             <th>Course</th>
             <th>Term</th>
             <th>Status</th>
-            <th>Slots</th>
+            <th>Weekly sessions</th>
             <th>Actions</th>
           </tr>
         </thead>
@@ -186,7 +227,9 @@ export default function CourseOfferingsPage() {
                   {off.isPublished ? 'Published' : 'Draft'}
                 </span>
               </td>
-              <td>{off.groups?.length || 0} slots</td>
+              <td>
+                {off.lectureSlots} lecture · {off.tutorialSlots} tutorial · {off.labSlots} lab
+              </td>
               <td>
                 <div className="table-actions">
                 <button type="button" className="table-action" onClick={() => handleTogglePublish(off._id, off.isPublished)}>

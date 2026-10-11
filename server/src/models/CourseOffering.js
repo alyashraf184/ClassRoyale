@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
 import { STUDENT_MAJORS } from '../utils/majors.js';
+import Course from './Course.js';
+import { validateOfferingSlots } from '../validation/courseOfferingValidation.js';
 
 const groupSchema = new mongoose.Schema({
     type: { 
@@ -27,6 +29,9 @@ const courseOfferingSchema = new mongoose.Schema({
         ref: 'Term', 
         required: true 
     },
+    lectureSlots: { type: Number, required: true, min: 0, validate: Number.isInteger, default: 0 },
+    tutorialSlots: { type: Number, required: true, min: 0, validate: Number.isInteger, default: 0 },
+    labSlots: { type: Number, required: true, min: 0, validate: Number.isInteger, default: 0 },
     instructors: [{ type: String }], 
     eligibleMajors: [{ type: String, enum: STUDENT_MAJORS }],
     eligibleSemesters: [{ type: Number }], 
@@ -36,5 +41,20 @@ const courseOfferingSchema = new mongoose.Schema({
     },
     groups: [groupSchema] 
 }, { timestamps: true });
+
+courseOfferingSchema.pre('validate', async function validateWeeklySlots() {
+    const course = this.populated('course')
+        ? this.course
+        : await Course.findById(this.course).select('creditHours');
+    if (!course) {
+        this.invalidate('course', 'The selected course does not exist.');
+        return;
+    }
+
+    const { fieldErrors } = validateOfferingSlots(this, course.creditHours);
+    for (const [field, message] of Object.entries(fieldErrors)) {
+        this.invalidate(field === 'slots' ? 'lectureSlots' : field, message);
+    }
+});
 
 export default mongoose.model('CourseOffering', courseOfferingSchema);

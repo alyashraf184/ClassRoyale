@@ -6,11 +6,6 @@ import Course from '../models/Course.js';
 import Term from '../models/Term.js';
 import User from '../models/User.js';
 
-const demoCourses = [
-  { code: 'DEMO 101', name: 'Introduction to Computer Science', creditHours: 6, recommendedSemester: 1 },
-  { code: 'DEMO 102', name: 'Mathematics I', creditHours: 6, recommendedSemester: 1 },
-  { code: 'DEMO 201', name: 'Data Structures and Algorithms', creditHours: 6, recommendedSemester: 3 },
-];
 const recordTerms = ['Winter 2024', 'Spring 2024', 'Winter 2025'];
 const advisorNames = ['Ahmed Hassan', 'Mariam El-Sayed', 'Omar Khalil', 'Salma Naguib'];
 const administratorNames = ['Youssef Mansour', 'Nour Abdelrahman'];
@@ -60,30 +55,13 @@ function createAccounts() {
 }
 
 async function ensureDemoCourses() {
-  for (const course of demoCourses) {
-    await Course.updateOne(
-      { code: course.code },
-      {
-        $setOnInsert: {
-          ...course,
-          type: 'core',
-          faculty: 'MET',
-          offeringSeasons: ['Winter', 'Spring'],
-          prerequisites: [],
-        },
-      },
-      { upsert: true, runValidators: true },
-    );
-  }
-
-  const courses = await Course.find()
+  const courses = await Course.find({ code: { $in: ['CSEN 102', 'MATH 103', 'PHYS 101'] } })
     .select('_id code name creditHours')
-    .sort({ recommendedSemester: 1, code: 1 })
-    .limit(3)
+    .sort({ code: 1 })
     .lean();
 
   if (courses.length < 3) {
-    throw new Error('Unable to prepare three courses for demo academic history.');
+    throw new Error('Seed the MET course catalogue before preparing demo academic history.');
   }
 
   return courses;

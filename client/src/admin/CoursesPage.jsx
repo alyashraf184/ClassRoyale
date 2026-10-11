@@ -12,10 +12,7 @@ const SEASONS = ['Winter', 'Spring', 'Summer'];
 const emptyForm = {
   code: '',
   name: '',
-  creditHours: '',
-  lectureHours: '0',
-  tutorialHours: '0',
-  labHours: '0',
+  creditHours: '2',
   type: 'core',
   faculty: 'MET',
   recommendedSemester: '1',
@@ -46,7 +43,6 @@ export default function CoursesPage({ onSessionExpired }) {
   const [formError, setFormError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [notice, setNotice] = useState('');
-
   async function loadCourses() {
     setIsLoading(true);
     setLoadError('');
@@ -124,9 +120,6 @@ export default function CoursesPage({ onSessionExpired }) {
         code: course.code,
         name: course.name,
         creditHours: String(course.creditHours),
-        lectureHours: String(course.lectureHours),
-        tutorialHours: String(course.tutorialHours),
-        labHours: String(course.labHours),
         type: course.type,
         faculty: course.faculty,
         recommendedSemester: String(course.recommendedSemester),
@@ -246,12 +239,6 @@ export default function CoursesPage({ onSessionExpired }) {
               <div><dt>Faculty / major</dt><dd>{course.faculty}</dd></div>
               <div><dt>Recommended semester</dt><dd>{course.recommendedSemester}</dd></div>
               <div><dt>Offering seasons</dt><dd>{course.offeringSeasons.join(', ')}</dd></div>
-              <div>
-                <dt>Weekly hours</dt>
-                <dd>
-                  {course.lectureHours} lecture · {course.tutorialHours} tutorial · {course.labHours} lab
-                </dd>
-              </div>
             </dl>
             <div className="detail-lists">
               <section>
@@ -325,8 +312,9 @@ export default function CoursesPage({ onSessionExpired }) {
             </div>
             <div className="admin-field">
               <label htmlFor="course-credits">Credit hours</label>
-              <input id="course-credits" type="number" min="0.5" max="12" step="0.5" value={form.creditHours}
+              <input id="course-credits" type="number" min="2" max="12" step="2" value={form.creditHours}
                 onChange={(e) => setField('creditHours', e.target.value)} />
+              <small>Weekly lecture, tutorial and lab slots are assigned when creating an offering.</small>
               {fieldErrors.creditHours && <p className="field-error">{fieldErrors.creditHours}</p>}
             </div>
             <div className="admin-field">
@@ -367,18 +355,6 @@ export default function CoursesPage({ onSessionExpired }) {
               </div>
               {fieldErrors.offeringSeasons && <p className="field-error">{fieldErrors.offeringSeasons}</p>}
             </fieldset>
-            {[
-              ['lectureHours', 'Lecture hours'],
-              ['tutorialHours', 'Tutorial hours'],
-              ['labHours', 'Lab hours'],
-            ].map(([field, label]) => (
-              <div className="admin-field" key={field}>
-                <label htmlFor={`course-${field}`}>{label}</label>
-                <input id={`course-${field}`} type="number" min="0" max="20" value={form[field]}
-                  onChange={(e) => setField(field, e.target.value)} />
-                {fieldErrors[field] && <p className="field-error">{fieldErrors[field]}</p>}
-              </div>
-            ))}
           </div>
 
           <fieldset className="prerequisite-picker">
