@@ -1,3 +1,4 @@
+import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
 import './preferences.css';
@@ -93,9 +94,9 @@ export default function StudentPreferencesPanel({ studentId, initialTermId, onSe
       <p className="preferences-notice">Satisfy these preferences only when feasible. Mandatory courses, prerequisites, published offerings, capacity, timetable-clash rules, credit-hour limits and approved extra-hour rules always take priority.</p>
       {!initialTermId && terms.length > 0 && <div className="advising-search-field preferences-term-picker">
         <label htmlFor="staff-preferences-term">Term</label>
-        <select id="staff-preferences-term" value={detail?.term.id || selectedTermId} disabled={loading} onChange={(event) => setSelection({ studentId, termId: event.target.value })}>
+        <Dropdown id="staff-preferences-term" value={detail?.term.id || selectedTermId} disabled={loading} onChange={(event) => setSelection({ studentId, termId: event.target.value })}>
           {terms.map((term) => <option key={term.id} value={term.id}>{term.name}{term.hasPreferences ? ' — submitted' : ' — none submitted'}</option>)}
-        </select>
+        </Dropdown>
       </div>}
       {loading ? <p role="status">Loading scheduling preferences…</p> : error ? <div role="alert" className="advising-directory-error">
         <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>

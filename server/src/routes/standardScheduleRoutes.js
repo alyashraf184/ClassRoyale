@@ -5,6 +5,8 @@ import CourseOffering from '../models/CourseOffering.js';
 import Term from '../models/Term.js';
 import StandardScheduleTemplate from '../models/StandardScheduleTemplate.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { assertScheduleHasNoClashes } from '../services/timetableDistribution.js';
+import { snapshotGroup, meetingsOf } from '../services/scheduleMeetings.js';
 
 const router = Router();
 
@@ -58,25 +60,22 @@ async function validateTemplateCourses(courses, termId) {
     const tutorial = pickGroup('Tutorial', item.tutorialGroup);
     const lab = pickGroup('Lab', item.labGroup);
 
-    if (offering.groups.some((g) => g.type === 'Lecture') && !lecture) {
-      throw new Error(`Select a lecture group for ${offering.course.code}.`);
+    for (const [type, selected] of [['Lecture', lecture], ['Tutorial', tutorial], ['Lab', lab]]) {
+      if (offering.groups.some((g) => g.type === type) && !selected) {
+        throw new Error(`Select a ${type.toLowerCase()} group for ${offering.course.code}.`);
+      }
+      if (selected && meetingsOf(selected).length !== offering[`${type.toLowerCase()}Slots`]) throw new Error(`Every weekly ${type.toLowerCase()} meeting must be assigned for ${offering.course.code}.`);
     }
 
     resolved.push({ offering, course: offering.course, lecture, tutorial, lab });
   }
 
+  assertScheduleHasNoClashes(resolved);
   return resolved;
 }
 
 function slotSnapshot(group) {
-  if (!group) return null;
-  return {
-    groupNumber: group.groupNumber,
-    day: group.day,
-    startTime: group.startTime,
-    endTime: group.endTime,
-    room: group.room,
-  };
+  return snapshotGroup(group);
 }
 
 function buildProcessedSchedule(template, resolvedCourses) {
@@ -95,9 +94,9 @@ async function changeAssignedCounts(template, delta) {
   for (const item of template.courses) {
     const offering = await CourseOffering.findById(item.courseOffering);
     if (!offering) continue;
-    const groupNumbers = [item.lectureGroup, item.tutorialGroup, item.labGroup].filter(Boolean);
-    for (const number of groupNumbers) {
-      const group = offering.groups.find((g) => g.groupNumber === number);
+    for (const [type, number] of [['Lecture', item.lectureGroup], ['Tutorial', item.tutorialGroup], ['Lab', item.labGroup]]) {
+      if (!number) continue;
+      const group = offering.groups.find((g) => g.type === type && g.groupNumber === number);
       if (group) group.assignedCount = Math.max(0, group.assignedCount + delta);
     }
     await offering.save();
@@ -183,7 +182,11 @@ router.patch('/templates/:id/publish', async (req, res) => {
   try {
     const template = await StandardScheduleTemplate.findById(req.params.id);
     if (!template) return res.status(404).json({ error: 'Schedule template not found.' });
-    template.isPublished = Boolean(req.body.isPublished);
+    if (typeof req.body.isPublished !== 'boolean') {
+      return res.status(400).json({ error: 'isPublished must be a boolean.' });
+    }
+    if (req.body.isPublished) await validateTemplateCourses(template.courses, template.term);
+    template.isPublished = req.body.isPublished;
     await template.save();
     res.json({ template });
   } catch (error) {
@@ -226,23 +229,31 @@ router.patch('/students/:studentId/standard-group', async (req, res) => {
     const student = await User.findOne({ _id: req.params.studentId, role: 'normal_student' });
     if (!student) return res.status(404).json({ error: 'Normal student not found.' });
 
-    const template = await StandardScheduleTemplate.findOne({
-      _id: req.body.templateId,
+    const studyGroup = String(req.body.studyGroup || '').trim();
+    if (!['1', '2', '3'].includes(studyGroup)) {
+      return res.status(400).json({ error: 'Select a standard schedule group from 1 to 3.' });
+    }
+
+    const major = student.studentProfile?.major;
+    const semesterNumber = Number(String(student.studentProfile?.currentSemester || '').match(/\d+/)?.[0]);
+    if (!major || !semesterNumber) {
+      return res.status(400).json({ error: 'The student must have a valid major and semester before assignment.' });
+    }
+
+    const templates = await StandardScheduleTemplate.find({
       isPublished: true,
+      major,
+      semester: semesterNumber,
+      studyGroup,
     }).populate('term').populate({ path: 'courses.courseOffering', populate: { path: 'course' } });
 
-    if (!template) return res.status(400).json({ error: 'The selected standard schedule group does not exist or is not published.' });
-
-    if (template.major !== student.studentProfile?.major) {
-      return res.status(400).json({ error: 'The group major does not match the student major.' });
-    }
-
-    const semesterNumber = Number(String(student.studentProfile?.currentSemester || '').match(/\d+/)?.[0]);
-    if (semesterNumber && template.semester !== semesterNumber) {
-      return res.status(400).json({ error: 'The group semester does not match the student semester.' });
-    }
+    const template = templates.sort((left, right) =>
+      new Date(right.term?.termStart || 0) - new Date(left.term?.termStart || 0),
+    )[0];
+    if (!template) return res.status(400).json({ error: 'A published standard schedule template for this student group does not exist.' });
 
     const oldId = student.studentProfile?.standardScheduleGroup;
+    const resolved = await validateTemplateCourses(template.courses, template.term._id);
     if (oldId && String(oldId) === String(template._id)) {
       return res.json({
         message: 'Student is already assigned to this standard schedule group.',
@@ -254,11 +265,6 @@ router.patch('/students/:studentId/standard-group', async (req, res) => {
       const oldTemplate = await StandardScheduleTemplate.findById(oldId);
       if (oldTemplate) await changeAssignedCounts(oldTemplate, -1);
     }
-
-    const resolved = await validateTemplateCourses(
-      template.courses,
-      template.term._id,
-    );
 
     student.studentProfile.standardScheduleGroup = template._id;
     student.studentProfile.processedSchedule = {

@@ -1,3 +1,4 @@
+import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
 import './preferences.css';
@@ -191,9 +192,9 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
       <p className="preferences-notice">Preferences help your advisor but are not guaranteed. They cannot override mandatory courses, prerequisites, published offerings, capacity, timetable-clash rules, credit-hour limits or approved extra-hour rules.</p>
       {terms.length > 0 && <div className="advising-search-field preferences-term-picker">
         <label htmlFor="preferences-term">Term</label>
-        <select id="preferences-term" value={detail?.term.id || selectedTermId} disabled={loading || saving} onChange={(event) => setSelectedTermId(event.target.value)}>
+        <Dropdown id="preferences-term" value={detail?.term.id || selectedTermId} disabled={loading || saving} onChange={(event) => setSelectedTermId(event.target.value)}>
           {terms.map((term) => <option key={term.id} value={term.id}>{term.name}{term.isOpen ? '' : ' (closed)'}{term.hasPreferences ? ' — saved' : ''}</option>)}
-        </select>
+        </Dropdown>
       </div>}
       {loading ? <p role="status">Loading scheduling preferences…</p> : error ? <div role="alert" className="advising-directory-error">
         <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
@@ -231,16 +232,16 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
           <div className="preferences-add">
             <div className="advising-search-field">
               <label htmlFor="preference-type">Type</label>
-              <select id="preference-type" value={draft.type} onChange={(event) => setDraft({ ...emptyDraft, type: event.target.value })}>
+              <Dropdown id="preference-type" value={draft.type} onChange={(event) => setDraft({ ...emptyDraft, type: event.target.value })}>
                 {Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
+              </Dropdown>
             </div>
             {draft.type !== 'preferred_group' && <div className="advising-search-field">
               <label htmlFor="preference-day">Day</label>
-              <select id="preference-day" value={draft.day} onChange={(event) => setDraft({ ...draft, day: event.target.value })}>
+              <Dropdown id="preference-day" value={draft.day} onChange={(event) => setDraft({ ...draft, day: event.target.value })}>
                 <option value="">{TIME_TYPES.includes(draft.type) ? 'Any day' : 'Select a day'}</option>
                 {options.days.map((day) => <option key={day} value={day}>{day}</option>)}
-              </select>
+              </Dropdown>
             </div>}
             {TIME_TYPES.includes(draft.type) && <>
               <div className="advising-search-field">
@@ -255,19 +256,19 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
             {draft.type === 'preferred_group' && <>
               <div className="advising-search-field">
                 <label htmlFor="preference-course">Course</label>
-                <select id="preference-course" value={draft.courseOffering} onChange={(event) => setDraft({ ...draft, courseOffering: event.target.value, group: '' })}>
+                <Dropdown id="preference-course" value={draft.courseOffering} onChange={(event) => setDraft({ ...draft, courseOffering: event.target.value, group: '' })}>
                   <option value="">{options.offerings.length ? 'Select a course' : 'No published offerings yet'}</option>
                   {options.offerings.map((offering) => <option key={offering.id} value={offering.id}>{offering.courseCode} — {offering.courseName}</option>)}
-                </select>
+                </Dropdown>
               </div>
               <div className="advising-search-field">
                 <label htmlFor="preference-group">Group</label>
-                <select id="preference-group" value={draft.group} disabled={!draftOffering} onChange={(event) => setDraft({ ...draft, group: event.target.value })}>
+                <Dropdown id="preference-group" value={draft.group} disabled={!draftOffering} onChange={(event) => setDraft({ ...draft, group: event.target.value })}>
                   <option value="">Select a group</option>
                   {(draftOffering?.groups ?? []).map((group) => <option key={`${group.groupType}|${group.groupNumber}`} value={`${group.groupType}|${group.groupNumber}`}>
                     {group.groupType} {group.groupNumber} · {group.day} {group.startTime}–{group.endTime}
                   </option>)}
-                </select>
+                </Dropdown>
               </div>
             </>}
             <button className="advising-search-button" type="button" disabled={!draftReady || items.length >= MAX_ITEMS || saving} onClick={addPreference}>Add preference</button>

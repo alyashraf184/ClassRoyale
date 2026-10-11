@@ -3,6 +3,7 @@ import { ADVISING_REASONS } from './advisingReasons.js';
 import { isValidStudentId } from '../utils/studentId.js';
 import { isWorkflowStatusAllowed, STUDENT_WORKFLOW_STATUSES } from '../utils/workflowStatus.js';
 import { STUDENT_MAJORS } from '../utils/majors.js';
+import { meetingSchema } from './Meeting.js';
 
 export const USER_ROLES = [
   'normal_student',
@@ -119,6 +120,7 @@ const userSchema = new mongoose.Schema(
             courseName: String,
             creditHours: Number,
             lecture: {
+              meetings: { type: [meetingSchema], default: undefined },
               groupNumber: String,
               day: String,
               startTime: String,
@@ -126,6 +128,7 @@ const userSchema = new mongoose.Schema(
               room: String,
             },
             tutorial: {
+              meetings: { type: [meetingSchema], default: undefined },
               groupNumber: String,
               day: String,
               startTime: String,
@@ -133,6 +136,7 @@ const userSchema = new mongoose.Schema(
               room: String,
             },
             lab: {
+              meetings: { type: [meetingSchema], default: undefined },
               groupNumber: String,
               day: String,
               startTime: String,

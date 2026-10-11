@@ -1,3 +1,4 @@
+import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
 
 const SEASONS = ['Winter', 'Spring', 'Summer'];
@@ -118,9 +119,9 @@ export default function TermsPage({ onSessionExpired }) {
           <div className="admin-form-grid">
             <div className="admin-field">
               <label htmlFor="term-season">Season</label>
-              <select id="term-season" value={form.season} onChange={(e) => setField('season', e.target.value)}>
+              <Dropdown id="term-season" value={form.season} onChange={(e) => setField('season', e.target.value)}>
                 {SEASONS.map((season) => <option key={season}>{season}</option>)}
-              </select>
+              </Dropdown>
               {fieldErrors.season && <p className="field-error">{fieldErrors.season}</p>}
             </div>
             <div className="admin-field">

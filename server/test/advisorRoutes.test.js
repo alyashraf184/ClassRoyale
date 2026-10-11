@@ -123,12 +123,7 @@ test('requirements 11–13: advisor membership, history and email delivery', asy
       assert.equal(added.body.advisor.fullName, 'Advisor One');
       assert.equal(added.body.emailNotification.status, 'sent');
       assert.equal(mail.length, 1);
-      assert.equal(
-        mail[0].to,
-        process.env.NODE_ENV !== 'production' && process.env.OTP_TEST_RECIPIENT
-          ? process.env.OTP_TEST_RECIPIENT
-          : advisorOne.email,
-      );
+      assert.equal(mail[0].to, advisorOne.email);
       assert.match(mail[0].subject, /added/);
       assert.match(mail[0].text, /Hello Advisor One/);
       const membership = await AdvisorMembership.findOne({ advisor: advisorOne._id }).lean();
@@ -187,12 +182,7 @@ test('requirements 11–13: advisor membership, history and email delivery', asy
       assert.equal(removed.status, 200);
       assert.equal(removed.body.advisor.inAdvisingSystem, false);
       assert.equal(removed.body.emailNotification.status, 'sent');
-      assert.equal(
-        mail.at(-1).to,
-        process.env.NODE_ENV !== 'production' && process.env.OTP_TEST_RECIPIENT
-          ? process.env.OTP_TEST_RECIPIENT
-          : advisorOne.email,
-      );
+      assert.equal(mail.at(-1).to, advisorOne.email);
       assert.match(mail.at(-1).subject, /removed/);
       assert.match(mail.at(-1).text, /currently assigned students have been unassigned/);
       assert.equal((await request()).body.advisors.length, 1);
@@ -301,25 +291,12 @@ test('requirements 11–13: advisor membership, history and email delivery', asy
       assert.equal((await AdvisorMembership.findOne({ advisor: advisorTwo._id })).status, 'removed');
       assert.equal((await request('/email-notifications/bad/retry', { method: 'POST' })).status, 404);
     });
-    await t.test('membership emails share the OTP test recipient in development and address the Advisor by name', async () => {
-      const previous = { mode: process.env.NODE_ENV, recipient: process.env.OTP_TEST_RECIPIENT };
-      try {
-        const membership = await AdvisorMembership.findOne({ advisor: advisorTwo._id });
-        const entry = membership.history.at(-1);
-        process.env.OTP_TEST_RECIPIENT = 'test-inbox@example.test';
-        process.env.NODE_ENV = 'development';
-        await sendEmail(entry);
-        assert.equal(mail.at(-1).to, 'test-inbox@example.test');
-        assert.match(mail.at(-1).text, /Hello Advisor Two,/);
-        process.env.NODE_ENV = 'production';
-        await sendEmail(entry);
-        assert.equal(mail.at(-1).to, advisorTwo.email);
-        assert.match(mail.at(-1).text, /Hello Advisor Two,/);
-      } finally {
-        for (const [key, value] of [['NODE_ENV', previous.mode], ['OTP_TEST_RECIPIENT', previous.recipient]]) {
-          if (value === undefined) delete process.env[key]; else process.env[key] = value;
-        }
-      }
+    await t.test('membership emails always use the Advisor account email and address the Advisor by name', async () => {
+      const membership = await AdvisorMembership.findOne({ advisor: advisorTwo._id });
+      const entry = membership.history.at(-1);
+      await sendEmail(entry);
+      assert.equal(mail.at(-1).to, advisorTwo.email);
+      assert.match(mail.at(-1).text, /Hello Advisor Two,/);
     });
     await t.test('Coordinator promotes a TA account in place and it logs in with the Advisor role', async () => {
       const before = await User.findById(teachingAssistant._id).select('+passwordHash').lean();

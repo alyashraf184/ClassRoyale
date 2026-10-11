@@ -24,6 +24,31 @@ export const STUDENT_WORKFLOW_STATUSES = [
   ...ADVISING_STUDENT_WORKFLOW_STATUSES,
 ];
 
+const BLOCKING_STEP_BY_STATUS = new Map([
+  ['Swap Request Open', 'Awaiting confirmation'],
+  ['Draft', 'Complete schedule draft'],
+  ['Ready for Student Review', 'Student review'],
+  ['Change Request Pending', 'Awaiting confirmation'],
+  ['Pending Approval', 'Awaiting advisor approval'],
+  ['Awaiting Payment Choice', 'Awaiting payment choice'],
+  ['Deferred to Next Installment', 'Deferred to next installment'],
+  ['Ready to Process', 'Schedule processing'],
+  ['Reopened', 'Update schedule draft'],
+]);
+
+export function deriveBlockingStep(status) {
+  return BLOCKING_STEP_BY_STATUS.get(status) ?? null;
+}
+
+export function blockingStepsForRole(role) {
+  const statuses = role === 'normal_student'
+    ? NORMAL_STUDENT_WORKFLOW_STATUSES
+    : role === 'advising_student'
+      ? ADVISING_STUDENT_WORKFLOW_STATUSES
+      : [];
+  return [...new Set(statuses.map(deriveBlockingStep).filter(Boolean))];
+}
+
 export function isWorkflowStatusAllowed(role, status) {
   if (role === 'normal_student') return NORMAL_STUDENT_WORKFLOW_STATUSES.includes(status);
   if (role === 'advising_student') return ADVISING_STUDENT_WORKFLOW_STATUSES.includes(status);

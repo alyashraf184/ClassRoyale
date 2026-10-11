@@ -1,3 +1,5 @@
+import { meetingsOf, snapshotGroup } from './scheduleMeetings.js';
+import { assertScheduleHasNoClashes } from './timetableDistribution.js';
 const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const time = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const id = (value) => String(value?._id ?? value);
@@ -11,18 +13,19 @@ export function eligibleSwapDestinations(schedule, templates) {
     for (const entry of template.courses) {
       const offering = entry.courseOffering;
       const course = offering?.course;
-      if (!offering?.isPublished || id(offering.term) !== id(schedule.term) || !course?.code || !course.name || !Array.isArray(offering.groups)) return [];
+      if (!offering || offering.isPublished !== true || id(offering.term) !== id(schedule.term) || !course?.code || !course.name || !Array.isArray(offering.groups)) return [];
       const snapshot = { courseCode: course.code, courseName: course.name };
       for (const [type, key] of [['Lecture', 'lecture'], ['Tutorial', 'tutorial'], ['Lab', 'lab']]) {
         const selected = entry[`${key}Group`];
         if (!selected) { if (offering.groups.some((group) => group.type === type)) return []; snapshot[key] = null; continue; }
         const slot = offering.groups.find((group) => group.type === type && group.groupNumber === selected);
-        if (!slot || !days.includes(slot.day) || !time.test(slot.startTime) || !time.test(slot.endTime) || slot.startTime >= slot.endTime || !slot.room) return [];
-        snapshot[key] = { groupNumber: slot.groupNumber, day: slot.day, startTime: slot.startTime, endTime: slot.endTime, room: slot.room };
+        if (!slot || meetingsOf(slot).some((m) => !days.includes(m.day) || !time.test(m.startTime) || !time.test(m.endTime) || m.startTime >= m.endTime || !m.room)) return [];
+        snapshot[key] = snapshotGroup(slot);
       }
       courses.push(snapshot);
     }
     const destinationCodes = new Set(courses.map((course) => course.courseCode));
+    try { assertScheduleHasNoClashes(courses); } catch { return []; }
     if (destinationCodes.size !== courses.length || destinationCodes.size !== codes.size || [...codes].some((code) => !destinationCodes.has(code))) return [];
     return [{ id: template._id, groupNumber: template.studyGroup, courses }];
   }).sort((a, b) => a.groupNumber.localeCompare(b.groupNumber, undefined, { numeric: true }));

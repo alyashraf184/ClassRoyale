@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
 import AdvisorMembership from '../models/AdvisorMembership.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { getWorkflowStateMap } from '../services/workflowStatus.js';
-import { STUDENT_WORKFLOW_STATUSES } from '../utils/workflowStatus.js';
+import { blockingStepsForRole, STUDENT_WORKFLOW_STATUSES } from '../utils/workflowStatus.js';
 import { STUDENT_MAJORS } from '../utils/majors.js';
 
 const router = Router();
@@ -77,14 +77,6 @@ router.get(
         return response.status(400).json({ error: 'Select a valid workflow status.' });
       }
 
-      if (
-        typeof blockingStep === 'string' &&
-        blockingStep.trim()
-      ) {
-        query['studentProfile.blockingStep'] =
-          blockingStep.trim();
-      }
-
       if (typeof advisor === 'string' && advisor.trim()) {
         if (!mongoose.isValidObjectId(advisor.trim())) {
           return response.status(400).json({ error: 'Select a valid advisor.' });
@@ -133,15 +125,17 @@ router.get(
               }
             : null,
           workflowStatus: workflowStates.get(String(student._id))?.status ?? null,
-          blockingStep: profile.blockingStep ?? null,
+          blockingStep: workflowStates.get(String(student._id))?.blockingStep ?? null,
           isActive: student.isActive,
           lastUpdated: workflowStates.get(String(student._id))?.lastUpdated ?? student.updatedAt,
         };
       });
 
-      const filteredStudents = requestedWorkflowStatus
-        ? result.filter((student) => student.workflowStatus === requestedWorkflowStatus)
-        : result;
+      const requestedBlockingStep = typeof blockingStep === 'string' ? blockingStep.trim() : '';
+      const filteredStudents = result.filter((student) => (
+        (!requestedWorkflowStatus || student.workflowStatus === requestedWorkflowStatus)
+        && (!requestedBlockingStep || student.blockingStep === requestedBlockingStep)
+      ));
 
       return response.json({
         count: filteredStudents.length,
@@ -161,10 +155,9 @@ router.get(
   requireRole('coordinator', 'administrator'),
   async (_request, response) => {
     try {
-      const [advisors, academicStandings, blockingSteps] = await Promise.all([
+      const [advisors, academicStandings] = await Promise.all([
         User.find({ role: 'advisor', isActive: true }).select('fullName').sort({ fullName: 1, _id: 1 }).lean(),
         User.distinct('studentProfile.academicStanding', { role: { $in: STUDENT_ROLES } }),
-        User.distinct('studentProfile.blockingStep', { role: { $in: STUDENT_ROLES } }),
       ]);
 
       const options = (values) => values
@@ -180,7 +173,12 @@ router.get(
         semesters: Array.from({ length: 10 }, (_, index) => `Semester ${index + 1}`),
         academicStandings: options(academicStandings),
         workflowStatuses: STUDENT_WORKFLOW_STATUSES,
-        blockingSteps: options(blockingSteps),
+        blockingSteps: [
+          ...new Set([
+            ...blockingStepsForRole('normal_student'),
+            ...blockingStepsForRole('advising_student'),
+          ]),
+        ].sort((left, right) => left.localeCompare(right)),
         accountStatuses: [
           { value: 'active', label: 'Active' },
           { value: 'inactive', label: 'Inactive' },
@@ -238,7 +236,7 @@ router.get(
               }
             : null,
           workflowStatus: workflowStates.get(String(student._id))?.status ?? null,
-          blockingStep: profile.blockingStep ?? null,
+          blockingStep: workflowStates.get(String(student._id))?.blockingStep ?? null,
           isActive: student.isActive,
           createdAt: student.createdAt,
           role: student.role,

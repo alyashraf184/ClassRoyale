@@ -4,6 +4,7 @@ import User from '../src/models/User.js';
 import {
   ADVISING_STUDENT_WORKFLOW_STATUSES,
   NORMAL_STUDENT_WORKFLOW_STATUSES,
+  deriveBlockingStep,
   deriveWorkflowStatus,
   isWorkflowStatusAllowed,
 } from '../src/utils/workflowStatus.js';
@@ -77,4 +78,14 @@ test('workflow statuses are derived from completed schedule and draft state', ()
     ...advising,
     studentProfile: { scheduleStatus: 'Advisor review required' },
   }), 'Not Started');
+});
+
+test('blocking steps are derived from workflow status, not stored profile text', () => {
+  assert.equal(deriveBlockingStep('Schedule Assigned'), null);
+  assert.equal(deriveBlockingStep('Processed'), null);
+  assert.equal(deriveBlockingStep('Swap Request Open'), 'Awaiting confirmation');
+  assert.equal(deriveBlockingStep('Change Request Pending'), 'Awaiting confirmation');
+  assert.equal(deriveBlockingStep('Pending Approval'), 'Awaiting advisor approval');
+  assert.equal(deriveBlockingStep('Ready to Process'), 'Schedule processing');
+  assert.equal(deriveBlockingStep('unknown'), null);
 });

@@ -26,7 +26,6 @@ export function validateCourseFields(body = {}) {
 
   const creditHours = wholeNumber(body.creditHours, { min: 2, max: 12 });
   if (creditHours === null) fieldErrors.creditHours = 'Credit hours must be a whole number from 2 to 12.';
-  else if (creditHours % 2 !== 0) fieldErrors.creditHours = 'Credit hours must be a multiple of 2.';
   else value.creditHours = creditHours;
 
   if (!COURSE_TYPES.includes(body.type)) fieldErrors.type = `Type must be one of: ${COURSE_TYPES.join(', ')}.`;

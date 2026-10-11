@@ -51,7 +51,7 @@ async function ensureOpenTerm(today) {
 // The group picker needs one published offering. Existing offerings are never modified:
 // a new one is created only for a catalogue course that has no offering in this term.
 async function ensurePublishedOffering(term) {
-  const existing = await CourseOffering.findOne({ term: term._id, isPublished: true, 'groups.0': { $exists: true } });
+  const existing = await CourseOffering.findOne({ term: term._id, 'groups.0': { $exists: true } });
   if (existing) return { offering: existing, created: false };
   const offered = await CourseOffering.distinct('course', { term: term._id });
   const course = await Course.findOne({ _id: { $nin: offered } }).sort({ recommendedSemester: 1, code: 1 }).select('_id faculty recommendedSemester creditHours');

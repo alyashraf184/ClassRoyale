@@ -1,12 +1,15 @@
+import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useMemo, useState } from 'react';
-
-function parseSemester(value) {
-  const match = String(value || '').match(/\d+/);
-  return match ? Number(match[0]) : '';
-}
 
 function groupOptions(offering, type) {
   return (offering?.groups || []).filter((group) => group.type === type);
+}
+
+function slotLabel(offering, type, selectedGroup) {
+  const group = groupOptions(offering, type).find((item) => item.groupNumber === selectedGroup)
+    || groupOptions(offering, type)[0];
+  if (!group) return `No ${type.toLowerCase()} slot`;
+  return `${type} ${group.groupNumber} · ${(group.meetings?.length ? group.meetings : [group]).map((m) => `${m.day} ${m.startTime}–${m.endTime} · ${m.room}`).join('; ')}`;
 }
 
 function emptyCourse() {
@@ -23,6 +26,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState({
     term: '', major: 'MET', semester: '1', studyGroup: '', courses: [emptyCourse()],
   });
@@ -82,6 +86,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
   }, [students, studentSearch]);
 
   function startCreate() {
+    setFormOpen(true);
     setEditing(null);
     setMessage('');
     setError('');
@@ -95,6 +100,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
   }
 
   function startEdit(template) {
+    setFormOpen(true);
     setEditing(template);
     setMessage('');
     setError('');
@@ -165,6 +171,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
           });
       setMessage(editing ? 'Standard schedule template updated.' : 'Standard schedule template created.');
       setEditing(null);
+      setFormOpen(false);
       setForm({ term: '', major: 'MET', semester: '1', studyGroup: '', courses: [emptyCourse()] });
       setTemplates((current) => {
         const item = result.template;
@@ -194,21 +201,31 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
   }
 
   async function assignStudent(student) {
-    const templateId = assignmentTemplate[student.id];
-    if (!templateId) return;
+    const studyGroup = assignmentTemplate[student.id];
+    if (!studyGroup) return;
     setError('');
     setMessage('');
     try {
       await api(`/api/standard-schedules/students/${student.id}/standard-group`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ templateId }),
+        body: JSON.stringify({ studyGroup }),
       });
       setMessage(`${student.fullName} was assigned and their processed schedule was created.`);
       await loadAll();
     } catch (err) {
       setError(err.message);
     }
+  }
+
+  function hasPublishedGroup(student, studyGroup) {
+    const semester = Number(String(student.currentSemester || '').match(/\d+/)?.[0]);
+    return templates.some((template) =>
+      template.isPublished
+      && template.major === student.major
+      && template.semester === semester
+      && template.studyGroup === studyGroup
+    );
   }
 
   if (loading) return <p className="profile-status">Loading standard schedules…</p>;
@@ -227,20 +244,20 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
       {error && <p className="form-error" role="alert">{error}</p>}
       {message && <p className="schedule-success" role="status">{message}</p>}
 
-      {(editing || form.term || form.studyGroup) && (
+      {formOpen && (
         <form className="schedule-form" onSubmit={saveTemplate}>
           <div className="schedule-form-grid">
             <label>Academic term
-              <select value={form.term} onChange={(e) => setForm({ ...form, term: e.target.value })} required>
+              <Dropdown value={form.term} onChange={(e) => setForm({ ...form, term: e.target.value })} required>
                 <option value="">Select term</option>
                 {terms.map((term) => <option key={term._id} value={term._id}>{term.name}</option>)}
-              </select>
+              </Dropdown>
             </label>
             <label>Major
-              <select value={form.major} onChange={(e) => setForm({ ...form, major: e.target.value })}>
+              <Dropdown value={form.major} onChange={(e) => setForm({ ...form, major: e.target.value })}>
                 <option value="MET">MET</option>
                 <option value="DMET">DMET</option>
-              </select>
+              </Dropdown>
             </label>
             <label>Semester
               <input type="number" min="1" max="10" value={form.semester} onChange={(e) => setForm({ ...form, semester: e.target.value })} required />
@@ -255,24 +272,25 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
             const offering = offerings.find((item) => String(item._id) === String(course.courseOffering));
             return (
               <div className="template-course-row" key={index}>
-                <select value={course.courseOffering} onChange={(e) => selectOffering(index, e.target.value)}>
+                <Dropdown value={course.courseOffering} onChange={(e) => selectOffering(index, e.target.value)}>
                   <option value="">Select published course</option>
                   {publishedOfferings.map((item) => (
                     <option key={item._id} value={item._id}>{item.course?.code} — {item.course?.name}</option>
                   ))}
-                </select>
-                <select value={course.lectureGroup} onChange={(e) => updateCourse(index, 'lectureGroup', e.target.value)} disabled={!offering}>
-                  <option value="">No lecture</option>
-                  {groupOptions(offering, 'Lecture').map((group) => <option key={group.groupNumber} value={group.groupNumber}>Lecture {group.groupNumber} · {group.day} {group.startTime}</option>)}
-                </select>
-                <select value={course.tutorialGroup} onChange={(e) => updateCourse(index, 'tutorialGroup', e.target.value)} disabled={!offering}>
-                  <option value="">No tutorial</option>
-                  {groupOptions(offering, 'Tutorial').map((group) => <option key={group.groupNumber} value={group.groupNumber}>Tutorial {group.groupNumber} · {group.day} {group.startTime}</option>)}
-                </select>
-                <select value={course.labGroup} onChange={(e) => updateCourse(index, 'labGroup', e.target.value)} disabled={!offering}>
-                  <option value="">No lab</option>
-                  {groupOptions(offering, 'Lab').map((group) => <option key={group.groupNumber} value={group.groupNumber}>Lab {group.groupNumber} · {group.day} {group.startTime}</option>)}
-                </select>
+                </Dropdown>
+                {['Lecture', 'Tutorial', 'Lab'].map((type) => {
+                  const key = `${type.toLowerCase()}Group`;
+                  const groups = groupOptions(offering, type);
+                  return <div className="template-course-slot" key={type}>
+                    <label>{type} group
+                      <Dropdown value={course[key]} disabled={!groups.length} onChange={(event) => updateCourse(index, key, event.target.value)} required={groups.length > 0}>
+                        <option value="">{groups.length ? 'Select group' : `No ${type.toLowerCase()} slot`}</option>
+                        {groups.map((group) => <option key={group.groupNumber} value={group.groupNumber}>Group {group.groupNumber}</option>)}
+                      </Dropdown>
+                    </label>
+                    {course[key] && <div>{slotLabel(offering, type, course[key])}</div>}
+                  </div>;
+                })}
                 <button type="button" className="text-button" onClick={() => setForm((current) => ({ ...current, courses: current.courses.filter((_, i) => i !== index) }))}>Remove</button>
               </div>
             );
@@ -280,7 +298,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
           <div className="schedule-form-actions">
             <button type="button" className="text-button" onClick={() => setForm((current) => ({ ...current, courses: [...current.courses, emptyCourse()] }))}>+ Add course</button>
             <button type="submit" className="submit-button" disabled={saving}>{saving ? 'Saving…' : editing ? 'Update template' : 'Create template'}</button>
-            <button type="button" className="text-button" onClick={() => { setEditing(null); setForm({ term: '', major: 'MET', semester: '1', studyGroup: '', courses: [emptyCourse()] }); }}>Cancel</button>
+            <button type="button" className="text-button" onClick={() => { setFormOpen(false); setEditing(null); setForm({ term: '', major: 'MET', semester: '1', studyGroup: '', courses: [emptyCourse()] }); }}>Cancel</button>
           </div>
         </form>
       )}
@@ -325,16 +343,14 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
                   <td>{student.currentSemester || '—'}</td>
                   <td>{student.standardScheduleGroup ? `${student.standardScheduleGroup.major} / ${student.standardScheduleGroup.studyGroup}` : 'Unassigned'}</td>
                   <td>
-                    <select value={assignmentTemplate[student.id] || ''} onChange={(e) => setAssignmentTemplate({ ...assignmentTemplate, [student.id]: e.target.value })}>
-                      <option value="">Select published group</option>
-                      {templates.filter((template) =>
-                        template.isPublished &&
-                        template.major === student.major &&
-                        template.semester === parseSemester(student.currentSemester)
-                      ).map((template) => (
-                        <option key={template._id} value={template._id}>{template.studyGroup} · {template.term?.name}</option>
+                    <Dropdown value={assignmentTemplate[student.id] || ''} onChange={(e) => setAssignmentTemplate({ ...assignmentTemplate, [student.id]: e.target.value })}>
+                      <option value="">Select group</option>
+                      {['1', '2', '3'].map((group) => (
+                        <option key={group} value={group} disabled={!hasPublishedGroup(student, group)}>
+                          Group {group}{hasPublishedGroup(student, group) ? '' : ' (template unavailable)'}
+                        </option>
                       ))}
-                    </select>
+                    </Dropdown>
                     <button type="button" onClick={() => assignStudent(student)}>Assign</button>
                   </td>
                 </tr>

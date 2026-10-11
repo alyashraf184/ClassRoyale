@@ -2,20 +2,22 @@ import mongoose from 'mongoose';
 import { STUDENT_MAJORS } from '../utils/majors.js';
 import Course from './Course.js';
 import { validateOfferingSlots } from '../validation/courseOfferingValidation.js';
+import { meetingSchema } from './Meeting.js';
 
 const groupSchema = new mongoose.Schema({
+    meetings: { type: [meetingSchema], default: undefined },
     type: { 
         type: String, 
         enum: ['Lecture', 'Tutorial', 'Lab'], 
         required: true 
     },
-    groupNumber: { type: String, required: true },
-    day: { type: String, required: true },
+    groupNumber: { type: String, required: true, trim: true, maxlength: 30 },
+    day: { type: String, required: true, enum: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] },
     startTime: { type: String, required: true },
     endTime: { type: String, required: true },
-    room: { type: String, required: true },
-    maxCapacity: { type: Number, required: true },
-    assignedCount: { type: Number, default: 0 },
+    room: { type: String, required: true, trim: true, maxlength: 100 },
+    maxCapacity: { type: Number, required: true, min: 1, validate: Number.isInteger },
+    assignedCount: { type: Number, default: 0, min: 0, validate: Number.isInteger },
 });
 
 const courseOfferingSchema = new mongoose.Schema({
@@ -37,7 +39,7 @@ const courseOfferingSchema = new mongoose.Schema({
     eligibleSemesters: [{ type: Number }], 
     isPublished: { 
         type: Boolean, 
-        default: false 
+        default: false
     },
     groups: [groupSchema] 
 }, { timestamps: true });

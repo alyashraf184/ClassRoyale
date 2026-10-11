@@ -15,7 +15,6 @@ const courseSchema = new mongoose.Schema(
       max: 12,
       validate: [
         { validator: Number.isInteger, message: 'Credit hours must be a whole number.' },
-        { validator: (credits) => credits % 2 === 0, message: 'Credit hours must be a multiple of 2.' },
       ],
     },
     type: { type: String, required: true, enum: COURSE_TYPES },

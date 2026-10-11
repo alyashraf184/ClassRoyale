@@ -1,3 +1,4 @@
+import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
 import CourseImport from './CourseImport.jsx';
 
@@ -215,7 +216,7 @@ export default function CoursesPage({ onSessionExpired }) {
               </button>
               {isConfirmingDelete ? (
                 <div className="delete-confirm" role="alertdialog" aria-label={`Confirm deleting ${course.code}`}>
-                  <span>Delete {course.code}? This cannot be undone.</span>
+                  <span>Delete {course.code}? It will be removed from student schedules and offerings; historical academic records are retained. This cannot be undone.</span>
                   <button className="danger-button" type="button" onClick={deleteCourse} disabled={isDeleting}>
                     {isDeleting ? 'Deleting…' : 'Yes, delete'}
                   </button>
@@ -312,23 +313,23 @@ export default function CoursesPage({ onSessionExpired }) {
             </div>
             <div className="admin-field">
               <label htmlFor="course-credits">Credit hours</label>
-              <input id="course-credits" type="number" min="2" max="12" step="2" value={form.creditHours}
+              <input id="course-credits" type="number" min="2" max="12" step="1" value={form.creditHours}
                 onChange={(e) => setField('creditHours', e.target.value)} />
               <small>Weekly lecture, tutorial and lab slots are assigned when creating an offering.</small>
               {fieldErrors.creditHours && <p className="field-error">{fieldErrors.creditHours}</p>}
             </div>
             <div className="admin-field">
               <label htmlFor="course-type">Course type</label>
-              <select id="course-type" value={form.type} onChange={(e) => setField('type', e.target.value)}>
+              <Dropdown id="course-type" value={form.type} onChange={(e) => setField('type', e.target.value)}>
                 {TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
+              </Dropdown>
               {fieldErrors.type && <p className="field-error">{fieldErrors.type}</p>}
             </div>
             <div className="admin-field">
               <label htmlFor="course-faculty">Faculty / major</label>
-              <select id="course-faculty" value={form.faculty} onChange={(e) => setField('faculty', e.target.value)}>
+              <Dropdown id="course-faculty" value={form.faculty} onChange={(e) => setField('faculty', e.target.value)}>
                 {FACULTIES.map((faculty) => <option key={faculty}>{faculty}</option>)}
-              </select>
+              </Dropdown>
               {fieldErrors.faculty && <p className="field-error">{fieldErrors.faculty}</p>}
             </div>
             <div className="admin-field">

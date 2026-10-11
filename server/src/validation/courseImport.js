@@ -1,5 +1,6 @@
 import { parseCsv, CsvFormatError } from '../utils/csv.js';
 import { validateCourseFields } from './courseValidation.js';
+import { curriculumRecords, isCurriculumHeader } from './curriculumImport.js';
 
 export const MAX_IMPORT_ROWS = 1000;
 
@@ -20,6 +21,8 @@ const ALIASES = new Map([
   ...CSV_COLUMNS.map((column) => [squash(column.header), column]),
   ['coursecode', CSV_COLUMNS[0]],
   ['coursename', CSV_COLUMNS[1]],
+  ['coursetitle', CSV_COLUMNS[1]],
+  ['totalhours', CSV_COLUMNS[2]],
   ['type', CSV_COLUMNS[3]],
   ['faculty', CSV_COLUMNS[4]],
   ['semester', CSV_COLUMNS[5]],
@@ -64,6 +67,12 @@ export function planCourseImport(csvText, existingCourses) {
     if (error instanceof CsvFormatError) return fileLevelError(`The file is not valid CSV: ${error.message}`);
     throw error;
   }
+  return planCourseRecords(records, existingCourses);
+}
+
+export function planCourseRecords(inputRecords, existingCourses) {
+  const records = inputRecords.some((record) => isCurriculumHeader(record.fields))
+    ? curriculumRecords(inputRecords) : inputRecords;
   if (!records.length) return fileLevelError('The file is empty. Add a header row and at least one course.');
 
   const [headerRecord, ...dataRecords] = records;

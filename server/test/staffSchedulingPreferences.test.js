@@ -174,7 +174,7 @@ test('requirement 58: Advisors and Coordinators view an advising student\'s sche
       assert.equal((await terms(unassigned)).body.terms.find((row) => row.id === String(winter._id)).hasPreferences, false);
     });
 
-    await t.test('currentlyAvailable follows the offering: removed group, unpublished offering', async () => {
+    await t.test('currentlyAvailable follows the offering term, publication status and groups', async () => {
       const available = async () => (await view(own)).body.preferences.items.filter((item) => item.type === 'preferred_group').map((item) => [item.groupNumber, item.currentlyAvailable]);
       assert.deepEqual(await available(), [['L1', true], ['T1', true]]);
       await CourseOffering.updateOne({ _id: offering._id }, { $pull: { groups: { groupNumber: 'T1' } } });
