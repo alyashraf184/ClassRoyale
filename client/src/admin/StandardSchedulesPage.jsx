@@ -1,5 +1,6 @@
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useMemo, useState } from 'react';
+import LoadingState from '../components/LoadingState.jsx';
 
 function groupOptions(offering, type) {
   return (offering?.groups || []).filter((group) => group.type === type);
@@ -228,7 +229,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
     );
   }
 
-  if (loading) return <p className="profile-status">Loading standard schedules…</p>;
+  if (loading) return <LoadingState label="Loading standard schedules" />;
 
   return (
     <div className="schedule-admin">

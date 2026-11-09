@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import TranscriptView from './TranscriptView.jsx';
+import LoadingState from '../components/LoadingState.jsx';
 import '../advising/advising.css';
 import './academic.css';
 
@@ -64,7 +65,7 @@ export default function AcademicHistoryView({ endpoint, onBack, backLabel, onSes
           <button className="text-button" type="button" onClick={onBack}>{backLabel}</button>
         </div>
       </div>
-      {loading ? <p role="status">Loading academic history…</p> : error ? <div role="alert" className="advising-directory-error">
+      {loading ? <LoadingState label="Loading academic history" /> : error ? <div role="alert" className="advising-directory-error">
         <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
       </div> : history && <>
         <dl className="academic-summary">

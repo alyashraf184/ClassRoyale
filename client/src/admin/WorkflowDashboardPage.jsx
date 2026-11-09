@@ -1,9 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
+import LoadingState from '../components/LoadingState.jsx';
+import { displayBlockingStep, displayWorkflowStatus } from '../utils/workflowDisplay.js';
 
 function formatDate(value) {
   if (!value) return '-';
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '-' : date.toLocaleString();
+}
+
+function statusTone(value) {
+  const status = String(value || '').toLowerCase();
+  if (status.includes('processed') || status.includes('completed') || status.includes('assigned')) return 'positive';
+  if (status.includes('pending') || status.includes('review') || status.includes('approval')) return 'attention';
+  if (status.includes('change') || status.includes('reopen') || status.includes('swap')) return 'info';
+  if (status.includes('not started') || status.includes('draft')) return 'neutral';
+  return 'default';
 }
 
 export default function WorkflowDashboardPage({ onSessionExpired }) {
@@ -53,6 +64,15 @@ export default function WorkflowDashboardPage({ onSessionExpired }) {
     return grouped;
   }, [showCompleted, students]);
 
+  const dashboardCounts = useMemo(() => {
+    const requests = students.flatMap((student) => student.requests);
+    return {
+      students: new Set(students.map((student) => student.id)).size,
+      awaiting: requests.filter((request) => request.awaitingAction).length,
+      completed: requests.filter((request) => !request.awaitingAction).length,
+    };
+  }, [students]);
+
   return (
     <section className="workflow-dashboard" aria-labelledby="workflow-dashboard-title">
       <div className="admin-panel-heading">
@@ -66,7 +86,12 @@ export default function WorkflowDashboardPage({ onSessionExpired }) {
         </label>
       </div>
       <p className="workflow-dashboard-intro">System-derived workflow status, blocking step, and requests awaiting action for every student.</p>
-      {loading && <p className="profile-status" role="status">Loading workflow dashboard…</p>}
+      <div className="staff-metrics" aria-label="Workflow summary">
+        <div><span>Students in view</span><strong>{dashboardCounts.students}</strong></div>
+        <div className="staff-metric-attention"><span>Awaiting action</span><strong>{dashboardCounts.awaiting}</strong></div>
+        <div><span>Completed items</span><strong>{dashboardCounts.completed}</strong></div>
+      </div>
+      {loading && <LoadingState label="Loading workflow dashboard" />}
       {error && <p className="form-error" role="alert">{error}</p>}
       {!loading && !error && groups.size === 0 && <p className="admin-empty">No workflow items match this view.</p>}
       {[...groups.entries()].map(([studentType, requestGroups]) => (
@@ -84,8 +109,8 @@ export default function WorkflowDashboardPage({ onSessionExpired }) {
                       <tbody>{entries.map((entry) => (
                         <tr key={`${entry.id}-${entry.request.type}-${entry.request.updatedAt}`}>
                           <th scope="row">{entry.fullName}<span className="student-directory-subtext">{entry.studentId || entry.email}</span></th>
-                          <td>{entry.workflowStatus || '-'}</td>
-                          <td>{entry.blockingStep || 'Complete'}</td>
+                          <td><span className={`staff-status staff-status-${statusTone(entry.workflowStatus)}`}>{displayWorkflowStatus(entry.workflowStatus)}</span></td>
+                          <td><span className={entry.blockingStep && !['Processed', 'Done', 'Not Started'].includes(entry.workflowStatus) ? 'staff-blocker' : 'staff-status staff-status-positive'}>{displayBlockingStep(entry.blockingStep, entry.workflowStatus)}</span></td>
                           <td><span className={entry.request.awaitingAction ? 'workflow-request-pending' : ''}>{entry.request.status}</span></td>
                           <td>{formatDate(entry.lastUpdated)}</td>
                         </tr>

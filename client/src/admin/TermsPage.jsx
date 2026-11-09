@@ -1,5 +1,6 @@
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
+import LoadingState from '../components/LoadingState.jsx';
 
 const SEASONS = ['Winter', 'Spring', 'Summer'];
 const DATE_FIELDS = [
@@ -175,7 +176,7 @@ export default function TermsPage({ onSessionExpired }) {
         </p>
       )}
       {isLoading ? (
-        <p className="admin-empty" role="status">Loading terms…</p>
+        <LoadingState label="Loading terms" />
       ) : terms.length ? (
         <div className="admin-table-wrap">
           <table className="admin-table">

@@ -25,7 +25,7 @@ export default function SwapDestinationsPage({ onBack, onSessionExpired }) {
   return <section className="student-schedule-page">
     <div className="page-heading-row"><h1>Eligible swap destination groups</h1><button type="button" onClick={onBack}>Back to overview</button></div>
     <p>Groups in your term with exactly the same registered subjects.</p>
-    {loading ? <p role="status">Loading destination schedules…</p> : error ? <div role="alert"><p>{error}</p><button onClick={() => setRefresh((value) => value + 1)}>Try again</button></div> : <>
+    {loading ? <LoadingState label="Loading destination schedules" /> : error ? <div role="alert"><p>{error}</p><button onClick={() => setRefresh((value) => value + 1)}>Try again</button></div> : <>
       <p>{data.term.name}</p>
       {data.request && <div role="status"><p>Swap request status: <strong>{data.request.status === 'open' ? 'Open' : data.request.status}</strong></p><button type="button" disabled={actionLoading} onClick={async () => {
         setActionLoading(true); setActionError('');
@@ -58,3 +58,4 @@ export default function SwapDestinationsPage({ onBack, onSessionExpired }) {
     </>}
   </section>;
 }
+import LoadingState from './components/LoadingState.jsx';

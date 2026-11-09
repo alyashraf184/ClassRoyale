@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import LoadingState from '../components/LoadingState.jsx';
 
 const normalizeEmail = (value) => value.trim().toLowerCase();
 const validEmail = (value) => value.length <= 254 && /^[^\s@]+@guc\.edu\.eg$/.test(value);
@@ -225,7 +226,7 @@ export default function AdvisorsPage({ onSessionExpired }) {
         {listError && <p className="form-error" role="alert">{listError}{' '}
           <button className="text-button" type="button" onClick={() => void loadAdvisors()}>Try again</button>
         </p>}
-        {loading ? <p className="admin-empty" role="status">Loading advisors…</p> : advisors.length ? (
+        {loading ? <LoadingState label="Loading advisors" /> : advisors.length ? (
           <div className="admin-table-wrap">
             <table className="admin-table">
               <thead><tr><th>Full name</th><th>GUC email</th><th>Account</th><th>Added</th><th>Actions</th></tr></thead>

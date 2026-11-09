@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
 import './academic.css';
+import LoadingState from '../components/LoadingState.jsx';
 
 const REASON_LABELS = { failed: 'Failed', unattended: 'Unattended' };
 
@@ -74,7 +75,7 @@ export default function MandatoryCandidatesPanel({ studentId, onBack, onSessionE
         </div>
       </div>
       <p className="mandatory-rule">Failed and unattended courses are mandatory unless an approved removal applies.</p>
-      {loading ? <p role="status">Loading mandatory-course candidates…</p> : error ? <div role="alert" className="advising-directory-error">
+      {loading ? <LoadingState label="Loading mandatory-course candidates" /> : error ? <div role="alert" className="advising-directory-error">
         <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
       </div> : data && <>
         <p className="mandatory-totals" role="status">{totals.mandatoryCount} mandatory {totals.mandatoryCount === 1 ? 'course' : 'courses'} · {totals.mandatoryCreditHours} credit hours</p>

@@ -1,5 +1,6 @@
 import Dropdown from '../components/Dropdown.jsx';
 import { Fragment, useEffect, useState } from 'react';
+import LoadingState from '../components/LoadingState.jsx';
 
 const MAJORS = ['MET', 'DMET'];
 
@@ -403,7 +404,7 @@ export default function CourseOfferingsPage() {
     </form>
   );
 
-  if (loading) return <p className="profile-status" role="status">Loading offerings…</p>;
+  if (loading) return <LoadingState label="Loading offerings" />;
 
   return (
     <div className="course-offerings-page">

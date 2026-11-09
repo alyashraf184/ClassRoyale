@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
 import './wallet.css';
+import LoadingState from '../components/LoadingState.jsx';
 
 const PAGE_SIZE = 20;
 const KIND_LABELS = { refund: 'Refund', payment: 'Payment' };
@@ -94,7 +95,7 @@ export default function WalletPage({ onBack, onSessionExpired }) {
           <button className="text-button" type="button" onClick={onBack}>Back to overview</button>
         </div>
       </div>
-      {loading ? <p role="status">Loading your wallet…</p> : error ? <div role="alert" className="advising-directory-error">
+      {loading ? <LoadingState label="Loading your wallet" /> : error ? <div role="alert" className="advising-directory-error">
         <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
       </div> : wallet && <>
         <div className="wallet-balance-card">

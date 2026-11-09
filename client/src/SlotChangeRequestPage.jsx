@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import './slotChangeRequests.css';
+import LoadingState from './components/LoadingState.jsx';
 
 export default function SlotChangeRequestPage({ onBack, onSessionExpired }) {
   const [term, setTerm] = useState(null);
@@ -84,7 +85,7 @@ export default function SlotChangeRequestPage({ onBack, onSessionExpired }) {
         <button className="text-button" type="button" onClick={onBack}>Back to overview</button>
       </div>
       <p>Submit a request for your assigned Advisor to review. You can withdraw it while it is pending.</p>
-      {loading ? <p role="status">Loading slot-change requests…</p> : error ? <div role="alert"><p>{error}</p><button type="button" onClick={load}>Try again</button></div> : <>
+      {loading ? <LoadingState label="Loading slot-change requests" /> : error ? <div role="alert"><p>{error}</p><button type="button" onClick={load}>Try again</button></div> : <>
         {!term ? <p>No enrolled term is available for slot-change requests.</p> : <form className="slot-change-form" onSubmit={submit}>
           <p className="slot-change-term"><span>Currently enrolled term</span><strong>{term.name}</strong></p>
           <label>Reason (optional)

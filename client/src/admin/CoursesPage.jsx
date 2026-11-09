@@ -1,6 +1,7 @@
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
 import CourseImport from './CourseImport.jsx';
+import LoadingState from '../components/LoadingState.jsx';
 
 const TYPES = [
   ['core', 'Core'],
@@ -413,7 +414,7 @@ export default function CoursesPage({ onSessionExpired }) {
         </p>
       )}
       {isLoading ? (
-        <p className="admin-empty" role="status">Loading courses…</p>
+        <LoadingState label="Loading courses" />
       ) : courses.length ? (
         <>
         <input className="admin-search" type="search" placeholder="Search by code or name"

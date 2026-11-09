@@ -2,6 +2,7 @@ import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
 import './preferences.css';
+import LoadingState from '../components/LoadingState.jsx';
 import { selectPreferenceTermId } from './preferenceTermSelection.js';
 
 const TYPE_LABELS = {
@@ -98,7 +99,7 @@ export default function StudentPreferencesPanel({ studentId, initialTermId, onSe
           {terms.map((term) => <option key={term.id} value={term.id}>{term.name}{term.hasPreferences ? ' — submitted' : ' — none submitted'}</option>)}
         </Dropdown>
       </div>}
-      {loading ? <p role="status">Loading scheduling preferences…</p> : error ? <div role="alert" className="advising-directory-error">
+      {loading ? <LoadingState label="Loading scheduling preferences" /> : error ? <div role="alert" className="advising-directory-error">
         <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
       </div> : !detail ? <p>No term is available yet. You can still create this student's schedule.</p> : <>
         <section className="advising-detail-section" aria-labelledby="staff-preferences-term-heading">

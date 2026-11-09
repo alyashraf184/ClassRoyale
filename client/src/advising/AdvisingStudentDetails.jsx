@@ -1,4 +1,5 @@
 import StudentSchedulePage from '../StudentSchedulePage.jsx';
+import LoadingState from '../components/LoadingState.jsx';
 import { useEffect, useRef, useState } from 'react';
 import AcademicHistoryView from '../academic/AcademicHistoryView.jsx';
 import StudentPreferencesPanel from '../preferences/StudentPreferencesPanel.jsx';
@@ -68,7 +69,7 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
           <button className="text-button" type="button" onClick={onBack}>Back to results</button>
         </div>
       </div>
-      {loading ? <p role="status">Loading advising details…</p> : error ? <div role="alert" className="advising-directory-error">
+      {loading ? <LoadingState label="Loading advising details" /> : error ? <div role="alert" className="advising-directory-error">
         <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
       </div> : student && <>
         <section className="advising-detail-section" aria-labelledby="advising-academic-heading">
