@@ -1,4 +1,5 @@
 import Dropdown from './components/Dropdown.jsx';
+import LoadingState from './components/LoadingState.jsx';
 import { useEffect, useMemo, useState } from 'react';
 
 const meetingsOf = (slot) => !slot ? [] : slot.meetings?.length ? slot.meetings : [slot];
@@ -67,7 +68,7 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
 
   const printSchedule = () => window.print();
 
-  if (loading) return <section className="student-schedule-page"><p role="status">Loading weekly schedule…</p></section>;
+  if (loading) return <section className="student-schedule-page"><LoadingState label="Loading weekly schedule" /></section>;
 
   if (error) {
     return (
@@ -105,7 +106,7 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
         <p>{data.student.studentId || ''} · {data.student.major || ''} · {data.student.currentSemester || ''}</p>
       </div>
 
-      <p>{schedule.status !== "processed" ? "This draft is not final." : "Final processed schedule."}</p>
+      <p className="schedule-status-note">{schedule.status !== "processed" ? "This draft is not final." : "Final processed schedule."}</p>
       {data.review && <section className="course-detail-card no-print" aria-label="Draft review">
         <h2>Draft review</h2>
         {data.review.issues.length > 0 && <ul>{data.review.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
@@ -138,6 +139,26 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
         <div><span>Registered courses</span><strong>{schedule.courses.length}</strong></div>
         <div><span>Total credit hours</span><strong>{totalCredits}</strong></div>
         <div><span>Schedule group</span><strong>{schedule.groupNumber || '—'}</strong></div>
+      </section>
+
+      <section className="weekly-schedule-section weekly-schedule-primary" aria-labelledby="weekly-title">
+        <div className="section-heading"><div><p className="eyebrow">WEEKLY VIEW</p><h2 id="weekly-title">Your week at a glance</h2></div></div>
+        <div className="weekly-grid">
+          {dayOrder.map((day) => (
+            <div className="weekly-day" key={day}>
+              <h3>{day}</h3>
+              {slots.filter((slot) => slot.day === day).sort((a, b) => a.startTime.localeCompare(b.startTime)).map((slot, index) => (
+                <article className="weekly-slot" key={`${day}-${slot.courseCode}-${slot.type}-${index}`}>
+                  <strong>{slot.courseCode}</strong><span>{slot.courseName}</span>
+                  <span>{slot.type} · {slot.groupNumber}</span>
+                  <span>{slot.startTime}–{slot.endTime}</span>
+                  <span>{slot.room}</span>
+                </article>
+              ))}
+              {!slots.some((slot) => slot.day === day) && <p className="day-off">Day off</p>}
+            </div>
+          ))}
+        </div>
       </section>
 
       <section className="registered-courses-section" aria-labelledby="registered-courses-title">
@@ -187,26 +208,6 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
             </div>
           </article>
         )}
-      </section>
-
-      <section className="weekly-schedule-section" aria-labelledby="weekly-title">
-        <div className="section-heading"><div><p className="eyebrow">WEEKLY VIEW</p><h2 id="weekly-title">Weekly schedule</h2></div></div>
-        <div className="weekly-grid">
-          {dayOrder.map((day) => (
-            <div className="weekly-day" key={day}>
-              <h3>{day}</h3>
-              {slots.filter((slot) => slot.day === day).sort((a, b) => a.startTime.localeCompare(b.startTime)).map((slot, index) => (
-                <article className="weekly-slot" key={`${day}-${slot.courseCode}-${slot.type}-${index}`}>
-                  <strong>{slot.courseCode}</strong><span>{slot.courseName}</span>
-                  <span>{slot.type} · {slot.groupNumber}</span>
-                  <span>{slot.startTime}–{slot.endTime}</span>
-                  <span>{slot.room}</span>
-                </article>
-              ))}
-              {!slots.some((slot) => slot.day === day) && <p className="day-off">Day off</p>}
-            </div>
-          ))}
-        </div>
       </section>
 
       <p className="schedule-generated">{schedule.processedAt ? `Processed ${new Date(schedule.processedAt).toLocaleString()}` : `Draft updated ${schedule.updatedAt ? new Date(schedule.updatedAt).toLocaleString() : '—'}`}.</p>

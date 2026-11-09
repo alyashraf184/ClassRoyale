@@ -2,6 +2,7 @@ import Dropdown from '../components/Dropdown.jsx';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Filter } from 'lucide-react';
 import AdvisingStudentDetails from './AdvisingStudentDetails.jsx';
+import LoadingState from '../components/LoadingState.jsx';
 import './advising.css';
 
 function updateTime(value) {
@@ -143,7 +144,7 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
           {activeFilterCount > 0 && <button className="text-button" type="button" onClick={() => setFilters({})}>Clear filters</button>}
         </div>
       )}
-      {loading ? <p role="status">Loading advising students…</p> : error ? (
+      {loading ? <LoadingState label="Loading advising students" /> : error ? (
         <div role="alert" className="advising-directory-error">
           <p>{error}</p>
           <button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
