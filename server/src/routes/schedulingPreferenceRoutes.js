@@ -5,10 +5,11 @@ import CourseOffering from '../models/CourseOffering.js';
 import '../models/Course.js';
 import SchedulingPreference, { PREFERENCE_DAYS, PREFERENCE_GROUP_TYPES } from '../models/SchedulingPreference.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { cairoToday, hasTermEnded, isAdvisingOpen } from '../services/advisingDeadlineService.js';
+import { hasTermEnded, isAdvisingOpen } from '../services/advisingDeadlineService.js';
 import { preferenceSummary } from '../services/schedulingPreferenceSerializer.js';
 import { validateSchedulingPreferences } from '../validation/schedulingPreferenceValidation.js';
 import { createStaffSchedulingPreferenceRouter } from './staffSchedulingPreferenceRoutes.js';
+import { findEnrolledTerm, sameTerm } from '../services/enrolledTerm.js';
 
 // `now` is injectable so the deadline rule can be tested at exact moments.
 export function createSchedulingPreferenceRouter({ now = () => new Date() } = {}) {
@@ -22,15 +23,16 @@ router.use('/students', createStaffSchedulingPreferenceRouter({ now }));
 router.use(requireAuth, requireRole('advising_student'));
 
 // Unknown ids, unknown terms and terms that have already ended all read as "not found".
-async function findCurrentTerm(termId) {
+async function findCurrentTerm(termId, studentId) {
   if (!mongoose.isValidObjectId(termId)) return null;
   const term = await Term.findById(termId).select('name season year advisingDeadline termEnd').lean();
-  return term && !hasTermEnded(term, now()) ? term : null;
+  const enrolledTerm = await findEnrolledTerm(studentId);
+  return term && sameTerm(term._id, enrolledTerm?._id) && !hasTermEnded(term, now()) ? term : null;
 }
 
 router.get('/me/terms', async (request, response) => {
-  const terms = await Term.find({ termEnd: { $gte: cairoToday(now()) } })
-    .select('name advisingDeadline termStart').sort({ termStart: -1, _id: 1 }).lean();
+  const enrolledTerm = await findEnrolledTerm(request.authenticatedUserId);
+  const terms = enrolledTerm && !hasTermEnded(enrolledTerm, now()) ? [enrolledTerm] : [];
   const saved = await SchedulingPreference.find({ student: request.authenticatedUserId, term: { $in: terms.map((term) => term._id) } })
     .select('term items.rank note').lean();
   const withPreferences = new Set(saved.filter((preference) => preference.items?.length || preference.note).map((preference) => String(preference.term)));
@@ -44,7 +46,7 @@ router.get('/me/terms', async (request, response) => {
 });
 
 router.get('/me/terms/:termId', async (request, response) => {
-  const term = await findCurrentTerm(request.params.termId);
+  const term = await findCurrentTerm(request.params.termId, request.authenticatedUserId);
   if (!term) return response.status(404).json({ error: 'Term not found.' });
   const [preference, offerings] = await Promise.all([
     SchedulingPreference.findOne({ student: request.authenticatedUserId, term: term._id }).lean(),
@@ -78,7 +80,7 @@ router.get('/me/terms/:termId', async (request, response) => {
 // Creates or replaces the student's ranked preferences for one term. Nothing else is
 // written: schedules, workflow status, offerings and capacity are never touched.
 router.put('/me/terms/:termId', async (request, response) => {
-  const term = await findCurrentTerm(request.params.termId);
+  const term = await findCurrentTerm(request.params.termId, request.authenticatedUserId);
   if (!term) return response.status(404).json({ error: 'Term not found.' });
   if (!isAdvisingOpen(term, now())) {
     return response.status(409).json({ error: 'The advising deadline for this term has passed. Preferences can no longer be changed.' });

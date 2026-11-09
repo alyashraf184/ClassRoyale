@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 const router = express.Router();
 import CourseOffering from '../models/CourseOffering.js';
 import Course, { COURSE_FACULTIES } from '../models/Course.js';
-import Term from '../models/Term.js';
+import Term, { TERM_SEASONS } from '../models/Term.js';
 import StandardScheduleTemplate from '../models/StandardScheduleTemplate.js';
 import ScheduleDraft from '../models/ScheduleDraft.js';
 import SchedulingPreference from '../models/SchedulingPreference.js';
@@ -28,6 +28,162 @@ const addRemainingCapacity = (offering) => {
     }));
     return offeringObj;
 };
+
+function meetingsForGroup(group) {
+    return group.meetings?.length ? group.meetings : [group];
+}
+
+function meetingsOverlap(first, second) {
+    return first.day === second.day
+        && first.startTime < second.endTime
+        && second.startTime < first.endTime;
+}
+
+function conflictFlagsForOffering(offering, otherOffering) {
+    const flags = [];
+    for (const group of offering.groups) {
+        for (const meeting of meetingsForGroup(group)) {
+            for (const otherGroup of otherOffering.groups) {
+                for (const otherMeeting of meetingsForGroup(otherGroup)) {
+                    if (!meetingsOverlap(meeting, otherMeeting)) continue;
+                    if (meeting.room && meeting.room === otherMeeting.room) {
+                        flags.push({
+                            type: 'room',
+                            groupNumber: group.groupNumber,
+                            day: meeting.day,
+                            message: `Room ${meeting.room} conflicts with group ${otherGroup.groupNumber}.`,
+                        });
+                    }
+                    const sharedInstructor = offering.instructors
+                        .map((email) => email.toLowerCase())
+                        .find((email) => otherOffering.instructors
+                            .some((otherEmail) => otherEmail.toLowerCase() === email));
+                    if (sharedInstructor) {
+                        flags.push({
+                            type: 'instructor',
+                            groupNumber: group.groupNumber,
+                            day: meeting.day,
+                            message: `Instructor ${sharedInstructor} conflicts with group ${otherGroup.groupNumber}.`,
+                        });
+                    }
+                }
+            }
+        }
+    }
+    return flags;
+}
+
+function uniqueConflictFlags(flags) {
+    const seen = new Set();
+    return flags.filter((flag) => {
+        const key = `${flag.type}|${flag.groupNumber}|${flag.day}|${flag.message}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    });
+}
+
+function cloneOfferingData(offering, targetTermId) {
+    return {
+        course: offering.course._id ?? offering.course,
+        term: targetTermId,
+        lectureSlots: offering.lectureSlots,
+        tutorialSlots: offering.tutorialSlots,
+        labSlots: offering.labSlots,
+        instructors: [...offering.instructors],
+        eligibleMajors: [...offering.eligibleMajors],
+        eligibleSemesters: [...offering.eligibleSemesters],
+        isPublished: false,
+        conflictFlags: [],
+        groups: offering.groups.map((group) => ({
+            type: group.type,
+            groupNumber: group.groupNumber,
+            day: group.day,
+            startTime: group.startTime,
+            endTime: group.endTime,
+            room: group.room,
+            maxCapacity: group.maxCapacity,
+            assignedCount: 0,
+            ...(group.meetings?.length ? {
+                meetings: group.meetings.map((meeting) => ({
+                    day: meeting.day,
+                    startTime: meeting.startTime,
+                    endTime: meeting.endTime,
+                    room: meeting.room,
+                })),
+            } : {}),
+        })),
+    };
+}
+
+router.post('/duplicate', requireAuth, requireRole('administrator'), async (req, res) => {
+    const { sourceYear, sourceSeason, targetTermId } = req.body;
+    if (!Number.isInteger(sourceYear) || !TERM_SEASONS.includes(sourceSeason)
+        || !mongoose.isValidObjectId(targetTermId)) {
+        return res.status(400).json({ error: 'Select a valid source term and target term.' });
+    }
+    const session = await mongoose.startSession();
+    try {
+        let result;
+        await session.withTransaction(async () => {
+            const [sourceTerm, targetTerm] = await Promise.all([
+                Term.findOne({ year: sourceYear, season: sourceSeason }).session(session),
+                Term.findById(targetTermId).session(session),
+            ]);
+            if (!sourceTerm || !targetTerm) {
+                result = { status: 400, body: { error: 'The selected source or target term does not exist.' } };
+                return;
+            }
+            if (sourceTerm._id.equals(targetTerm._id)) {
+                result = { status: 400, body: { error: 'The source and target terms must be different.' } };
+                return;
+            }
+            if (sourceTerm.termStart >= targetTerm.termStart) {
+                result = { status: 400, body: { error: 'The source term must be earlier than the target term.' } };
+                return;
+            }
+            const [sourceOfferings, targetOfferings] = await Promise.all([
+                CourseOffering.find({ term: sourceTerm._id }).populate('course', 'code').session(session).lean(),
+                CourseOffering.find({ term: targetTerm._id }).session(session).lean(),
+            ]);
+            const existingCourseIds = new Set(targetOfferings.map((offering) => String(offering.course)));
+            const skipped = sourceOfferings
+                .filter((offering) => existingCourseIds.has(String(offering.course._id ?? offering.course)))
+                .map((offering) => offering.course.code || String(offering.course));
+            const copied = sourceOfferings
+                .filter((offering) => !existingCourseIds.has(String(offering.course._id ?? offering.course)))
+                .map((offering) => cloneOfferingData(offering, targetTerm._id));
+            const comparisonOfferings = [...targetOfferings, ...copied];
+            for (let index = 0; index < copied.length; index += 1) {
+                for (let otherIndex = 0; otherIndex < comparisonOfferings.length; otherIndex += 1) {
+                    if (otherIndex === targetOfferings.length + index) continue;
+                    copied[index].conflictFlags.push(...conflictFlagsForOffering(copied[index], comparisonOfferings[otherIndex]));
+                }
+                copied[index].conflictFlags = uniqueConflictFlags(copied[index].conflictFlags);
+            }
+            const created = await CourseOffering.create(copied, { session, ordered: true });
+            const populatedCreated = await CourseOffering.find({ _id: { $in: created.map((offering) => offering._id) } })
+                .populate('course', 'code name creditHours')
+                .populate('term', 'name season year')
+                .session(session);
+            result = {
+                status: 201,
+                body: {
+                    created: populatedCreated.map(addRemainingCapacity),
+                    skipped,
+                    sourceTerm: { season: sourceTerm.season, year: sourceTerm.year },
+                    targetTerm: { season: targetTerm.season, year: targetTerm.year },
+                },
+            };
+        });
+        return res.status(result.status).json(result.body);
+    } catch (error) {
+        if (error.name === 'ValidationError') return res.status(400).json({ error: error.message });
+        return res.status(500).json({ error: error.message });
+    } finally {
+        await session.endSession();
+    }
+});
 
 // --- REQUIREMENT 22: Create a course offering ---
 router.post('/', async (req, res) => {

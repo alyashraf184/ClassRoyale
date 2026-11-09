@@ -21,6 +21,22 @@
 .advising-directory-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
 .advising-directory-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .advising-directory-table th, .advising-directory-table td { padding: 12px 14px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.advising-students-page > .advising-directory-table-wrap { overflow-x: hidden; }
+.advising-students-page > .advising-directory-table-wrap .advising-directory-table { table-layout: fixed; overflow-wrap: anywhere; }
+.advising-students-page > .advising-directory-table-wrap .advising-directory-table th,
+.advising-students-page > .advising-directory-table-wrap .advising-directory-table td { white-space: normal; vertical-align: top; }
+.advising-directory-table .student-directory-actions-header,
+.advising-directory-table .student-directory-actions-cell {
+  position: sticky; right: 0; z-index: 1; width: 120px; min-width: 0;
+  background: var(--surface); box-shadow: none;
+}
+.advising-directory-table .student-directory-actions-header { z-index: 2; background: #f4f6f1; }
+.advising-directory-table .student-directory-actions-cell { white-space: normal; }
+.advising-directory-table tbody tr:hover .student-directory-actions-cell { background: #f8faf7; }
+.advising-directory-table tbody tr.advising-student-row-expanded .student-directory-actions-cell { background: var(--surface-selected); }
+.advising-directory-table .student-directory-actions-cell .advising-detail-button { width: 100%; border: 1px solid var(--line); background: #fff; }
+.advising-directory-table .student-directory-actions-cell .advising-detail-button:hover { background: #e8f4ed; }
+.advising-directory-table tbody tr:hover .student-directory-actions-cell .advising-detail-button:not(:hover) { background: #f8faf7; }
 .advising-directory-table thead th { background: #f4f6f1; color: #33463d; font-size: 12px; }
 .advising-directory-table tbody tr:last-child th, .advising-directory-table tbody tr:last-child td { border-bottom: 0; }
 .advising-student-row-expanded > th, .advising-student-row-expanded > td { background: var(--surface-selected); }

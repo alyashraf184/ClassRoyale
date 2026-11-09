@@ -13,6 +13,11 @@ export default function CourseOfferingsPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [publishingOfferingId, setPublishingOfferingId] = useState(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [sourceYear, setSourceYear] = useState('');
+  const [sourceSeason, setSourceSeason] = useState('');
+  const [targetTermId, setTargetTermId] = useState('');
+  const [isDuplicating, setIsDuplicating] = useState(false);
+  const [duplicationSummary, setDuplicationSummary] = useState(null);
   const [editingOfferingId, setEditingOfferingId] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   const [newOffering, setNewOffering] = useState({
@@ -23,6 +28,7 @@ export default function CourseOfferingsPage() {
   const selectedCourse = courses.find(course => course._id === newOffering.course);
   const weeklySlotTotal = Number(newOffering.lectureSlots) + Number(newOffering.tutorialSlots) + Number(newOffering.labSlots);
   const requiredWeeklySlots = selectedCourse ? selectedCourse.creditHours / 2 : 0;
+  const sourceYears = [...new Set(terms.map((term) => term.year))].sort((a, b) => b - a);
 
   function updateGroup(index, field, value) {
     setNewOffering(current => ({
@@ -83,6 +89,29 @@ export default function CourseOfferingsPage() {
       ...current,
       groups: current.groups.filter((_, groupIndex) => groupIndex !== index),
     }));
+  }
+
+  async function duplicateOfferings(event) {
+    event.preventDefault();
+    setError('');
+    setDuplicationSummary(null);
+    setIsDuplicating(true);
+    try {
+      const response = await fetch('/api/course-offerings/duplicate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ sourceYear: Number(sourceYear), sourceSeason, targetTermId }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Course offerings could not be duplicated.');
+      setOfferings((current) => [...current, ...result.created]);
+      setDuplicationSummary(result);
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setIsDuplicating(false);
+    }
   }
 
   useEffect(() => {
@@ -390,6 +419,41 @@ export default function CourseOfferingsPage() {
       </div>
 
       {error && <p className="form-error" role="alert">{error}</p>}
+
+      <form className="offering-duplication-panel" onSubmit={duplicateOfferings}>
+        <div>
+          <h3>Duplicate course offerings</h3>
+          <p>Copy an earlier term into an existing target term as unpublished drafts. Existing target offerings are skipped.</p>
+        </div>
+        <div className="offering-duplication-fields">
+          <label className="admin-field">Source academic year
+            <Dropdown value={sourceYear} onChange={(event) => setSourceYear(event.target.value)} required>
+              <option value="">Select year</option>
+              {sourceYears.map((year) => <option key={year} value={year}>{year}</option>)}
+            </Dropdown>
+          </label>
+          <label className="admin-field">Source season
+            <Dropdown value={sourceSeason} onChange={(event) => setSourceSeason(event.target.value)} required>
+              <option value="">Select season</option>
+              {['Winter', 'Spring', 'Summer'].map((season) => <option key={season}>{season}</option>)}
+            </Dropdown>
+          </label>
+          <label className="admin-field">Target academic term
+            <Dropdown value={targetTermId} onChange={(event) => setTargetTermId(event.target.value)} required>
+              <option value="">Select target term</option>
+              {terms.map((term) => <option key={term._id} value={term._id}>{term.season} {term.year}</option>)}
+            </Dropdown>
+          </label>
+          <button type="submit" className="admin-secondary-button" disabled={isDuplicating}>
+            {isDuplicating ? 'Duplicating…' : 'Duplicate offerings'}
+          </button>
+        </div>
+        {duplicationSummary && <div className="offering-duplication-summary" role="status">
+          <strong>Copied {duplicationSummary.created.length} offering(s); skipped {duplicationSummary.skipped.length} existing offering(s).</strong>
+          {duplicationSummary.skipped.length > 0 && <p>Skipped: {duplicationSummary.skipped.join(', ')}</p>}
+          {duplicationSummary.created.some((offering) => offering.conflictFlags?.length > 0) && <p>Review room or instructor conflicts on the copied drafts before publishing.</p>}
+        </div>}
+      </form>
 
       {isCreating && !editingOfferingId && offeringForm}
       {/*

@@ -7,6 +7,7 @@ import StandardScheduleTemplate from '../models/StandardScheduleTemplate.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { assertScheduleHasNoClashes } from '../services/timetableDistribution.js';
 import { snapshotGroup, meetingsOf } from '../services/scheduleMeetings.js';
+import { notifyScheduleProcessed } from '../services/studentNotificationService.js';
 
 const router = Router();
 
@@ -278,6 +279,7 @@ router.patch('/students/:studentId/standard-group', async (req, res) => {
     await student.save();
 
     await changeAssignedCounts(template, 1);
+    await notifyScheduleProcessed(student._id, student.studentProfile.processedSchedule.processedAt);
 
     res.json({
       message: 'Student assigned to the standard schedule group and their processed schedule was created.',

@@ -482,13 +482,11 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
       {loading ? (
         <p className="profile-status" role="status">Loading students…</p>
       ) : (
-        <div className="admin-table-wrap">
-        <table className="admin-table">
+        <div className="admin-table-wrap student-directory-table-wrap">
+        <table className="admin-table student-directory-table">
           <thead>
             <tr>
               <th>Name</th>
-              <th>Student ID</th>
-              <th>Email</th>
               <th>Type</th>
               <th>Major</th>
               <th>Semester</th>
@@ -497,16 +495,14 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
               <th>Blocking step</th>
               <th>Last updated</th>
               <th>Account</th>
-              <th><span className="visually-hidden">Actions</span></th>
+              <th className="student-directory-actions-header"><span className="visually-hidden">Actions</span></th>
             </tr>
           </thead>
 
           <tbody>
             {students.map((student) => (
               <tr key={student.id}>
-                <td>{student.fullName}</td>
-                <td>{student.studentId || '-'}</td>
-                <td>{student.email}</td>
+                <td><strong>{student.fullName}</strong><span className="student-directory-subtext">{student.studentId || 'No student ID'}</span><span className="student-directory-subtext">{student.email}</span></td>
                 <td>{student.studentType || '-'}</td>
                 <td>{student.major || '-'}</td>
                 <td>{student.currentSemester || '-'}</td>
@@ -519,7 +515,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
                 <td>{student.blockingStep || '-'}</td>
                 <td>{formatLastUpdated(student.lastUpdated)}</td>
                 <td>{student.isActive ? 'Active' : 'Inactive'}</td>
-                <td>
+                <td className="student-directory-actions-cell">
                   <button
                     className="table-action"
                     type="button"
@@ -546,7 +542,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
                 </td>
               </tr>
             ))}
-            {students.length === 0 && <tr><td colSpan="12" className="admin-empty">No students match these filters.</td></tr>}
+            {students.length === 0 && <tr><td colSpan="10" className="admin-empty">No students match these filters.</td></tr>}
           </tbody>
         </table>
         </div>

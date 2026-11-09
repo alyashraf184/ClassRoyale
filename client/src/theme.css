@@ -48,6 +48,8 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--green); }
 .welcome-panel h1 { font-size: clamp(40px, 4.5vw, 64px); letter-spacing: -0.025em; }
 .eyebrow, .section-label, .footer, .welcome-rule { letter-spacing: 0.06em; }
 .profile-section, .advising-detail-section { padding: 24px; margin-top: 24px; }
+.calendar-connection-section > p { color: var(--muted); line-height: 1.5; }
+.profile-section-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 16px; }
 .profile-section + .profile-section { margin-top: 24px; }
 .profile-grid { gap: 0 24px; }
 .profile-grid > div { padding: 16px 0; }

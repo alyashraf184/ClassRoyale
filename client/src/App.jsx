@@ -4,10 +4,12 @@ import AdminArea from './admin/AdminArea.jsx';
 import AdvisingStudentsPage from './advising/AdvisingStudentsPage.jsx';
 import StudentSchedulePage from './StudentSchedulePage.jsx';
 import SwapDestinationsPage from './SwapDestinationsPage.jsx';
+import SlotChangeRequestPage from './SlotChangeRequestPage.jsx';
 import AcademicHistoryView from './academic/AcademicHistoryView.jsx';
 import SchedulingPreferencesPage from './preferences/SchedulingPreferencesPage.jsx';
 import WalletPage from './wallet/WalletPage.jsx';
 import PasswordInput from './components/PasswordInput.jsx';
+import CalendarConnectionPanel from './CalendarConnectionPanel.jsx';
 
 const LOGIN_RETRY_LIMIT = 3;
 
@@ -119,9 +121,22 @@ export default function App() {
 
   const [updatingNotificationId, setUpdatingNotificationId] =
     useState(null);
+  const [calendarMessage, setCalendarMessage] = useState('');
 
   const accountMenuRef = useRef(null);
   const notificationMenuRef = useRef(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const calendar = params.get('calendar');
+    if (calendar === 'connected') {
+      setCalendarMessage('Google Calendar connected and synchronized.');
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (calendar === 'error') {
+      setCalendarMessage(`Google Calendar connection failed: ${params.get('message') || 'Unknown error.'}`);
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
 
   useEffect(() => {
     const menus = [accountMenuRef, notificationMenuRef];
@@ -763,6 +778,18 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
+                      if (accountMenuRef.current) accountMenuRef.current.open = false;
+                      setCurrentView('slot-change-requests');
+                    }}
+                  >
+                    Slot-change requests
+                  </button>
+                )}
+
+                {user.role === 'advising_student' && (
+                  <button
+                    type="button"
+                    onClick={() => {
                       if (accountMenuRef.current) {
                         accountMenuRef.current.open = false;
                       }
@@ -841,6 +868,9 @@ export default function App() {
       </header>
 
       <div className={`portal-view ${currentView === 'home' ? 'portal-view-home' : ''}`} key={currentView}>
+      {calendarMessage && (
+        <p className="profile-status" role="status">{calendarMessage}</p>
+      )}
       {currentView === 'admin' &&
       ['administrator', 'coordinator'].includes(
         user?.role
@@ -868,6 +898,14 @@ export default function App() {
         />
       ) : currentView === 'swap-destinations' && user?.role === 'normal_student' ? (
         <SwapDestinationsPage
+          onBack={() => setCurrentView('home')}
+          onSessionExpired={() => {
+            setUser(null);
+            setCurrentView('home');
+          }}
+        />
+      ) : currentView === 'slot-change-requests' && user?.role === 'advising_student' ? (
+        <SlotChangeRequestPage
           onBack={() => setCurrentView('home')}
           onSessionExpired={() => {
             setUser(null);
@@ -987,6 +1025,8 @@ export default function App() {
                   {roleLabel(profile.role)}
                 </span>
               </div>
+
+              {['normal_student', 'advising_student'].includes(profile.role) && <CalendarConnectionPanel />}
 
               <section
                 className="profile-section"

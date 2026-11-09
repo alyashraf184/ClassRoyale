@@ -26,6 +26,16 @@
 .admin-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
 .admin-panel-heading h2 { margin: 0; font: 700 20px/1.3 'Manrope', sans-serif; }
 .admin-panel-heading .text-button { margin: 0; }
+.workflow-dashboard-intro { margin: -8px 0 24px; color: var(--muted); line-height: 1.5; }
+.workflow-dashboard-toggle { display: inline-flex; align-items: center; gap: 8px; color: #33463d; font-size: 13px; font-weight: 600; }
+.workflow-dashboard-type { display: grid; gap: 18px; margin-top: 28px; }
+.workflow-dashboard-type > h3 { margin: 0; font: 700 22px/1.3 'Manrope', sans-serif; }
+.workflow-dashboard-request { display: grid; gap: 12px; }
+.workflow-dashboard-request > h4 { margin: 0; font: 700 17px/1.3 'Manrope', sans-serif; }
+.workflow-dashboard-advisor { display: grid; gap: 8px; }
+.workflow-dashboard-advisor h5 { margin: 0; color: var(--muted); font-size: 13px; font-weight: 700; }
+.workflow-dashboard-table th, .workflow-dashboard-table td { white-space: normal; vertical-align: top; }
+.workflow-request-pending { color: #9a5d00; font-weight: 700; }
 .admin-add-button { width: auto; padding: 0 20px; }
 .student-directory-filters { align-items: center; }
 .student-directory-filters input { min-width: 240px; }
@@ -77,6 +87,26 @@
 .admin-table thead th { background: #f4f6f1; color: #33463d; font-size: 12px; font-weight: 700; }
 .admin-table tbody th { font-weight: 700; }
 .admin-table tbody tr:last-child th, .admin-table tbody tr:last-child td { border-bottom: 0; }
+.student-directory-table-wrap { overflow-x: hidden; }
+.student-directory-table { table-layout: fixed; overflow-wrap: anywhere; }
+.student-directory-table th,
+.student-directory-table td { white-space: normal; vertical-align: top; }
+.student-directory-subtext { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.3; }
+.student-directory-table .student-directory-actions-header,
+.student-directory-table .student-directory-actions-cell {
+  position: sticky; right: 0; z-index: 1; width: 156px; min-width: 0;
+  background: var(--surface); box-shadow: none;
+}
+.student-directory-table .student-directory-actions-header { z-index: 2; background: #f4f6f1; }
+.student-directory-table .student-directory-actions-cell { display: table-cell; white-space: normal; }
+.student-directory-table tbody tr:hover .student-directory-actions-cell { background: #f8faf7; }
+.student-directory-table tbody tr.advising-student-row-expanded .student-directory-actions-cell { background: var(--surface-selected); }
+.student-directory-table .student-directory-actions-cell .table-action {
+  display: block; width: 100%; margin: 0 0 6px; border: 1px solid var(--line); background: #fff;
+}
+.student-directory-table .student-directory-actions-cell .table-action:last-child { margin-bottom: 0; }
+.student-directory-table .student-directory-actions-cell .table-action:hover { background: #e8f4ed; }
+.student-directory-table tbody tr:hover .student-directory-actions-cell .table-action:not(:hover) { background: #f8faf7; }
 
 .table-action {
   padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff;
@@ -144,6 +174,13 @@
   outline: 0; border-color: var(--green); box-shadow: 0 0 0 3px rgba(23, 106, 80, 0.13);
 }
 .offering-form { gap: 18px; }
+.offering-duplication-panel { display: grid; gap: 16px; margin-bottom: 24px; padding: 18px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.offering-duplication-panel h3 { margin: 0 0 4px; font: 700 16px 'Manrope', sans-serif; }
+.offering-duplication-panel p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.offering-duplication-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: 14px 16px; }
+.offering-duplication-fields .admin-secondary-button { width: auto; min-height: 44px; margin: 0; }
+.offering-duplication-summary { padding: 12px 14px; border-radius: 6px; background: var(--surface-selected); color: var(--ink); font-size: 13px; }
+.offering-duplication-summary p { margin-top: 6px; }
 .offering-form .offering-course-field { max-width: 720px; }
 .offering-details-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .offering-slot-allocation {

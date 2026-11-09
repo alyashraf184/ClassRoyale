@@ -190,12 +190,7 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
         </div>
       </div>
       <p className="preferences-notice">Preferences help your advisor but are not guaranteed. They cannot override mandatory courses, prerequisites, published offerings, capacity, timetable-clash rules, credit-hour limits or approved extra-hour rules.</p>
-      {terms.length > 0 && <div className="advising-search-field preferences-term-picker">
-        <label htmlFor="preferences-term">Term</label>
-        <Dropdown id="preferences-term" value={detail?.term.id || selectedTermId} disabled={loading || saving} onChange={(event) => setSelectedTermId(event.target.value)}>
-          {terms.map((term) => <option key={term.id} value={term.id}>{term.name}{term.isOpen ? '' : ' (closed)'}{term.hasPreferences ? ' — saved' : ''}</option>)}
-        </Dropdown>
-      </div>}
+      {terms.length > 0 && <p className="preferences-current-term"><span>Currently enrolled term</span><strong>{terms[0].name}</strong></p>}
       {loading ? <p role="status">Loading scheduling preferences…</p> : error ? <div role="alert" className="advising-directory-error">
         <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
       </div> : !detail ? <p>No current or upcoming term is available for scheduling preferences yet.</p> : <form onSubmit={save} noValidate>

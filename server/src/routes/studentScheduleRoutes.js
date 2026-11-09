@@ -9,6 +9,7 @@ import CourseOffering from '../models/CourseOffering.js';
 import { isCompleteDraft } from '../services/scheduleVisibility.js';
 import { assessDraft } from '../services/draftReviewService.js';
 import { SLOT_TYPES, snapshotGroup } from '../services/scheduleMeetings.js';
+import { notifyScheduleReviewReady, notifyScheduleReviewReopened } from '../services/studentNotificationService.js';
 
 const router = Router();
 const STUDENT_ROLES = ['normal_student', 'advising_student'];
@@ -77,6 +78,7 @@ router.post('/students/:id/review-ready', requireAuth, requireRole('advisor', 'c
       readyForStudentReviewAt: new Date(), readyForStudentReviewBy: req.authenticatedUserId,
     } });
     if (!result.matchedCount) return res.status(409).json({ error: 'The draft changed. Refresh before reviewing.' });
+    await notifyScheduleReviewReady(req.params.id, draft._id, draft.updatedAt.toISOString());
     return res.json({ message: 'Ready for Student Review.' });
   } catch { return res.status(500).json({ error: 'Unable to mark the draft ready.' }); }
 });
@@ -101,8 +103,13 @@ router.put('/students/:id/draft-groups', requireAuth, requireRole('advisor', 'co
       }
       return updated;
     });
+    const wasReadyForReview = Boolean(draft.readyForStudentReviewAt);
     const result = await ScheduleDraft.updateOne({ _id: draft._id, updatedAt: draft.updatedAt }, { $set: { courses } }, { runValidators: true });
     if (!result.matchedCount) return res.status(409).json({ error: 'The draft changed. Refresh before editing.' });
+    if (wasReadyForReview) {
+      const updatedDraft = await ScheduleDraft.findById(draft._id).select('updatedAt').lean();
+      await notifyScheduleReviewReopened(req.params.id, draft._id, updatedDraft.updatedAt.toISOString());
+    }
     return res.json({ message: 'Draft assignments saved. Review approval was cleared.' });
   } catch (error) { return res.status(400).json({ error: error.message }); }
 });

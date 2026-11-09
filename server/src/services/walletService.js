@@ -4,6 +4,7 @@ import { ADVISING_REQUEST_TYPES } from '../models/AdvisingRequest.js';
 import WalletTransaction, {
   MAX_WALLET_LABEL_LENGTH, WALLET_CURRENCY, WALLET_KIND_DIRECTION, WALLET_RELATED_TYPES,
 } from '../models/WalletTransaction.js';
+import { notifyWalletTransaction } from './studentNotificationService.js';
 
 export const DEFAULT_WALLET_PAGE_SIZE = 20;
 export const MAX_WALLET_PAGE_SIZE = 50;
@@ -105,6 +106,7 @@ export async function postWalletTransaction(input) {
 
     try {
       const created = await WalletTransaction.create({ ...post, seq: (latest?.seq ?? 0) + 1, balanceAfterMinor, currency: WALLET_CURRENCY });
+      await notifyWalletTransaction(post.student, created);
       return { transaction: created.toObject(), created: true };
     } catch (error) {
       // Another post took this seq, or the same source was posted meanwhile: look again.
