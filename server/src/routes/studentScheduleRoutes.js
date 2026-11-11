@@ -87,9 +87,9 @@ router.post('/students/:id/review-ready', requireAuth, requireRole('advisor', 'c
 async function saveDraftAssignments(req, res) {
   let result;
   try {
-    result = await assignDraftGroups(req.params.id, req.params.courseId
+    result = await assignDraftGroups(req.params.id, req.params.courseId && !req.params.slotType
       ? { revision: req.body.revision, courses: [{ ...req.body, course: req.params.courseId }] }
-      : req.body, req.params.courseId);
+      : req.body, req.params.courseId, req.params.slotType ? { type: req.params.slotType, remove: req.method === 'DELETE' } : null);
   } catch (error) {
     const unavailable = error.code === 20 || error.codeName === 'IllegalOperation';
     return res.status(unavailable ? 503 : error.status || 500).json({ error: unavailable
@@ -105,6 +105,8 @@ async function saveDraftAssignments(req, res) {
 }
 router.put('/students/:id/draft-groups', requireAuth, requireRole('advisor', 'coordinator'), saveDraftAssignments);
 router.put('/students/:id/courses/:courseId/groups', requireAuth, requireRole('advisor', 'coordinator'), saveDraftAssignments);
+router.put('/students/:id/courses/:courseId/slots/:slotType', requireAuth, requireRole('advisor', 'coordinator'), saveDraftAssignments);
+router.delete('/students/:id/courses/:courseId/slots/:slotType', requireAuth, requireRole('advisor', 'coordinator'), saveDraftAssignments);
 
 router.get('/me/processed-schedule', requireAuth, async (req, res) => {
   try {

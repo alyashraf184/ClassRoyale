@@ -16,13 +16,20 @@ export function assertNoAssignmentOverlaps(courses) {
 
 // The draft and all seat deltas commit together. MongoDB retries write conflicts,
 // then rechecks capacity and revision using a fresh transaction snapshot.
-export async function assignDraftGroups(studentId, { revision, courses: selections }, selectedCourseId = null) {
+export async function assignDraftGroups(studentId, { revision, courses: selections, groupNumber }, selectedCourseId = null, slotChange = null) {
   if (!mongoose.isValidObjectId(studentId)) fail('Open advising draft not found.', 404);
+  if (slotChange && !SLOT_TYPES.some(([type]) => type === slotChange.type)) fail('Choose lecture, tutorial or lab.');
+  if (slotChange && !slotChange.remove && (typeof groupNumber !== 'string' || !groupNumber.trim())) fail('Select a group to assign.');
   return mongoose.connection.transaction(async (session) => {
     if (!await User.exists({ _id: studentId, role: 'advising_student' }).session(session)) fail('Open advising draft not found.', 404);
     const draft = await ScheduleDraft.findOne({ student: studentId, finalizedAt: null }).sort({ updatedAt: -1, _id: -1 }).session(session);
     if (!draft) fail('Open advising draft not found.', 404);
     if (draft.updatedAt.toISOString() !== revision) fail('The draft changed. Refresh before editing.', 409);
+    if (slotChange) {
+      const course = draft.courses.find((c) => String(c.course) === selectedCourseId);
+      if (!course) fail('Selected course is not in this draft.', 404);
+      selections = [{ course: selectedCourseId, [`${slotChange.type}Group`]: slotChange.remove ? '' : groupNumber }];
+    }
     if (!Array.isArray(selections) || selections.some((s) => !s || typeof s.course !== 'string') ||
         new Set(selections.map((s) => s.course)).size !== selections.length ||
         selections.some((s) => !draft.courses.some((c) => String(c.course) === s.course)) ||
@@ -39,6 +46,7 @@ export async function assignDraftGroups(studentId, { revision, courses: selectio
       const updated = course.toObject();
       updated.requiredSlotTypes = SLOT_TYPES.filter(([, , count]) => offering[count] > 0).map(([type]) => type);
       for (const [type, label, count] of SLOT_TYPES) {
+        if (slotChange && slotChange.type !== type) continue;
         const selected = input[`${type}Group`];
         if (selected != null && typeof selected !== 'string') fail('Group numbers must be strings.');
         const group = selected ? offering.groups.find((g) => g.type === label && g.groupNumber === selected) : null;

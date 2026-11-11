@@ -779,6 +779,29 @@ body {
 
 .student-schedule-page { width:min(1180px, calc(100% - 3rem)); margin:3rem auto; }
 .schedule-page-actions { display:flex; gap:.65rem; align-items:center; flex-wrap:wrap; }
+.schedule-action-button {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 10px 18px;
+  border: 1px solid var(--green);
+  border-radius: 10px;
+  background: var(--green);
+  color: #fff;
+  font: 700 13px 'DM Sans', sans-serif;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+.schedule-action-button:hover:not(:disabled) { background: #10583f; border-color: #10583f; }
+.schedule-action-button:active:not(:disabled) { transform: translateY(1px); }
+.schedule-action-button:focus-visible { outline: 3px solid rgba(23, 106, 80, 0.3); outline-offset: 3px; }
+.schedule-action-button:disabled { opacity: .55; cursor: not-allowed; }
+.schedule-action-button-secondary { background: #fff; border-color: var(--line); color: var(--green); }
+.schedule-action-button-secondary:hover:not(:disabled) { background: #edf3ed; border-color: var(--green); }
+.schedule-action-button-danger { background: #fff; border-color: #a5392c; color: #a5392c; }
+.schedule-action-button-danger:hover:not(:disabled) { background: #fff1f0; border-color: #a5392c; }
+.schedule-action-button-danger:focus-visible { outline-color: rgba(165, 57, 44, .3); }
+.schedule-slot-editor { margin: 1rem 0; padding: 1rem; border: 1px solid #ddd; border-radius: 8px; }
+.schedule-slot-editor > p { font-size: .9rem; margin: .6rem 0; }
 .student-schedule-page .schedule-assignment-error {
   margin: 1rem 0;
   padding: 1rem;
