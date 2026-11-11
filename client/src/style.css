@@ -779,6 +779,18 @@ body {
 
 .student-schedule-page { width:min(1180px, calc(100% - 3rem)); margin:3rem auto; }
 .schedule-page-actions { display:flex; gap:.65rem; align-items:center; flex-wrap:wrap; }
+.student-schedule-page .schedule-assignment-error {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid #e5a4a4;
+  border-left: 4px solid #b42318;
+  border-radius: 8px;
+  background: #fff1f0;
+  color: #b42318;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
 .schedule-summary { display:grid; grid-template-columns:repeat(4,1fr); gap:1rem; margin:1.5rem 0 2rem; }
 .schedule-summary > div { padding:1rem; border:1px solid #ddd; border-radius:14px; background:#fff; }
 .schedule-summary span { display:block; font-size:.78rem; text-transform:uppercase; letter-spacing:.08em; opacity:.65; margin-bottom:.35rem; }

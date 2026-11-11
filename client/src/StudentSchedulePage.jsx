@@ -110,7 +110,7 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
       {data.review && <section className="course-detail-card no-print" aria-label="Draft review">
         <h2>Draft review</h2>
         {data.review.issues.length > 0 && <ul>{data.review.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
-        {actionError && <p role="alert">{actionError}</p>}
+        {actionError && <p className="schedule-assignment-error" role="alert">{actionError}</p>}
         {data.review.canEdit && <div className="schedule-page-actions">
           <button type="button" disabled={saving || !data.review.complete || schedule.status === 'ready_for_student_review'}
             onClick={() => saveAction('review-ready', 'POST', {})}>Mark Ready for Student Review</button>
@@ -125,9 +125,10 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
                 if (!groups.length) return null;
                 const key = `${type.toLowerCase()}Group`;
                 return <label key={type}>{type} group <Dropdown value={assignment[key]} onChange={(event) => setAssignments((current) => current.map((item, i) => i === index ? { ...item, [key]: event.target.value } : item))}>
-                  <option value="">Not assigned</option>{groups.map((g) => <option key={g.groupNumber} value={g.groupNumber}>Group {g.groupNumber} — {meetingsOf(g).map((m) => `${m.day} ${m.startTime}–${m.endTime}`).join(', ')}</option>)}
+                  <option value="">Not assigned</option>{groups.map((g) => <option key={g.groupNumber} value={g.groupNumber} disabled={g.remainingCapacity === 0 && assignment[key] !== g.groupNumber}>Group {g.groupNumber} — {meetingsOf(g).map((m) => `${m.day} ${m.startTime}–${m.endTime}`).join(', ')} | {g.remainingCapacity} seats left</option>)}
                 </Dropdown></label>;
               })}
+              <button type="button" disabled={saving} onClick={() => saveAction(`courses/${encodeURIComponent(assignment.course)}/groups`, 'PUT', assignment)}>Save slots for this course</button>
             </fieldset>;
           })}
           <p>Saving changes clears the current review approval. Mark the complete draft ready again after checking it.</p>

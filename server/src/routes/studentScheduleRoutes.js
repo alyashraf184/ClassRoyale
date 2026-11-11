@@ -8,8 +8,10 @@ import StandardScheduleTemplate from '../models/StandardScheduleTemplate.js';
 import CourseOffering from '../models/CourseOffering.js';
 import { isCompleteDraft } from '../services/scheduleVisibility.js';
 import { assessDraft } from '../services/draftReviewService.js';
-import { SLOT_TYPES, snapshotGroup } from '../services/scheduleMeetings.js';
+import { snapshotGroup } from '../services/scheduleMeetings.js';
 import { notifyScheduleReviewReady, notifyScheduleReviewReopened } from '../services/studentNotificationService.js';
+
+import { assignDraftGroups } from '../services/draftAssignmentService.js';
 
 const router = Router();
 const STUDENT_ROLES = ['normal_student', 'advising_student'];
@@ -52,7 +54,7 @@ async function currentSchedule(req, res, staff = false) {
         complete: assessment.complete, issues: assessment.issues,
         canEdit: ['advisor', 'coordinator'].includes(req.authenticatedUserRole),
         offerings: assessment.offerings.map((o) => ({ course: o.course._id, code: o.course.code,
-          groups: o.groups.map((g) => ({ type: g.type, groupNumber: g.groupNumber, ...snapshotGroup(g) })) })) } } : {}) });
+          groups: o.groups.map((g) => ({ type: g.type, groupNumber: g.groupNumber, ...snapshotGroup(g), remainingCapacity: Math.max(0, g.maxCapacity - g.assignedCount) })) })) } } : {}) });
   } catch {
     return res.status(500).json({ error: 'Unable to load the schedule.' });
   }
@@ -82,37 +84,27 @@ router.post('/students/:id/review-ready', requireAuth, requireRole('advisor', 'c
     return res.json({ message: 'Ready for Student Review.' });
   } catch { return res.status(500).json({ error: 'Unable to mark the draft ready.' }); }
 });
-router.put('/students/:id/draft-groups', requireAuth, requireRole('advisor', 'coordinator'), async (req, res) => {
+async function saveDraftAssignments(req, res) {
+  let result;
   try {
-    const draft = await editableDraft(req);
-    if (!draft) return res.status(404).json({ error: 'Open advising draft not found.' });
-    if (draft.updatedAt.toISOString() !== req.body.revision) return res.status(409).json({ error: 'The draft changed. Refresh before editing.' });
-    const assessment = await assessDraft(draft.toObject());
-    if (!Array.isArray(req.body.courses) || req.body.courses.length !== draft.courses.length) return res.status(400).json({ error: 'Keep every draft course in the assignment.' });
-    const courses = draft.courses.map((course) => {
-      const input = req.body.courses.find((c) => String(c.course) === String(course.course));
-      const offering = assessment.offerings.find((o) => String(o.course._id) === String(course.course));
-      if (!input || !offering?.isPublished) throw new Error('Every course must have a published offering.');
-      const updated = course.toObject();
-      updated.requiredSlotTypes = SLOT_TYPES.filter(([, , count]) => offering[count] > 0).map(([type]) => type);
-      for (const [type, label] of SLOT_TYPES) {
-        const selected = input[`${type}Group`];
-        const group = selected ? offering.groups.find((g) => g.type === label && g.groupNumber === selected) : null;
-        if (selected && !group) throw new Error('A selected group does not exist.');
-        updated[type] = snapshotGroup(group);
-      }
-      return updated;
-    });
-    const wasReadyForReview = Boolean(draft.readyForStudentReviewAt);
-    const result = await ScheduleDraft.updateOne({ _id: draft._id, updatedAt: draft.updatedAt }, { $set: { courses } }, { runValidators: true });
-    if (!result.matchedCount) return res.status(409).json({ error: 'The draft changed. Refresh before editing.' });
-    if (wasReadyForReview) {
-      const updatedDraft = await ScheduleDraft.findById(draft._id).select('updatedAt').lean();
-      await notifyScheduleReviewReopened(req.params.id, draft._id, updatedDraft.updatedAt.toISOString());
-    }
-    return res.json({ message: 'Draft assignments saved. Review approval was cleared.' });
-  } catch (error) { return res.status(400).json({ error: error.message }); }
-});
+    result = await assignDraftGroups(req.params.id, req.params.courseId
+      ? { revision: req.body.revision, courses: [{ ...req.body, course: req.params.courseId }] }
+      : req.body, req.params.courseId);
+  } catch (error) {
+    const unavailable = error.code === 20 || error.codeName === 'IllegalOperation';
+    return res.status(unavailable ? 503 : error.status || 500).json({ error: unavailable
+      ? 'Atomic slot assignment requires MongoDB configured as a replica set. No changes were saved.'
+      : error.status ? error.message : 'Unable to save draft assignments. No changes were saved.' });
+  }
+  // Notifications are sent only after commit and cannot turn a committed save into a failure.
+  if (result.wasReadyForReview) {
+    try { await notifyScheduleReviewReopened(req.params.id, result.draftId, result.revision); }
+    catch (error) { console.error('Unable to notify student about changed draft review:', error.message); }
+  }
+  return res.json({ message: 'Draft assignments saved. Review approval was cleared.' });
+}
+router.put('/students/:id/draft-groups', requireAuth, requireRole('advisor', 'coordinator'), saveDraftAssignments);
+router.put('/students/:id/courses/:courseId/groups', requireAuth, requireRole('advisor', 'coordinator'), saveDraftAssignments);
 
 router.get('/me/processed-schedule', requireAuth, async (req, res) => {
   try {

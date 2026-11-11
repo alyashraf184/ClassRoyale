@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "seed:requirement76": "node src/scripts/seedRequirement76.js",
     "test:course-import": "node --test test/courseImport.test.js test/courseCreditValidation.test.js",
     "test:advisors": "node --test test/advisorRoutes.test.js test/advisorAssignment.test.js test/advisingStudents.test.js",
     "dev": "node --watch src/server.js",
