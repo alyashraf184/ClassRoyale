@@ -5,8 +5,32 @@ import AdvisingRequest from '../models/AdvisingRequest.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { notifyAdvisor } from '../services/advisorNotificationService.js';
 import { findEnrolledTerm, sameTerm } from '../services/enrolledTerm.js';
+import mongoose from 'mongoose';
+import { reviewSlotChange, mayReviewSlotChange } from '../services/slotChangeReviewService.js';
 
 const router = Router();
+router.get('/students/:studentId', requireAuth, requireRole('advisor', 'coordinator'), async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.studentId)) return res.status(404).json({ error: 'Advising student not found.' });
+    const student = await User.findOne({ _id: req.params.studentId, role: 'advising_student' })
+      .select('role isActive studentProfile.assignedAdvisor').lean();
+    if (!student) return res.status(404).json({ error: 'Advising student not found.' });
+    const requests = await SlotChangeRequest.find({ student: student._id })
+      .select('term reason status responseNote reviewedAt reviewedBy createdAt updatedAt')
+      .populate('term', 'name').populate('reviewedBy', 'fullName').sort({ createdAt: -1, _id: -1 }).lean();
+    return res.json({ requests, canReview: mayReviewSlotChange({ id: req.authenticatedUserId, role: req.authenticatedUserRole }, student) });
+  } catch { return res.status(500).json({ error: 'Unable to load slot-change requests.' }); }
+});
+
+router.post('/:id/decision', requireAuth, requireRole('advisor', 'coordinator'), async (req, res) => {
+  try {
+    const request = await reviewSlotChange(req.params.id, { id: req.authenticatedUserId, role: req.authenticatedUserRole }, req.body);
+    return res.json({ request, message: `Slot-change request ${request.status}.` });
+  } catch (error) {
+    return res.status(error.status || 500).json({ error: error.status ? error.message : 'Unable to save the decision. No changes were saved.' });
+  }
+});
+
 router.use(requireAuth, requireRole('advising_student'));
 
 router.get('/', async (req, res) => {

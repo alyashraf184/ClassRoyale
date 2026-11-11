@@ -2,6 +2,7 @@ import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Filter } from 'lucide-react';
 import StudentSchedulePage from '../StudentSchedulePage.jsx';
+import SlotChangeReviewPanel from '../advising/SlotChangeReviewPanel.jsx';
 import StudentAdvisorAssignment from './StudentAdvisorAssignment.jsx';
 import AcademicHistoryView from '../academic/AcademicHistoryView.jsx';
 import StudentPreferencesPanel from '../preferences/StudentPreferencesPanel.jsx';
@@ -58,6 +59,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   const [preferencesStudentId, setPreferencesStudentId] = useState(null);
   const [candidatesStudentId, setCandidatesStudentId] = useState(null);
   const [scheduleStudentId, setScheduleStudentId] = useState(null);
+  const [slotRequestStudentId, setSlotRequestStudentId] = useState(null);
   const [openingStudentId, setOpeningStudentId] = useState(null);
   const [updatingAccountStudentId, setUpdatingAccountStudentId] = useState(null);
   const [accountStatusMessage, setAccountStatusMessage] = useState('');
@@ -225,6 +227,10 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
     setFilters((current) => ({ ...current, [key]: value }));
   };
 
+  if (slotRequestStudentId && userRole === 'coordinator') {
+    return <SlotChangeReviewPanel studentId={slotRequestStudentId} onBack={() => { setSlotRequestStudentId(null); void loadStudents(); }} onSessionExpired={onSessionExpired} />;
+  }
+
   if (scheduleStudentId) {
     return (
       <StudentSchedulePage
@@ -361,6 +367,9 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
 
           {userRole === 'coordinator' && selectedStudent.role === 'advising_student' && (
             <div className="student-directory-profile-actions">
+              <button className="admin-secondary-button" type="button" onClick={() => setSlotRequestStudentId(selectedStudent.id)}>
+                Review slot-change requests
+              </button>
               <button className="admin-secondary-button" type="button" onClick={() => setHistoryStudentId(selectedStudent.id)}>
                 View academic history
               </button>
@@ -538,6 +547,9 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
                   <button className="table-action" type="button" onClick={() => setScheduleStudentId(student.id)}>
                     Weekly schedule
                   </button>
+                  {userRole === 'coordinator' && student.role === 'advising_student' && <button className="table-action" type="button" onClick={() => setSlotRequestStudentId(student.id)}>
+                    Slot-change requests
+                  </button>}
                   {userRole === 'administrator' && (
                     <button
                       className="table-action"

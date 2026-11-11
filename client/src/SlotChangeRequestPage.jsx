@@ -96,6 +96,8 @@ export default function SlotChangeRequestPage({ onBack, onSessionExpired }) {
         <section className="slot-change-history"><h2>Request history</h2>
         {requests.length ? <ul>{requests.map((request) => <li key={request._id}>
           <strong>{request.term?.name || 'Unknown term'}</strong> — {request.status}
+          {request.reviewedAt && <span>Reviewed {new Date(request.reviewedAt).toLocaleString()}</span>}
+          {request.responseNote && <p className="slot-change-note"><strong>Response:</strong> {request.responseNote}</p>}
           {request.status === 'pending' && <button type="button" disabled={saving} onClick={() => withdraw(request._id)}>Withdraw</button>}
         </li>)}</ul> : <p>No slot-change requests submitted.</p>}</section>
       </>}
