@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import Term from '../src/models/Term.js';
 import CourseOffering from '../src/models/CourseOffering.js';
 import SchedulingPreference from '../src/models/SchedulingPreference.js';
+import User from '../src/models/User.js';
 import { createSchedulingPreferenceRouter } from '../src/routes/schedulingPreferenceRoutes.js';
 import { selectPreferenceTermId } from '../../client/src/preferences/preferenceTermSelection.js';
 
@@ -19,11 +20,12 @@ test('requirement 58: draft context overrides historical preferences and follows
 
 test('requirement 57: validation crossing Cairo midnight cannot save late', async () => {
   const id = '507f1f77bcf86cd799439011';
-  const original = { term: Term.findById, offerings: CourseOffering.find, save: SchedulingPreference.findOneAndUpdate };
+  const original = { term: Term.findById, offerings: CourseOffering.find, save: SchedulingPreference.findOneAndUpdate, user: User.findById };
   let clock = new Date('2026-10-20T20:59:59Z');
   let crossing = false, writes = 0;
   const query = (value, before = () => {}) => ({ select() { return this; }, populate() { return this; }, lean: async () => { before(); return value; } });
   Term.findById = () => query({ _id: id, advisingDeadline: new Date('2026-10-20'), termEnd: new Date('2027-01-31') });
+  User.findById = () => query({ studentProfile: { processedSchedule: { term: { _id: id } } } });
   CourseOffering.find = () => query([{ _id: id, course: { code: 'CS1', name: 'Computing' }, groups: [{ type: 'Lecture', groupNumber: 'L1' }] }], () => { if (crossing) clock = new Date('2026-10-20T21:00:00Z'); });
   SchedulingPreference.findOneAndUpdate = (filter, update) => {
     writes++; assert.equal(filter.student, id);
@@ -38,6 +40,6 @@ test('requirement 57: validation crossing Cairo midnight cannot save late', asyn
     crossing = true;
     const late = response(); await handler(request, late); assert.equal(late.statusCode, 409); assert.match(late.body.error, /deadline/); assert.equal(writes, 1);
   } finally {
-    Term.findById = original.term; CourseOffering.find = original.offerings; SchedulingPreference.findOneAndUpdate = original.save;
+    Term.findById = original.term; CourseOffering.find = original.offerings; SchedulingPreference.findOneAndUpdate = original.save; User.findById = original.user;
   }
 });

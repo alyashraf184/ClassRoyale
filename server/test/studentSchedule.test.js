@@ -79,6 +79,13 @@ test('review actions enforce role, completeness, concurrency and approval invali
       assert.equal((await call(student, staffPath + '/current')).status, 403);
       assert.equal((await call(normal, '/me/current')).status, 404);
       assert.equal((await call(advisor, '/students/' + normal._id + '/current')).status, 403);
+      const slotPath = staffPath + '/courses/' + course._id + '/slots/lecture';
+      for (const method of ['PUT', 'DELETE']) {
+        assert.equal((await call(null, slotPath, method, {})).status, 401);
+        for (const actor of [student, normal, admin]) {
+          assert.equal((await call(actor, slotPath, method, {})).status, 403);
+        }
+      }
     });
     let current = (await call(advisor, staffPath + '/current')).body;
     await t.test('only Advisors and Coordinators may mark ready, with current revision', async () => {

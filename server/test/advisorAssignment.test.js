@@ -10,13 +10,14 @@ import User from '../src/models/User.js';
 import AdvisorMembership from '../src/models/AdvisorMembership.js';
 import studentRouter from '../src/routes/studentDirectoryRoutes.js';
 import profileRouter from '../src/routes/profileRoutes.js';
+import Notification from '../src/models/Notification.js';
 
 test('requirements 14–15: assignment, preserved student work and own advisor details', async (t) => {
   const databaseName = `bt_${randomUUID().replaceAll('-', '')}`;
   let server;
   try {
     await connectToTestDatabase(databaseName);
-    await Promise.all([User.init(), AdvisorMembership.init()]);
+    await Promise.all([User.init(), AdvisorMembership.init(), Notification.init()]);
     const makeUser = (fullName, role, extra = {}) => ({ fullName, role, email: `${fullName.replaceAll(' ', '.')}@guc.edu.eg`, passwordHash: 'preserved', ...extra });
     const [coordinator, admin, first, second, removed, inactive, outsider, student, normal, inactiveCoordinator] = await User.create([
       makeUser('Coordinator', 'coordinator'), makeUser('Admin', 'administrator'),

@@ -1,8 +1,10 @@
 import StudentSchedulePage from '../StudentSchedulePage.jsx';
+import LoadingState from '../components/LoadingState.jsx';
 import { useEffect, useRef, useState } from 'react';
 import AcademicHistoryView from '../academic/AcademicHistoryView.jsx';
 import StudentPreferencesPanel from '../preferences/StudentPreferencesPanel.jsx';
 import MandatoryCandidatesPanel from '../academic/MandatoryCandidatesPanel.jsx';
+import SlotChangeReviewPanel from './SlotChangeReviewPanel.jsx';
 
 function dateLabel(value) {
   return value ? new Date(value).toLocaleString() : 'Not available';
@@ -23,6 +25,7 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
   const [showHistory, setShowHistory] = useState(false);
   const [showPreferences, setShowPreferences] = useState(false);
   const [showCandidates, setShowCandidates] = useState(false);
+  const [showSlotRequests, setShowSlotRequests] = useState(false);
 
   useEffect(() => { heading.current?.focus(); }, [studentId]);
   useEffect(() => {
@@ -47,6 +50,7 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
   }, [studentId, refresh]);
 
   if (showSchedule) return <StudentSchedulePage studentId={studentId} onBack={() => setShowSchedule(false)} onSessionExpired={onSessionExpired} />;
+  if (showSlotRequests) return <SlotChangeReviewPanel studentId={studentId} onBack={() => { setShowSlotRequests(false); setRefresh((value) => value + 1); }} onSessionExpired={onSessionExpired} />;
   if (showHistory) return <AcademicHistoryView endpoint={`/api/academic-history/students/${encodeURIComponent(studentId)}`} backLabel="Back to advising details" onBack={() => setShowHistory(false)} onSessionExpired={onSessionExpired} />;
   if (showPreferences) return <StudentPreferencesPanel studentId={studentId} backLabel="Back to advising details" onBack={() => setShowPreferences(false)} onSessionExpired={onSessionExpired} />;
   if (showCandidates) return <MandatoryCandidatesPanel studentId={studentId} backLabel="Back to advising details" onBack={() => setShowCandidates(false)} onSessionExpired={onSessionExpired} />;
@@ -61,6 +65,7 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
         </div>
         <div className="advising-directory-actions">
           <button type="button" onClick={() => setShowSchedule(true)}>View weekly schedule</button>
+          <button className="text-button" type="button" onClick={() => setShowSlotRequests(true)}>Review slot-change requests</button>
           <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh details</button>
           <button className="text-button" type="button" onClick={() => setShowHistory(true)}>View academic history</button>
           <button className="text-button" type="button" onClick={() => setShowPreferences(true)}>View scheduling preferences</button>
@@ -68,7 +73,7 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
           <button className="text-button" type="button" onClick={onBack}>Back to results</button>
         </div>
       </div>
-      {loading ? <p role="status">Loading advising details…</p> : error ? <div role="alert" className="advising-directory-error">
+      {loading ? <LoadingState label="Loading advising details" /> : error ? <div role="alert" className="advising-directory-error">
         <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
       </div> : student && <>
         <section className="advising-detail-section" aria-labelledby="advising-academic-heading">

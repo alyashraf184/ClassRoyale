@@ -89,3 +89,12 @@ test('blocking steps are derived from workflow status, not stored profile text',
   assert.equal(deriveBlockingStep('Ready to Process'), 'Schedule processing');
   assert.equal(deriveBlockingStep('unknown'), null);
 });
+
+test('normal-student swap lifecycle statuses are supported', () => {
+  for (const status of ['Swap Request Open', 'Swap Completed', 'Swap Withdrawn', 'Swap Expired']) {
+    assert.equal(deriveWorkflowStatus({
+      role: 'normal_student',
+      studentProfile: { scheduleStatus: status },
+    }), status);
+  }
+});

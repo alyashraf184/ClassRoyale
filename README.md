@@ -114,7 +114,10 @@ The browser calls `/api/*`; Vite proxies those requests to `127.0.0.1:5000` in d
 | Area | Implemented features |
 | --- | --- |
 | Authentication and accounts | Role-aware GUC email sign-in, logout, inactive-account rejection, MongoDB-backed sessions, OTP password reset/change and role-appropriate profiles |
-| Notifications | Recent notification bell, complete notification list, unread counts and per-user read/unread updates |
+| Notifications | Recent notification bell, complete notification list, unread counts, per-user read/unread updates, schedule-review/processing events, wallet events, swap-request events and advisor assignment/slot-change events |
+| Advising deadline reminders | Advisors and Coordinators receive one deduplicated in-app digest at 7, 3 and 1 day before the deadline, showing the total number of open advising-student schedules |
+| Advisor notifications | In-app notifications when an Advisor receives an advising student assignment or an assigned student submits/withdraws a slot-change request |
+| Probation warnings | Persisted advising-student semester standings, startup/hourly scans after completed consecutive probation semesters, and deduplicated warning emails |
 | Academic terms | Term creation/editing with season/year, teaching dates, advising/swap deadlines and date validation |
 | Course catalogue | Course creation/view/edit/delete; credit, faculty, season and prerequisite validation; flat CSV and curriculum CSV/XLSX import with whole-file validation |
 | Course offerings | Term-linked offerings, instructors, eligible majors/semesters, lecture/tutorial/lab groups, repeated weekly meetings, room/time/capacity details and publication controls |
@@ -123,7 +126,8 @@ The browser calls `/api/*`; Vite proxies those requests to `127.0.0.1:5000` in d
 | Advisor workspace | Browse all Advising Students, search by academic ID/name/email, combined filters, open details, inspect current schedules and review academic records/preferences |
 | Standard schedules | Create/edit/publish standard templates and assign student groups; validate required session types and timetable clashes |
 | Current schedules and review | Weekly student/staff timetable views, repeated meetings, staff draft-group editing, completion checks, Advisor/Coordinator review-ready marking and invalidation of stale review approvals |
-| Swap destination preview | Normal Student eligibility list, destination selection and timetable preview; request execution remains outside this implemented page |
+| Schedule swaps | Normal Student eligibility list, destination selection, persisted open requests and request withdrawal; completion still requires a future staff-side acceptance workflow |
+| Course-offering duplication | Administrators can copy an earlier term's offerings into a later term as unpublished drafts; existing courses are skipped and room/instructor conflicts are flagged for review |
 | Academic history and transcripts | Completed/current/remaining courses, grades, GPA/credits, prerequisite indicators, attended-year transcripts, makeup sections and PDF download |
 | Scheduling preferences | Advising Student ranked day/time/group preferences and notes, version checks, deadline enforcement and read-only Advisor/Coordinator views |
 | Mandatory-course candidates | Staff read-only candidate calculation from history/catalogue and approved removal records, with totals and explanatory reasons |
@@ -324,7 +328,13 @@ Development base URL: `http://localhost:5000`. Request/response bodies are JSON 
 | `GET /api/student-schedule/me/current` | Normal / Advising Student | Own visible timetable |
 | `GET /api/student-schedule/students/:id/current` | Advisor / Coordinator / Administrator | Staff timetable view |
 | `POST /api/student-schedule/students/:id/review-ready` | Advisor / Coordinator | Marks a complete current draft for student review; revision checks apply |
-| `GET /api/student-schedule/me/swap-destinations` | Normal Student | Eligible destination groups for preview |
+| `GET /api/student-schedule/me/swap-destinations` | Normal Student | Eligible destination groups and the student's open request |
+| `POST /api/student-schedule/me/swap-destinations` | Normal Student | `{ destinationTemplateId }`; records one eligible open swap request |
+| `DELETE /api/student-schedule/me/swap-destinations` | Normal Student | Withdraws the student's open swap request |
+| `POST /api/course-offerings/duplicate` | Administrator | `{ sourceYear, sourceSeason, targetTermId }`; copies earlier offerings as unpublished drafts and reports skipped courses/conflicts |
+| `POST /api/academic-standing/students/:id` | Advisor / Coordinator / Administrator | `{ termId, standing }`; records an advising student's semester standing and sends the second-consecutive-probation warning when applicable |
+| `POST /api/slot-change-requests` | Advising Student | `{ termId, reason }`; records a pending slot-change request and notifies the assigned Advisor |
+| `DELETE /api/slot-change-requests/:id` | Advising Student | Withdraws the student's pending slot-change request and notifies the assigned Advisor |
 | `GET /api/academic-history/me` | Advising Student | `{ academicHistory }` for session owner |
 | `GET /api/academic-history/me/transcripts` | Advising Student | `{ years }`, attended academic years |
 | `GET /api/academic-history/me/transcripts/:academicYear` | Advising Student | Transcript JSON, e.g. year `2024-2025` |
@@ -415,7 +425,7 @@ This downloads/runs Newman from npm without adding it to the project's dependenc
 2. Sign in with a seeded account's GUC email and the password chosen during seeding. An inactive account cannot sign in.
 3. Open the account menu in the upper-right corner. Choose **Profile** to inspect your identity and, for students, academic information. The notification bell opens recent notifications; its full-list action opens all notifications. Read/unread changes apply only to your own notifications.
 4. As an **Advising Student**, use **Academic history**, then **View transcripts** to choose an attended year and download its PDF. Open **Scheduling preferences**, choose a term, and rank supported preferences/add a note while its deadline is open. Saved preferences remain visible after closure. Open **My wallet** for your balance and history; use **Load more** when more entries exist.
-5. As a **Normal Student**, open **My schedule** to inspect the assigned timetable and the swap-destination page to preview eligible groups. This preview does not submit a swap request. A student without an assigned schedule sees the corresponding empty state.
+5. As a **Normal Student**, open **My schedule** to inspect the assigned timetable and the swap-destination page. Select an eligible group and submit one swap request; the request is stored in the database, changes the student's status to **Swap Request Open**, and can be withdrawn from the same page. A student without an assigned schedule sees the corresponding empty state.
 6. As an **Administrator**, open **Administration** to manage terms, catalogue courses/imports and course offerings. Create the course and term before creating an offering, supply every required meeting, then publish eligible offerings. Standard schedules can be created/published and student groups assigned through their administration page.
 7. As a **Coordinator**, open **Administration → Advisors** and add an eligible existing Advisor/TA by GUC email. In **Student directory**, open an Advising Student to assign/reassign an active roster Advisor. Review the history and reload details if another update causes a conflict. Failed membership email deliveries appear in the retry list.
 8. As an **Advisor** with active roster membership, open **Advising students**. Search by ID/name/email, combine filters, and open a student's details to inspect history, transcripts, preferences and schedules. Advisors/Coordinators can edit supported draft group assignments and mark complete drafts ready for student review; Administrators have read-only draft review access.

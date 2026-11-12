@@ -6,6 +6,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { getWorkflowStateMap } from '../services/workflowStatus.js';
 import { blockingStepsForRole, STUDENT_WORKFLOW_STATUSES } from '../utils/workflowStatus.js';
 import { STUDENT_MAJORS } from '../utils/majors.js';
+import { notifyAdvisor } from '../services/advisorNotificationService.js';
 
 const router = Router();
 
@@ -271,7 +272,7 @@ router.patch('/:id/advisor', requireAuth, requireRole('coordinator'), async (req
     return response.status(400).json({ error: 'Reload the student details before assigning an advisor.' });
   }
   const student = await User.findOne({ _id: request.params.id, role: 'advising_student' })
-    .select('studentProfile.assignedAdvisor advisorAssignmentVersion').lean();
+    .select('fullName studentProfile.assignedAdvisor advisorAssignmentVersion').lean();
   if (!student) return response.status(404).json({ error: 'Advising student not found.' });
   const previousId = student.studentProfile?.assignedAdvisor ?? null;
   if (String(previousId ?? '') !== String(expectedAdvisorId ?? '') || (student.advisorAssignmentVersion ?? 0) !== expectedAssignmentVersion) {
@@ -310,6 +311,12 @@ router.patch('/:id/advisor', requireAuth, requireRole('coordinator'), async (req
     { new: true, runValidators: true },
   ).select('advisorAssignmentVersion updatedAt');
   if (!updated) return response.status(409).json({ error: 'The advisor assignment has changed. Reload the student details and try again.' });
+  await notifyAdvisor({
+    advisorId: advisor._id,
+    title: 'Advising student assigned',
+    message: `${student.fullName ?? 'An advising student'} has been assigned to you.`,
+    eventKey: `advisor-assignment:${student._id}:${updated.advisorAssignmentVersion}`,
+  });
   return response.json({
     changed: true, message: previousId ? 'Advisor reassigned successfully.' : 'Advisor assigned successfully.',
     assignedAdvisor, advisorAssignmentVersion: updated.advisorAssignmentVersion, lastUpdated: updated.updatedAt,

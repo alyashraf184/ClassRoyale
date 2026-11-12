@@ -2,15 +2,27 @@ import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Filter } from 'lucide-react';
 import StudentSchedulePage from '../StudentSchedulePage.jsx';
+import SlotChangeReviewPanel from '../advising/SlotChangeReviewPanel.jsx';
 import StudentAdvisorAssignment from './StudentAdvisorAssignment.jsx';
 import AcademicHistoryView from '../academic/AcademicHistoryView.jsx';
 import StudentPreferencesPanel from '../preferences/StudentPreferencesPanel.jsx';
 import MandatoryCandidatesPanel from '../academic/MandatoryCandidatesPanel.jsx';
+import LoadingState from '../components/LoadingState.jsx';
+import { displayBlockingStep, displayWorkflowStatus } from '../utils/workflowDisplay.js';
 
 function formatLastUpdated(value) {
   if (!value) return '-';
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '-' : date.toLocaleString();
+}
+
+function statusTone(value) {
+  const status = String(value || '').toLowerCase();
+  if (status.includes('processed') || status.includes('completed') || status.includes('assigned')) return 'positive';
+  if (status.includes('pending') || status.includes('review') || status.includes('approval')) return 'attention';
+  if (status.includes('change') || status.includes('reopen') || status.includes('swap')) return 'info';
+  if (status.includes('not started') || status.includes('draft')) return 'neutral';
+  return 'default';
 }
 
 export default function StudentsPage({ onSessionExpired, userRole }) {
@@ -47,6 +59,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   const [preferencesStudentId, setPreferencesStudentId] = useState(null);
   const [candidatesStudentId, setCandidatesStudentId] = useState(null);
   const [scheduleStudentId, setScheduleStudentId] = useState(null);
+  const [slotRequestStudentId, setSlotRequestStudentId] = useState(null);
   const [openingStudentId, setOpeningStudentId] = useState(null);
   const [updatingAccountStudentId, setUpdatingAccountStudentId] = useState(null);
   const [accountStatusMessage, setAccountStatusMessage] = useState('');
@@ -214,6 +227,10 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
     setFilters((current) => ({ ...current, [key]: value }));
   };
 
+  if (slotRequestStudentId && userRole === 'coordinator') {
+    return <SlotChangeReviewPanel studentId={slotRequestStudentId} onBack={() => { setSlotRequestStudentId(null); void loadStudents(); }} onSessionExpired={onSessionExpired} />;
+  }
+
   if (scheduleStudentId) {
     return (
       <StudentSchedulePage
@@ -350,6 +367,9 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
 
           {userRole === 'coordinator' && selectedStudent.role === 'advising_student' && (
             <div className="student-directory-profile-actions">
+              <button className="admin-secondary-button" type="button" onClick={() => setSlotRequestStudentId(selectedStudent.id)}>
+                Review slot-change requests
+              </button>
               <button className="admin-secondary-button" type="button" onClick={() => setHistoryStudentId(selectedStudent.id)}>
                 View academic history
               </button>
@@ -480,15 +500,13 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
       {accountStatusMessage && <p className="profile-status" role="status">{accountStatusMessage}</p>}
 
       {loading ? (
-        <p className="profile-status" role="status">Loading students…</p>
+        <LoadingState label="Loading students" />
       ) : (
-        <div className="admin-table-wrap">
-        <table className="admin-table">
+        <div className="admin-table-wrap student-directory-table-wrap">
+        <table className="admin-table student-directory-table">
           <thead>
             <tr>
               <th>Name</th>
-              <th>Student ID</th>
-              <th>Email</th>
               <th>Type</th>
               <th>Major</th>
               <th>Semester</th>
@@ -497,16 +515,14 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
               <th>Blocking step</th>
               <th>Last updated</th>
               <th>Account</th>
-              <th><span className="visually-hidden">Actions</span></th>
+              <th className="student-directory-actions-header"><span className="visually-hidden">Actions</span></th>
             </tr>
           </thead>
 
           <tbody>
             {students.map((student) => (
               <tr key={student.id}>
-                <td>{student.fullName}</td>
-                <td>{student.studentId || '-'}</td>
-                <td>{student.email}</td>
+                <td><strong>{student.fullName}</strong><span className="student-directory-subtext">{student.studentId || 'No student ID'}</span><span className="student-directory-subtext">{student.email}</span></td>
                 <td>{student.studentType || '-'}</td>
                 <td>{student.major || '-'}</td>
                 <td>{student.currentSemester || '-'}</td>
@@ -515,11 +531,11 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
                     ? student.assignedAdvisor?.fullName || 'Not assigned'
                     : 'Not applicable'}
                 </td>
-                <td>{student.workflowStatus || '-'}</td>
-                <td>{student.blockingStep || '-'}</td>
+                <td><span className={`staff-status staff-status-${statusTone(student.workflowStatus)}`}>{displayWorkflowStatus(student.workflowStatus)}</span></td>
+                <td><span className={student.blockingStep && !['Processed', 'Done', 'Not Started'].includes(student.workflowStatus) ? 'staff-blocker' : 'staff-status staff-status-positive'}>{displayBlockingStep(student.blockingStep, student.workflowStatus)}</span></td>
                 <td>{formatLastUpdated(student.lastUpdated)}</td>
                 <td>{student.isActive ? 'Active' : 'Inactive'}</td>
-                <td>
+                <td className="student-directory-actions-cell">
                   <button
                     className="table-action"
                     type="button"
@@ -531,6 +547,9 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
                   <button className="table-action" type="button" onClick={() => setScheduleStudentId(student.id)}>
                     Weekly schedule
                   </button>
+                  {userRole === 'coordinator' && student.role === 'advising_student' && <button className="table-action" type="button" onClick={() => setSlotRequestStudentId(student.id)}>
+                    Slot-change requests
+                  </button>}
                   {userRole === 'administrator' && (
                     <button
                       className="table-action"
@@ -546,7 +565,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
                 </td>
               </tr>
             ))}
-            {students.length === 0 && <tr><td colSpan="12" className="admin-empty">No students match these filters.</td></tr>}
+            {students.length === 0 && <tr><td colSpan="10" className="admin-empty">No students match these filters.</td></tr>}
           </tbody>
         </table>
         </div>

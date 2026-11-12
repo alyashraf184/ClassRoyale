@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell } from 'lucide-react';
+import { Bell, BookOpen, CalendarDays, ClipboardList, CreditCard, FileClock, History, LayoutDashboard, Settings, Users } from 'lucide-react';
 import AdminArea from './admin/AdminArea.jsx';
 import AdvisingStudentsPage from './advising/AdvisingStudentsPage.jsx';
 import StudentSchedulePage from './StudentSchedulePage.jsx';
@@ -11,6 +11,8 @@ import AcademicHistoryView from './academic/AcademicHistoryView.jsx';
 import SchedulingPreferencesPage from './preferences/SchedulingPreferencesPage.jsx';
 import WalletPage from './wallet/WalletPage.jsx';
 import PasswordInput from './components/PasswordInput.jsx';
+import CalendarConnectionPanel from './CalendarConnectionPanel.jsx';
+import LoadingState from './components/LoadingState.jsx';
 
 const LOGIN_RETRY_LIMIT = 3;
 
@@ -27,6 +29,48 @@ function roleLabel(role) {
 
 function signedInView(user) {
   return ['administrator', 'coordinator'].includes(user.role) ? 'admin' : 'home';
+}
+
+function navigationGroups(user) {
+  if (user.role === 'normal_student') {
+    return [{
+      label: 'My workspace',
+      items: [
+        ['home', 'Overview', LayoutDashboard],
+        ['schedule', 'My schedule', CalendarDays],
+        ['swap-destinations', 'Swap groups', Users],
+      ],
+    }];
+  }
+  if (user.role === 'advising_student') {
+    return [{
+      label: 'My workspace',
+      items: [
+        ['home', 'Overview', LayoutDashboard],
+        ['schedule', 'My schedule', CalendarDays],
+        ['scheduling-preferences', 'Scheduling preferences', ClipboardList],
+        ['slot-change-requests', 'Slot-change requests', FileClock],
+        ['academic-history', 'Academic history', History],
+        ['wallet', 'My wallet', CreditCard],
+      ],
+    }];
+  }
+  if (user.role === 'advisor') {
+    return [{
+      label: 'Advising',
+      items: [
+        ['home', 'Overview', LayoutDashboard],
+        ['advising-students', 'Student directory', Users],
+      ],
+    }];
+  }
+  return [{
+    label: 'Workspace',
+    items: [
+      ['home', 'Overview', LayoutDashboard],
+      ['admin', user.role === 'coordinator' ? 'Operations' : 'Administration', Settings],
+    ],
+  }];
 }
 
 function notificationDate(value) {
@@ -86,6 +130,60 @@ function NotificationItem({
   );
 }
 
+function HomeOverview({ user, profile, unreadCount, onNavigate }) {
+  const details = profile || user;
+  const isStudent = ['normal_student', 'advising_student'].includes(user.role);
+  const isAdvisingStudent = user.role === 'advising_student';
+  const isStaff = ['advisor', 'administrator', 'coordinator'].includes(user.role);
+  const cards = isStudent
+    ? [
+        ['schedule', CalendarDays, 'View your schedule', 'See this week’s classes, rooms, and course groups.'],
+        ...(isAdvisingStudent ? [['scheduling-preferences', ClipboardList, 'Review preferences', 'Update your course priorities before the next scheduling cycle.']] : [['swap-destinations', Users, 'Explore swap groups', 'Find available groups and track swap requests.']]),
+        [isAdvisingStudent ? 'academic-history' : 'profile', isAdvisingStudent ? History : BookOpen, isAdvisingStudent ? 'Review academic history' : 'View your profile', isAdvisingStudent ? 'Check your completed, current, and remaining courses.' : 'Review your account and student information.'],
+      ]
+    : isStaff
+      ? [
+          [user.role === 'advisor' ? 'advising-students' : 'admin', user.role === 'advisor' ? Users : LayoutDashboard, user.role === 'advisor' ? 'Open student directory' : 'Open operations', user.role === 'advisor' ? 'Review assigned students and their workflow progress.' : 'See pending work and manage portal operations.'],
+          ['profile', BookOpen, 'Review your profile', 'Keep your account and contact details up to date.'],
+          [user.role === 'advisor' ? 'profile' : 'admin', user.role === 'advisor' ? BookOpen : Settings, user.role === 'advisor' ? 'Account details' : 'Manage portal setup', user.role === 'advisor' ? 'Review your role and account information.' : 'Manage terms, courses, and operational configuration.'],
+        ]
+      : [];
+
+  return (
+    <section className="home-overview" aria-labelledby="home-overview-title">
+      <div className="home-overview-hero">
+        <div>
+          <p className="eyebrow">YOUR WORKSPACE</p>
+          <h1 id="home-overview-title">Good to see you, {details.fullName?.split(' ')[0] || 'there'}.</h1>
+          <p>Everything you need for your university schedule, in one place.</p>
+        </div>
+        <div className="home-overview-date">
+          <span>{new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(new Date())}</span>
+          <strong>{new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric' }).format(new Date())}</strong>
+        </div>
+      </div>
+
+      <div className="home-overview-heading">
+        <div><p className="eyebrow">QUICK ACCESS</p><h2>What would you like to do?</h2></div>
+      </div>
+      <div className="home-overview-actions">
+        {cards.map(([view, Icon, title, copy]) => (
+          <button type="button" className="home-action-card" key={view} onClick={() => onNavigate(view)}>
+            <span className="home-action-icon"><Icon size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+            <span><strong>{title}</strong><small>{copy}</small></span>
+            <span className="home-action-arrow" aria-hidden="true">→</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="home-overview-footer">
+        <span className="home-overview-footer-mark" aria-hidden="true">CR</span>
+        <p>ClassRoyale keeps your schedule, requests, and progress connected.</p>
+      </div>
+    </section>
+  );
+}
+
 export default function App() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -122,9 +220,40 @@ export default function App() {
 
   const [updatingNotificationId, setUpdatingNotificationId] =
     useState(null);
+  const [calendarMessage, setCalendarMessage] = useState('');
 
   const accountMenuRef = useRef(null);
   const notificationMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    const viewFromLocation = () => {
+      const view = window.location.hash.replace(/^#\/?/, '');
+      if (view) setCurrentView(view);
+    };
+    viewFromLocation();
+    window.addEventListener('popstate', viewFromLocation);
+    return () => window.removeEventListener('popstate', viewFromLocation);
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    const currentPath = window.location.hash.replace(/^#\/?/, '');
+    if (currentPath === currentView) return;
+    window.history.pushState({}, '', `#/${currentView}`);
+  }, [currentView, user]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const calendar = params.get('calendar');
+    if (calendar === 'connected') {
+      setCalendarMessage('Google Calendar connected and synchronized.');
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (calendar === 'error') {
+      setCalendarMessage(`Google Calendar connection failed: ${params.get('message') || 'Unknown error.'}`);
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
 
   useEffect(() => {
     const menus = [accountMenuRef, notificationMenuRef];
@@ -580,14 +709,14 @@ export default function App() {
   }
 
   return (
-    <main className="page-shell">
+    <main className={`page-shell ${user ? 'page-shell-authenticated' : ''}`}>
       <header className="topbar">
         <a
           className="wordmark"
           href="/"
           aria-label="ClassRoyale home"
         >
-          ClassRoyale<span>.</span>
+          <img src="/classroyale-logo.png" alt="ClassRoyale" />
         </a>
 
         {user ? (
@@ -864,7 +993,44 @@ export default function App() {
         )}
       </header>
 
+      {user && (
+        <aside className="portal-sidebar" aria-label="Primary navigation">
+          <div className="portal-sidebar-heading">
+            <span className="portal-sidebar-kicker">WORKSPACE</span>
+            <span className="portal-sidebar-role">{roleLabel(user.role)}</span>
+          </div>
+          <nav>
+            {navigationGroups(user).map((group) => (
+              <div className="portal-nav-group" key={group.label}>
+                <p>{group.label}</p>
+                {group.items.map(([view, label, Icon]) => (
+                  <button
+                    className={currentView === view ? 'is-active' : ''}
+                    type="button"
+                    key={view}
+                    aria-current={currentView === view ? 'page' : undefined}
+                    onClick={() => setCurrentView(view)}
+                  >
+                    <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+            ))}
+          </nav>
+          <div className="portal-sidebar-footer">
+            <button type="button" onClick={openProfile}>
+              <BookOpen size={17} strokeWidth={1.8} aria-hidden="true" />
+              <span>Profile</span>
+            </button>
+          </div>
+        </aside>
+      )}
+
       <div className={`portal-view ${currentView === 'home' ? 'portal-view-home' : ''}`} key={currentView}>
+      {calendarMessage && (
+        <p className="profile-status" role="status">{calendarMessage}</p>
+      )}
       {currentView === 'admin' &&
       ['administrator', 'coordinator'].includes(
         user?.role
@@ -1026,6 +1192,8 @@ export default function App() {
                   {roleLabel(profile.role)}
                 </span>
               </div>
+
+              {['normal_student', 'advising_student'].includes(profile.role) && <CalendarConnectionPanel />}
 
               <section
                 className="profile-section"
@@ -1215,12 +1383,20 @@ export default function App() {
             </p>
           )}
         </section>
+      ) : user && authView === 'login' ? (
+        <HomeOverview
+          user={user}
+          profile={profile}
+          unreadCount={unreadCount}
+          onNavigate={setCurrentView}
+        />
       ) : (
         <section
           className="login-layout"
           aria-labelledby="page-title"
         >
           <div className="welcome-panel">
+            <img className="welcome-logo" src="/classroyale-logo.png" alt="ClassRoyale" />
             <p className="eyebrow">
               ADVISING PORTAL · GUC
             </p>
@@ -1257,7 +1433,7 @@ export default function App() {
                 className="session-loading"
                 role="status"
               >
-                Checking your session…
+                <LoadingState label="Checking your session" />
               </div>
             ) : user &&
               authView === 'login' ? (

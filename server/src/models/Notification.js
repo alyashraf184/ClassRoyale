@@ -29,6 +29,12 @@ const notificationSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    eventKey: {
+      type: String,
+      trim: true,
+      sparse: true,
+      unique: true,
+    },
   },
   {
     timestamps: true,

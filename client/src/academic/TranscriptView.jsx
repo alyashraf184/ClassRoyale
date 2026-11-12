@@ -2,6 +2,7 @@ import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
 import './academic.css';
+import LoadingState from '../components/LoadingState.jsx';
 
 function ResultsTable({ label, results }) {
   return (
@@ -127,7 +128,7 @@ export default function TranscriptView({ baseEndpoint, onBack, onSessionExpired 
         <button className="advising-search-button" type="button" disabled={loading || downloading || Boolean(error) || !transcript} onClick={downloadPdf}>{downloading ? 'Preparing PDF…' : 'Download PDF'}</button>
         {downloadError && <p className="advising-directory-error transcript-download-error" role="alert">{downloadError}</p>}
       </div>}
-      {loading ? <p role="status">Loading transcript…</p> : error ? <div role="alert" className="advising-directory-error">
+      {loading ? <LoadingState label="Loading transcript" /> : error ? <div role="alert" className="advising-directory-error">
         <p>{error}</p><button className="text-button no-print" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
       </div> : !transcript ? <p>No transcripts available yet.</p> : <>
         {transcript.seasons.map((season) => <section className="advising-detail-section" key={season.season} aria-labelledby={`transcript-${season.season}-heading`}>

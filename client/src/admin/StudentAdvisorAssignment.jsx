@@ -1,5 +1,6 @@
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
+import LoadingState from '../components/LoadingState.jsx';
 
 export default function StudentAdvisorAssignment({ student, onAssigned, onSessionExpired }) {
   const [advisors, setAdvisors] = useState([]);
@@ -71,7 +72,7 @@ export default function StudentAdvisorAssignment({ student, onAssigned, onSessio
         <button className="text-button" type="button" disabled={saving} onClick={() => setRefresh((value) => value + 1)}>Reload student details</button>
       </p>}
       {notice && <p className="admin-notice" role="status">{notice}</p>}
-      {loading ? <p role="status">Loading advisors and assignment history…</p> : (
+      {loading ? <LoadingState label="Loading advisors and assignment history" /> : (
         <>
           <form className="admin-form advisor-form" onSubmit={assign}>
             <div className="admin-field">
