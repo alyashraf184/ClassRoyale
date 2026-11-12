@@ -13,6 +13,7 @@ import WalletPage from './wallet/WalletPage.jsx';
 import PasswordInput from './components/PasswordInput.jsx';
 import CalendarConnectionPanel from './CalendarConnectionPanel.jsx';
 import LoadingState from './components/LoadingState.jsx';
+import AnimatedBackground from './components/AnimatedBackground.jsx';
 
 const LOGIN_RETRY_LIMIT = 3;
 
@@ -709,6 +710,8 @@ export default function App() {
   }
 
   return (
+    <>
+    <AnimatedBackground subdued={Boolean(user)} />
     <main className={`page-shell ${user ? 'page-shell-authenticated' : ''}`}>
       <header className="topbar">
         <a
@@ -1807,5 +1810,6 @@ export default function App() {
         </span>
       </footer>
     </main>
+    </>
   );
 }
