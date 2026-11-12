@@ -7,6 +7,8 @@ import { getWorkflowStateMap } from '../services/workflowStatus.js';
 import { blockingStepsForRole, STUDENT_WORKFLOW_STATUSES } from '../utils/workflowStatus.js';
 import { STUDENT_MAJORS } from '../utils/majors.js';
 import { notifyAdvisor } from '../services/advisorNotificationService.js';
+import { ADVISING_REASONS } from '../models/advisingReasons.js';
+import { buildAdvisingStudentOverview } from '../services/advisingStudentOverview.js';
 
 const router = Router();
 
@@ -197,6 +199,9 @@ router.get(
   requireAuth,
   requireRole('coordinator', 'administrator'),
   async (request, response) => {
+    if (!mongoose.isValidObjectId(request.params.id)) {
+      return response.status(400).json({ error: 'Invalid student ID.' });
+    }
     try {
       const student = await User.findOne({
         _id: request.params.id,
@@ -218,6 +223,12 @@ router.get(
 
       const profile = student.studentProfile ?? {};
       const workflowStates = await getWorkflowStateMap([student]);
+      const overview = student.role === 'advising_student'
+        ? await buildAdvisingStudentOverview(student._id)
+        : null;
+      if (student.role === 'advising_student' && !overview) {
+        return response.status(404).json({ error: 'Advising student not found.' });
+      }
 
       return response.json({
         student: {
@@ -229,6 +240,10 @@ router.get(
           major: profile.major ?? null,
           currentSemester: profile.currentSemester ?? null,
           academicStanding: profile.academicStanding ?? null,
+          advisingReasons: student.role === 'advising_student' && profile.advisingReasons != null
+            ? profile.advisingReasons.map((value) => ({ value, label: ADVISING_REASONS[value] ?? value }))
+            : null,
+          ...(overview ?? {}),
           assignedAdvisor: student.role === 'advising_student' && profile.assignedAdvisor?.isActive
             ? {
                 id: profile.assignedAdvisor._id,
@@ -246,9 +261,8 @@ router.get(
         },
       });
     } catch (error) {
-      return response.status(400).json({
-        error: 'Invalid student ID.',
-      });
+      console.error('Unable to load student details:', error.message);
+      return response.status(500).json({ error: 'Unable to load student details.' });
     }
   }
 );

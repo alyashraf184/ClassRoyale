@@ -9,6 +9,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { getWorkflowStateMap } from '../services/workflowStatus.js';
 import { blockingStepsForRole, ADVISING_STUDENT_WORKFLOW_STATUSES } from '../utils/workflowStatus.js';
 import { STUDENT_MAJORS } from '../utils/majors.js';
+import { buildAdvisingStudentOverview } from '../services/advisingStudentOverview.js';
 
 const router = Router();
 router.use(requireAuth, requireRole('advisor'));
@@ -133,11 +134,13 @@ router.get('/:id', async (request, response) => {
   // Opening another Advisor's student permits these reads, not request decisions,
   // Coordinator reassignment or access to another author's private plan drafts.
   const student = await User.findOne({ _id: request.params.id, role: 'advising_student' })
-    .select('fullName email studentProfile.studentId studentProfile.major studentProfile.currentSemester studentProfile.academicStanding studentProfile.advisingReasons studentProfile.assignedAdvisor studentProfile.scheduleStatus studentProfile.blockingStep studentProfile.processedSchedule updatedAt')
+    .select('fullName email role studentProfile.studentId studentProfile.major studentProfile.currentSemester studentProfile.academicStanding studentProfile.advisingReasons studentProfile.assignedAdvisor studentProfile.scheduleStatus studentProfile.blockingStep studentProfile.processedSchedule updatedAt')
     .populate({ path: 'studentProfile.assignedAdvisor', select: 'fullName email isActive' })
     .populate({ path: 'studentProfile.processedSchedule.term', select: 'name season year' }).lean();
   if (!student) return response.status(404).json({ error: 'Advising student not found.' });
   const workflowStates = await getWorkflowStateMap([student]);
+  const overview = await buildAdvisingStudentOverview(student._id);
+  if (!overview) return response.status(404).json({ error: 'Advising student not found.' });
   const profile = student.studentProfile ?? {};
   const processed = profile.processedSchedule;
   const slot = (value) => value ? {
@@ -159,6 +162,7 @@ router.get('/:id', async (request, response) => {
     studentId: profile.studentId ?? null, major: profile.major ?? null,
     currentSemester: profile.currentSemester ?? null, academicStanding: profile.academicStanding ?? null,
     advisingReasons: profile.advisingReasons == null ? null : profile.advisingReasons.map((value) => ({ value, label: ADVISING_REASONS[value] ?? value })),
+    ...overview,
     assignedAdvisor: profile.assignedAdvisor?.isActive ? {
       id: profile.assignedAdvisor._id, fullName: profile.assignedAdvisor.fullName, email: profile.assignedAdvisor.email,
     } : null,

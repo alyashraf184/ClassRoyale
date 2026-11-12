@@ -15,6 +15,19 @@ function slotLabel(slot) {
   return `Group ${slot.groupNumber} · ${(slot.meetings?.length ? slot.meetings : [slot]).map((m) => `${m.day} ${m.startTime}–${m.endTime} · ${m.room}`).join('; ')}`;
 }
 
+function allowanceLabel(allowance) {
+  if (!allowance || allowance.standardHours == null) return 'Not available for this semester';
+  if (allowance.allowedHours == null) return `Standard ${allowance.standardHours} hours; GPA unavailable`;
+  return `${allowance.allowedHours} hours${allowance.isProbation
+    ? ` (standard ${allowance.standardHours}; probation, no increase permitted)`
+    : ` (standard ${allowance.standardHours})`}`;
+}
+
+function eligibilityLabel(eligibility) {
+  if (!eligibility || eligibility.eligible == null) return eligibility?.reason || 'Not available';
+  return `${eligibility.eligible ? 'Eligible' : 'Not eligible'}: ${eligibility.reason}`;
+}
+
 export default function AdvisingStudentDetails({ studentId, onBack, onSessionExpired }) {
   const [student, setStudent] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -91,7 +104,9 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
             <div><dt>Assigned advisor</dt><dd>{student.assignedAdvisor?.fullName || 'Not assigned'}</dd></div>
             <div><dt>Advisor GUC email</dt><dd>{student.assignedAdvisor?.email || 'Not assigned'}</dd></div>
             <div><dt>Advising reason</dt><dd>{student.advisingReasons?.length ? student.advisingReasons.map((reason) => reason.label).join('; ') : 'Not recorded'}</dd></div>
-            <div><dt>Workflow status</dt><dd>{student.workflowStatus || 'Not available'}</dd></div>
+            <div><dt>Credit-hour allowance</dt><dd>{allowanceLabel(student.creditHourAllowance)}</dd></div>
+            <div><dt>Schedule status</dt><dd>{student.workflowStatus || 'Not available'}</dd></div>
+            <div><dt>Bachelor project eligibility</dt><dd>{eligibilityLabel(student.bachelorProjectEligibility)}</dd></div>
             <div><dt>Blocking step</dt><dd>{student.blockingStep || 'None recorded'}</dd></div>
             <div><dt>Last updated</dt><dd>{dateLabel(student.lastUpdated)}</dd></div>
           </dl>

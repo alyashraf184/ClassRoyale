@@ -7,16 +7,19 @@ import session from 'express-session';
 import mongoose from 'mongoose';
 import { connectToTestDatabase, dropTestDatabase } from './mongoTestDatabase.js';
 import User from '../src/models/User.js';
+import Course from '../src/models/Course.js';
+import AcademicRecord from '../src/models/AcademicRecord.js';
 import AdvisorMembership from '../src/models/AdvisorMembership.js';
 import AdvisingRequest from '../src/models/AdvisingRequest.js';
 import advisingStudentRouter from '../src/routes/advisingStudentRoutes.js';
+import studentDirectoryRouter from '../src/routes/studentDirectoryRoutes.js';
 
 test('requirements 50–53 and their comments: browse, search, filter and open advising students', async (t) => {
   const databaseName = `bt_${randomUUID().replaceAll('-', '')}`;
   let server;
   try {
     await connectToTestDatabase(databaseName);
-    await Promise.all([User.init(), AdvisorMembership.init(), AdvisingRequest.init()]);
+    await Promise.all([User.init(), Course.init(), AcademicRecord.init(), AdvisorMembership.init(), AdvisingRequest.init()]);
     const create = (name, role, extra = {}) => User.create({
       fullName: name, email: `${name.toLowerCase().replaceAll(' ', '.')}@guc.edu.eg`, passwordHash: 'private', role, ...extra,
     });
@@ -37,6 +40,7 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
     app.use(session({ secret: randomUUID(), resave: false, saveUninitialized: false }));
     app.post('/test-session/:id', (req, res) => { req.session.userId = req.params.id; res.sendStatus(204); });
     app.use('/api/advising-students', advisingStudentRouter);
+    app.use('/api/students', studentDirectoryRouter);
     server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const base = `http://127.0.0.1:${server.address().port}`;
@@ -51,6 +55,10 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
     }
     async function details(id, auth = cookie) {
       const response = await fetch(`${base}/api/advising-students/${id}`, { headers: auth ? { Cookie: auth } : {} });
+      return { status: response.status, body: await response.json() };
+    }
+    async function directoryDetails(id, auth) {
+      const response = await fetch(`${base}/api/students/${id}`, { headers: auth ? { Cookie: auth } : {} });
       return { status: response.status, body: await response.json() };
     }
     await t.test('requires an active Advisor account and active advising membership', async () => {
@@ -91,7 +99,8 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
     });
     await t.test('details handle missing information and do not expose unprocessed schedule data', async () => {
       const missing = (await details(incomplete._id)).body.student;
-      for (const key of ['studentId', 'major', 'academicStanding', 'advisingReasons', 'assignedAdvisor', 'workflowStatus', 'processedSchedule']) assert.equal(missing[key], null);
+      for (const key of ['studentId', 'major', 'academicStanding', 'advisingReasons', 'assignedAdvisor', 'processedSchedule']) assert.equal(missing[key], null);
+      assert.equal(missing.workflowStatus, 'Not Started');
       const ownDetails = (await details(own._id)).body.student;
       assert.equal(ownDetails.assignedAdvisor.email, first.email);
       assert.equal(ownDetails.processedSchedule, null);
@@ -106,9 +115,28 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
         termStart: new Date('2026-10-01'), termEnd: new Date('2027-01-31'), teachingStart: new Date('2026-10-01'), teachingEnd: new Date('2027-01-01'),
         advisingDeadline: new Date('2026-10-15'), swapDeadline: new Date('2026-10-15'),
       });
+      const courses = await Course.create([
+        { code: 'DMET 101', name: 'Digital Media Foundations', creditHours: 4, type: 'core', faculty: 'DMET', recommendedSemester: 1, offeringSeasons: ['Winter'] },
+        { code: 'DMET 201', name: 'Digital Design', creditHours: 4, type: 'core', faculty: 'DMET', recommendedSemester: 2, offeringSeasons: ['Spring'] },
+        { code: 'DMET 301', name: 'Digital Production', creditHours: 4, type: 'core', faculty: 'DMET', recommendedSemester: 3, offeringSeasons: ['Winter'] },
+        { code: 'AS 102', name: 'English for Academic Purposes', creditHours: 2, type: 'huma', faculty: 'MET', recommendedSemester: 1, offeringSeasons: ['Winter'] },
+        { code: 'RPW 401', name: 'Research Paper Writing', creditHours: 2, type: 'huma', faculty: 'MET', recommendedSemester: 1, offeringSeasons: ['Winter'] },
+      ]);
+      await AcademicRecord.create(courses.map((course, index) => ({
+        student: other._id,
+        course: course._id,
+        courseCode: course.code,
+        courseName: course.name,
+        creditHours: course.creditHours,
+        termName: 'Winter 2025',
+        status: 'completed',
+        grade: index === 2 ? 5 : 3.8,
+      })));
       const processedAt = new Date('2026-10-01');
       await User.updateOne({ _id: other._id }, { $set: {
         'studentProfile.academicStanding': 'Good standing',
+        'studentProfile.currentSemester': 'Semester 5',
+        'studentProfile.scheduleStatus': 'Processed',
         'studentProfile.processedSchedule': { processedAt, term: term._id, groupNumber: 'G2', courses: [
           { courseCode: 'CSEN401', courseName: 'Computer Programming', creditHours: 6, lecture: { day: 'Sunday', startTime: '08:00', endTime: '10:00', room: 'C1' } },
         ] },
@@ -129,6 +157,24 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
       assert.equal(studentDetails.processedSchedule.processedAt, processedAt.toISOString());
       assert.equal(studentDetails.processedSchedule.term.name, 'Winter 2026');
       assert.equal(studentDetails.processedSchedule.courses[0].lecture.day, 'Sunday');
+      assert.deepEqual(studentDetails.creditHourAllowance, {
+        standardHours: 30, allowedHours: 23, gpa: 4.1, isProbation: true, canReceiveIncrease: false,
+      });
+      assert.deepEqual(studentDetails.bachelorProjectEligibility, {
+        eligible: true,
+        reason: 'Eligible with 1 failed semester 1–6 course(s).',
+        failedCourseCodes: ['DMET 301'],
+        incompleteCourseCodes: [],
+        missingEnglishCourseCodes: [],
+      });
+      for (const user of [coordinator, admin]) {
+        const directory = await directoryDetails(other._id, await cookieFor(user));
+        assert.equal(directory.status, 200);
+        assert.deepEqual(directory.body.student.advisingReasons, studentDetails.advisingReasons);
+        assert.deepEqual(directory.body.student.creditHourAllowance, studentDetails.creditHourAllowance);
+        assert.deepEqual(directory.body.student.bachelorProjectEligibility, studentDetails.bachelorProjectEligibility);
+      }
+      assert.equal(studentDetails.workflowStatus, 'Processed');
       for (const key of ['passwordHash', 'privateGraduationPlan', 'studentProfile', 'advisorAssignmentHistory', 'advisorAssignmentVersion']) assert.equal(studentDetails[key], undefined);
       assert.equal(studentDetails.processedSchedule.courses[0].internalNotes, undefined);
       assert.deepEqual(await User.collection.findOne({ _id: other._id }), before);

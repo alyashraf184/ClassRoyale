@@ -308,6 +308,28 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
             {selectedStudent.role === 'advising_student' && (
               <>
                 <div>
+                  <dt>Advising reason</dt>
+                  <dd>{selectedStudent.advisingReasons?.length
+                    ? selectedStudent.advisingReasons.map((reason) => reason.label).join('; ')
+                    : 'Not recorded'}</dd>
+                </div>
+                <div>
+                  <dt>Credit-hour allowance</dt>
+                  <dd>{selectedStudent.creditHourAllowance?.allowedHours == null
+                    ? selectedStudent.creditHourAllowance?.standardHours == null
+                      ? 'Not available for this semester'
+                      : `Standard ${selectedStudent.creditHourAllowance.standardHours} hours; GPA unavailable`
+                    : `${selectedStudent.creditHourAllowance.allowedHours} hours (standard ${selectedStudent.creditHourAllowance.standardHours}${selectedStudent.creditHourAllowance.isProbation
+                      ? '; probation, no increase permitted'
+                      : ''})`}</dd>
+                </div>
+                <div>
+                  <dt>Bachelor project eligibility</dt>
+                  <dd>{selectedStudent.bachelorProjectEligibility?.eligible == null
+                    ? selectedStudent.bachelorProjectEligibility?.reason || 'Not available'
+                    : `${selectedStudent.bachelorProjectEligibility.eligible ? 'Eligible' : 'Not eligible'}: ${selectedStudent.bachelorProjectEligibility.reason}`}</dd>
+                </div>
+                <div>
                   <dt>Advisor name</dt>
                   <dd>{selectedStudent.assignedAdvisor?.fullName || 'Not assigned'}</dd>
                 </div>
@@ -323,7 +345,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
                 )}
               </>
             )}
-            <div><dt>Workflow status</dt><dd>{selectedStudent.workflowStatus || '-'}</dd></div>
+            <div><dt>Schedule status</dt><dd>{selectedStudent.workflowStatus || '-'}</dd></div>
             <div><dt>Blocking step</dt><dd>{selectedStudent.blockingStep || '-'}</dd></div>
             <div><dt>Last updated</dt><dd>{formatLastUpdated(selectedStudent.lastUpdated)}</dd></div>
             <div><dt>Account status</dt><dd>{selectedStudent.isActive ? 'Active' : 'Inactive'}</dd></div>
