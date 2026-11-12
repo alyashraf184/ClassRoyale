@@ -7,6 +7,7 @@ import StudentAdvisorAssignment from './StudentAdvisorAssignment.jsx';
 import AcademicHistoryView from '../academic/AcademicHistoryView.jsx';
 import StudentPreferencesPanel from '../preferences/StudentPreferencesPanel.jsx';
 import MandatoryCandidatesPanel from '../academic/MandatoryCandidatesPanel.jsx';
+import EligibleOtherCoursesPanel from '../academic/EligibleOtherCoursesPanel.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 import { displayBlockingStep, displayWorkflowStatus } from '../utils/workflowDisplay.js';
 
@@ -58,6 +59,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   const [historyStudentId, setHistoryStudentId] = useState(null);
   const [preferencesStudentId, setPreferencesStudentId] = useState(null);
   const [candidatesStudentId, setCandidatesStudentId] = useState(null);
+  const [eligibleCoursesStudentId, setEligibleCoursesStudentId] = useState(null);
   const [scheduleStudentId, setScheduleStudentId] = useState(null);
   const [slotRequestStudentId, setSlotRequestStudentId] = useState(null);
   const [openingStudentId, setOpeningStudentId] = useState(null);
@@ -254,6 +256,19 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
     );
   }
 
+  if (eligibleCoursesStudentId && userRole === 'coordinator') {
+    return (
+      <section className="student-directory">
+        <EligibleOtherCoursesPanel
+          studentId={eligibleCoursesStudentId}
+          backLabel="Back to student directory"
+          onBack={() => setEligibleCoursesStudentId(null)}
+          onSessionExpired={onSessionExpired}
+        />
+      </section>
+    );
+  }
+
   if (preferencesStudentId && userRole === 'coordinator') {
     return (
       <section className="student-directory">
@@ -400,6 +415,9 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
               </button>
               <button className="admin-secondary-button" type="button" onClick={() => setCandidatesStudentId(selectedStudent.id)}>
                 View mandatory-course candidates
+              </button>
+              <button className="admin-secondary-button" type="button" onClick={() => setEligibleCoursesStudentId(selectedStudent.id)}>
+                View other eligible courses
               </button>
             </div>
           )}
