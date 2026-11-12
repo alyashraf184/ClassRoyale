@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
 import './academic.css';
 import LoadingState from '../components/LoadingState.jsx';
+import { fetchTranscriptPdf } from './transcriptDownload.js';
 
 function ResultsTable({ label, results }) {
   return (
@@ -43,25 +44,22 @@ export default function TranscriptView({ baseEndpoint, onBack, onSessionExpired 
 
   // Requirement 56: the server renders the displayed transcript as a PDF.
   async function downloadPdf() {
+    if (!transcript || loading || downloading || error) return;
     const year = transcript.academicYear;
     setDownloading(true);
     setDownloadError('');
     try {
-      const response = await fetch(`${baseEndpoint}/${encodeURIComponent(year)}/pdf`, { credentials: 'include' });
-      if (response.status === 401) { onSessionExpired(); return; }
-      if (!response.ok) {
-        const result = await response.json().catch(() => ({}));
-        throw new Error(result.error || 'Unable to download this transcript.');
-      }
-      const filename = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '')?.[1] || `transcript-${year}.pdf`;
-      const url = URL.createObjectURL(await response.blob());
+      const result = await fetchTranscriptPdf(baseEndpoint, year);
+      if (!result) { onSessionExpired(); return; }
+      const url = URL.createObjectURL(result.blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = filename;
+      link.download = result.filename;
       document.body.appendChild(link);
       link.click();
       link.remove();
-      URL.revokeObjectURL(url);
+      // Allow the browser to start reading the download before releasing its URL.
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (failure) {
       setDownloadError(failure.message);
     } finally {

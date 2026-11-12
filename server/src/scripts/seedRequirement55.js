@@ -7,6 +7,7 @@ import User from '../models/User.js';
 import AdvisorMembership from '../models/AdvisorMembership.js';
 import Course from '../models/Course.js';
 import AcademicRecord from '../models/AcademicRecord.js';
+import { buildTranscript } from '../services/academicHistoryService.js';
 
 // Dedicated accounts only. Re-running preserves existing passwords and records.
 async function seed() {
@@ -42,6 +43,10 @@ async function seed() {
       { $setOnInsert: { status: 'active' } }, { upsert: true, runValidators: true });
     const examples = [
       [0, 'Winter 2023', 'regular', 2],
+      [1, 'Spring 2024', 'regular', 5],
+      [1, 'Spring 2024', 'first_makeup', 4.3],
+      [1, 'Spring 2024', 'second_makeup', 3.7],
+      [2, 'Summer 2024', 'regular', 2.7],
       [0, 'Winter 2024', 'regular', 5],
       [0, 'Winter 2024', 'first_makeup', 4.3],
       [0, 'Winter 2024', 'second_makeup', 3],
@@ -58,7 +63,16 @@ async function seed() {
     }
     console.log(`Created ${createdUsers} accounts and ${createdRecords} results. Existing data was preserved.`);
     if (createdUsers) console.log(`Password for newly created accounts: ${password}`);
-    console.log('Student years: 2024-2025 (all seasons and both makeups), 2023-2024 (Winter only). Empty student: no transcripts.');
+    for (const year of ['2023-2024', '2024-2025']) {
+      const transcript = await buildTranscript(users.student._id, year);
+      if (transcript.seasons.map((season) => season.season).join(',') !== 'Winter,Spring,Summer'
+        || !transcript.seasons.some((season) => season.firstMakeup?.length)
+        || !transcript.seasons.some((season) => season.secondMakeup?.length)) {
+        throw new Error(`Transcript verification failed for ${year}. Check existing fixture records.`);
+      }
+      console.log(`Verified ${year}: Winter, Spring, Summer, first makeup and second makeup.`);
+    }
+    console.log('Empty student: no transcripts. Makeup results appear under the season of the original exam.');
   } finally {
     await mongoose.disconnect();
   }
