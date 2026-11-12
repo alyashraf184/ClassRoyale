@@ -1,0 +1,13 @@
+.swap-tabs { display:flex; gap:.5rem; flex-wrap:wrap; margin:1rem 0; }
+.swap-tabs button[aria-selected="true"] { font-weight:700; text-decoration:underline; }
+.swap-card { border:1px solid #d8d8d8; border-radius:12px; padding:1rem; margin:1rem 0; display:grid; gap:.6rem; }
+.swap-card header { display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+.swap-actions { display:flex; gap:.6rem; flex-wrap:wrap; }
+.swap-checks { display:grid; gap:.4rem; margin:.6rem 0; }
+.swap-checks label { display:flex; align-items:center; gap:.5rem; }
+.swap-status { padding:.1rem .6rem; border-radius:999px; background:#eee; font-size:.8rem; }
+.sc-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:.6rem; margin:1rem 0; }
+.sc-table { width:100%; border-collapse:collapse; }
+.sc-table th, .sc-table td { text-align:left; padding:.5rem; border-bottom:1px solid #e3e3e3; vertical-align:top; }
+.sc-table-wrap { overflow:auto; }
+.sc-clash { color:#a40000; } .sc-ok { color:#0a6b2b; }

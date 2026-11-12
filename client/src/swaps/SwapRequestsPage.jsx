@@ -1,0 +1,71 @@
+import { useCallback, useEffect, useState } from 'react';
+import ScheduleGrid from './ScheduleGrid.jsx';
+import './swaps.css';
+
+// Requirements 35-39: swap requests for Normal Students.
+async function call(path, options, onSessionExpired) {
+  const response = await fetch(path, { credentials: 'include', ...options });
+  if (response.status === 401) { onSessionExpired(); throw new Error('Your session has expired.'); }
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'Something went wrong. Please try again.');
+  return result;
+}
+const dateText = (value) => (value ? new Date(value).toLocaleString() : '');
+
+export default function SwapRequestsPage({ onBack, onSessionExpired }) {
+  const [tab, setTab] = useState('request');
+  const [destinations, setDestinations] = useState(null), [eligible, setEligible] = useState([]), [mine, setMine] = useState([]);
+  const [chosen, setChosen] = useState([]), [message, setMessage] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [previewId, setPreviewId] = useState('');
+
+  const load = useCallback(async () => {
+    setError('');
+    try {
+      const [mineResult, eligibleResult] = await Promise.all([call('/api/swap-requests/mine', {}, onSessionExpired), call('/api/swap-requests/eligible', {}, onSessionExpired)]);
+      setMine(mineResult.requests); setEligible(eligibleResult.requests);
+      try { setDestinations(await call('/api/student-schedule/me/swap-destinations', {}, onSessionExpired)); } catch { setDestinations({ destinations: [] }); }
+    } catch (failure) { setError(failure.message); }
+  }, [onSessionExpired]);
+  useEffect(() => { void load(); }, [load]);
+
+  async function act(path, body, success) {
+    setBusy(true); setError(''); setMessage('');
+    try { await call(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }, onSessionExpired); setMessage(success); setChosen([]); await load(); }
+    catch (failure) { setError(failure.message); } finally { setBusy(false); }
+  }
+  const hasOpen = mine.some((request) => request.status === 'Open' && request.role === 'submitted');
+  const preview = destinations?.destinations?.find((group) => String(group.id) === previewId);
+
+  return <section className="student-schedule-page">
+    <div className="page-heading-row"><h1>Schedule swaps</h1><button type="button" onClick={onBack}>Back to overview</button></div>
+    <div className="swap-tabs" role="tablist">
+      {[['request', 'Request a swap'], ['eligible', `Open requests for my group (${eligible.length})`], ['mine', 'My swap requests']].map(([key, label]) =>
+        <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>)}
+    </div>
+    {error && <p role="alert">{error}</p>}{message && <p role="status">{message}</p>}
+
+    {tab === 'request' && (!destinations ? <p role="status">Loading…</p> : hasOpen ? <p>You already have an open swap request. Withdraw it from “My swap requests” to submit a new one.</p>
+      : !destinations.destinations.length ? <p role="status">No eligible destination groups are available.</p> : <>
+        <p>Select every group you would accept. Anyone currently in one of these groups can complete the swap.</p>
+        <div className="swap-checks">{destinations.destinations.map((group) => <label key={String(group.id)}>
+          <input type="checkbox" checked={chosen.includes(String(group.id))} onChange={(event) => setChosen((current) => (event.target.checked ? [...current, String(group.id)] : current.filter((value) => value !== String(group.id))))} />
+          Group {group.groupNumber} <button type="button" onClick={() => setPreviewId(previewId === String(group.id) ? '' : String(group.id))}>{previewId === String(group.id) ? 'Hide schedule' : 'View schedule'}</button></label>)}</div>
+        {preview && <ScheduleGrid courses={preview.courses} />}
+        <button type="button" disabled={busy || !chosen.length} onClick={() => act('/api/swap-requests', { desiredGroups: chosen }, 'Swap request submitted.')}>Submit swap request</button>
+      </>)}
+
+    {tab === 'eligible' && (!eligible.length ? <p role="status">No open swap requests currently match your group.</p> : eligible.map((request) => <article className="swap-card" key={String(request.id)}>
+      <header><h2>Student in Group {request.currentGroup}</h2><span>Submitted {dateText(request.submittedAt)}</span></header>
+      <p>This student wants to swap into your group. You would move to Group {request.currentGroup}.</p>
+      <ScheduleGrid courses={request.courses} />
+      <div className="swap-actions"><button type="button" disabled={busy} onClick={() => window.confirm(`Swap your whole schedule into Group ${request.currentGroup}? This applies immediately.`) && act(`/api/swap-requests/${request.id}/complete`, null, 'Swap completed. Your schedule has changed.')}>Complete swap</button></div>
+    </article>))}
+
+    {tab === 'mine' && (!mine.length ? <p role="status">You have no swap requests.</p> : mine.map((request) => <article className="swap-card" key={`${request.role}-${String(request.id)}`}>
+      <header><h2>{request.role === 'completed-by-me' ? `Swap completed: you moved from Group ${request.completedGroup} to Group ${request.currentGroup}` : `From Group ${request.currentGroup}`}</h2><span className="swap-status">{request.role === 'completed-by-me' ? 'Completed' : request.status}</span></header>
+      {request.role === 'submitted' && <p>Desired groups: {request.desiredGroups.map((group) => group.groupNumber).join(', ')}</p>}
+      {request.status === 'Completed' && request.role === 'submitted' && <p>Completed {dateText(request.completedAt)}; you are now in Group {request.completedGroup}.</p>}
+      <p>Submitted {dateText(request.submittedAt)}{request.withdrawnAt ? ` · Withdrawn ${dateText(request.withdrawnAt)}` : ''}{request.expiredAt ? ` · Expired ${dateText(request.expiredAt)}` : ''}</p>
+      {request.role === 'submitted' && request.status === 'Open' && <div className="swap-actions"><button type="button" disabled={busy} onClick={() => act(`/api/swap-requests/${request.id}/withdraw`, null, 'Swap request withdrawn.')}>Withdraw request</button></div>}
+    </article>))}
+  </section>;
+}

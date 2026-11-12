@@ -4,7 +4,9 @@ import AdminArea from './admin/AdminArea.jsx';
 import AdvisingStudentsPage from './advising/AdvisingStudentsPage.jsx';
 import StudentSchedulePage from './StudentSchedulePage.jsx';
 import SwapDestinationsPage from './SwapDestinationsPage.jsx';
-import SlotChangeRequestPage from './SlotChangeRequestPage.jsx';
+import SwapRequestsPage from './swaps/SwapRequestsPage.jsx';
+import StudentSlotChangePage from './slotchange/StudentSlotChangePage.jsx';
+import StaffSlotChangePage from './slotchange/StaffSlotChangePage.jsx';
 import AcademicHistoryView from './academic/AcademicHistoryView.jsx';
 import SchedulingPreferencesPage from './preferences/SchedulingPreferencesPage.jsx';
 import WalletPage from './wallet/WalletPage.jsx';
@@ -844,6 +846,126 @@ export default function App() {
                   Profile
                 </button>
 
+                {[
+                  'normal_student',
+                  'advising_student',
+                ].includes(user.role) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (accountMenuRef.current) {
+                        accountMenuRef.current.open = false;
+                      }
+                      setCurrentView('schedule');
+                    }}
+                  >
+                    My schedule
+                  </button>
+                )}
+
+                {user.role === 'normal_student' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (accountMenuRef.current) {
+                        accountMenuRef.current.open = false;
+                      }
+                      setCurrentView('swap-destinations');
+                    }}
+                  >
+                    Swap destination groups
+                  </button>
+                )}
+
+                {user.role === 'advising_student' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (accountMenuRef.current) {
+                        accountMenuRef.current.open = false;
+                      }
+                      setCurrentView('academic-history');
+                    }}
+                  >
+                    Academic history
+                  </button>
+                )}
+
+                {user.role === 'advising_student' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (accountMenuRef.current) {
+                        accountMenuRef.current.open = false;
+                      }
+                      setCurrentView('scheduling-preferences');
+                    }}
+                  >
+                    Scheduling preferences
+                  </button>
+                )}
+
+                {user.role === 'advising_student' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (accountMenuRef.current) {
+                        accountMenuRef.current.open = false;
+                      }
+                      setCurrentView('wallet');
+                    }}
+                  >
+                    My wallet
+                  </button>
+                )}
+
+                {user.role === 'normal_student' && (
+                  <button type="button" onClick={() => {
+                    if (accountMenuRef.current) accountMenuRef.current.open = false;
+                    setCurrentView('swap-requests');
+                  }}>Schedule swaps</button>
+                )}
+
+                {user.role === 'advising_student' && (
+                  <button type="button" onClick={() => {
+                    if (accountMenuRef.current) accountMenuRef.current.open = false;
+                    setCurrentView('slot-changes');
+                  }}>Slot-change requests</button>
+                )}
+
+                {['advisor', 'coordinator'].includes(user.role) && (
+                  <button type="button" onClick={() => {
+                    if (accountMenuRef.current) accountMenuRef.current.open = false;
+                    setCurrentView('staff-slot-changes');
+                  }}>Slot-change requests</button>
+                )}
+
+                {user.role === 'advisor' && (
+                  <button type="button" onClick={() => {
+                    if (accountMenuRef.current) accountMenuRef.current.open = false;
+                    setCurrentView('advising-students');
+                  }}>Advising students</button>
+                )}
+
+                {[
+                  'administrator',
+                  'coordinator',
+                ].includes(user.role) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (accountMenuRef.current) {
+                        accountMenuRef.current.open =
+                          false;
+                      }
+
+                      setCurrentView('admin');
+                    }}
+                  >
+                    Administration
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={handleLogout}
@@ -942,14 +1064,21 @@ export default function App() {
             setCurrentView('home');
           }}
         />
-      ) : currentView === 'slot-change-requests' && user?.role === 'advising_student' ? (
-        <SlotChangeRequestPage
-          onBack={() => setCurrentView('home')}
-          onSessionExpired={() => {
+      ) : currentView === 'swap-requests' && user?.role === 'normal_student' ? (
+        <SwapRequestsPage onBack={() => setCurrentView('home')} onSessionExpired={() => {
             setUser(null);
             setCurrentView('home');
-          }}
-        />
+          }} />
+      ) : currentView === 'slot-changes' && user?.role === 'advising_student' ? (
+        <StudentSlotChangePage onBack={() => setCurrentView('home')} onSessionExpired={() => {
+            setUser(null);
+            setCurrentView('home');
+          }} />
+      ) : currentView === 'staff-slot-changes' && ['advisor', 'coordinator'].includes(user?.role) ? (
+        <StaffSlotChangePage role={user.role} onBack={() => setCurrentView(user.role === 'coordinator' ? 'admin' : 'home')} onSessionExpired={() => {
+            setUser(null);
+            setCurrentView('home');
+          }} />
       ) : currentView === 'academic-history' && user?.role === 'advising_student' ? (
         <AcademicHistoryView
           endpoint="/api/academic-history/me"

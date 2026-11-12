@@ -7,5 +7,8 @@ export async function connectDatabase(uri) {
     setServers(dnsServers);
   }
 
-  await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
+  await mongoose.connect(uri, {
+    serverSelectionTimeoutMS: 10000,
+    authSource: 'admin'
+  });
 }
