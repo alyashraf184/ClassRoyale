@@ -4,60 +4,53 @@
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse at 100% 0%, rgba(39, 111, 119, .10), transparent 55%),
-    radial-gradient(ellipse at 0% 100%, rgba(148, 177, 151, .16), transparent 55%),
-    #f3f1e9;
+  background: #f3f1e9;
 }
 .page-shell { position: relative; z-index: 1; }
-.campus-art {
+.tide {
   position: absolute;
-  width: 100%;
-  height: 100%;
-  fill: none;
-  stroke: #276f77;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: .8;
+  width: 110vmax;
+  height: 85vmax;
+  border-radius: 50%;
+  animation: tide-flow 34s ease-in-out infinite alternate;
 }
-.campus-footprint { fill: rgba(148, 177, 151, .07); stroke-opacity: .12; }
-.campus-outline {
-  stroke-dasharray: 100;
-  stroke-dashoffset: 0;
-  opacity: .35;
-  animation: campus-draw 32s ease-in-out infinite;
+.tide-teal {
+  top: -48vmax;
+  right: -38vmax;
+  background: radial-gradient(ellipse, rgba(39, 111, 119, .28) 0%, rgba(39, 111, 119, .10) 35%, transparent 68%);
 }
-.campus-walkway { stroke-width: 2; stroke-opacity: .14; }
-.campus-pulse {
-  stroke-width: 3;
-  stroke-dasharray: 1 99;
-  opacity: .55;
-  animation: campus-travel 20s linear infinite;
+.tide-sage {
+  bottom: -50vmax;
+  left: -38vmax;
+  background: radial-gradient(ellipse, rgba(131, 157, 139, .32) 0%, rgba(148, 177, 151, .13) 38%, transparent 70%);
+  animation-name: tide-return;
+  animation-duration: 42s;
+  animation-delay: -17s;
 }
-.campus-tree { stroke: #839d8b; opacity: .32; }
-.campus-tree circle { fill: rgba(148, 177, 151, .08); }
-.campus-courtyard { opacity: .22; }
-.animated-background-subdued .campus-art { opacity: .48; }
-@keyframes campus-draw {
-  0% { stroke-dashoffset: 100; opacity: 0; }
-  10% { opacity: .35; }
-  40%, 72% { stroke-dashoffset: 0; opacity: .35; }
-  92%, 100% { stroke-dashoffset: 0; opacity: 0; }
+.tide-mist {
+  top: 12vh;
+  left: 12vw;
+  width: 85vmax;
+  height: 65vmax;
+  background: radial-gradient(ellipse, rgba(121, 172, 170, .19), rgba(194, 215, 209, .08) 40%, transparent 68%);
+  animation-duration: 48s;
+  animation-delay: -23s;
 }
-@keyframes campus-travel {
-  from { stroke-dashoffset: 100; }
-  to { stroke-dashoffset: 0; }
+.animated-background-subdued .tide { opacity: .65; }
+@keyframes tide-flow {
+  from { transform: translate3d(-4vw, -3vh, 0) rotate(-12deg) scale(.95); }
+  to { transform: translate3d(8vw, 10vh, 0) rotate(14deg) scale(1.15); }
+}
+@keyframes tide-return {
+  from { transform: translate3d(8vw, 4vh, 0) rotate(10deg) scale(1.1); }
+  to { transform: translate3d(-5vw, -12vh, 0) rotate(-16deg) scale(.95); }
 }
 @media (max-width: 640px) {
-  .campus-art { opacity: .65; }
-  .animated-background-subdued .campus-art { opacity: .4; }
+  .tide { opacity: .8; }
+  .animated-background-subdued .tide { opacity: .55; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .animated-background .campus-outline,
-  .animated-background .campus-pulse { animation: none !important; }
-  .animated-background .campus-outline { stroke-dashoffset: 0; opacity: .3; }
-  .animated-background .campus-pulse { display: none; }
+  .animated-background .tide { animation: none !important; }
 }
 @media print {
   .animated-background { display: none; }
