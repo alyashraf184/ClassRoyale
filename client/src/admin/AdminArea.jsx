@@ -7,6 +7,7 @@ import CourseOfferingsPage from './CourseOfferingsPage.jsx';
 import StandardSchedulesPage from './StandardSchedulesPage.jsx';
 import AdvisorsPage from './AdvisorsPage.jsx';
 import WorkflowDashboardPage from './WorkflowDashboardPage.jsx';
+import MandatoryCourseRemovalRequestsPage from './MandatoryCourseRemovalRequestsPage.jsx';
 
 export default function AdminArea({
   userRole,
@@ -42,6 +43,11 @@ export default function AdminArea({
             id: 'workflow-dashboard',
             label: 'Pending-work dashboard',
             Component: WorkflowDashboardPage,
+          },
+          {
+            id: 'mandatory-course-removal-requests',
+            label: 'Removal requests',
+            Component: MandatoryCourseRemovalRequestsPage,
           },
           {
             id: 'students',

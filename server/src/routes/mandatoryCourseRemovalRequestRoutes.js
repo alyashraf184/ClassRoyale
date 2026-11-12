@@ -3,10 +3,20 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import {
   createMandatoryCourseRemovalRequest,
   getMandatoryCourseRemovalRequestOptions,
+  listMandatoryCourseRemovalRequests,
 } from '../services/mandatoryCourseRemovalRequestService.js';
 
 const router = Router();
 router.use(requireAuth);
+
+router.get('/', requireRole('coordinator'), async (_request, response) => {
+  try {
+    return response.json(await listMandatoryCourseRemovalRequests());
+  } catch (error) {
+    console.error('Unable to list mandatory-course removal requests:', error.message);
+    return response.status(500).json({ error: 'Unable to load mandatory-course removal requests.' });
+  }
+});
 
 router.get('/students/:id/options', requireRole('advisor'), async (request, response) => {
   try {
