@@ -17,7 +17,7 @@
   opacity: .85;
 }
 
-.timetable-grid { opacity: .12; }
+.timetable-grid { opacity: .16; }
 .timetable-block {
   fill: #276f77;
   stroke: #276f77;
@@ -52,8 +52,8 @@
 
 @keyframes timetable-settle {
   0%, 100% { opacity: 0; transform: translateY(-24px); }
-  18% { opacity: .17; transform: translateY(0); }
-  58% { opacity: .17; transform: translateY(0); }
+  18% { opacity: .23; transform: translateY(0); }
+  58% { opacity: .23; transform: translateY(0); }
   80% { opacity: 0; transform: translateY(16px); }
 }
 @keyframes timetable-breathe {
@@ -68,7 +68,7 @@
 @media (prefers-reduced-motion: reduce) {
   .animated-background .timetable-block,
   .animated-background .timetable-glow { animation: none !important; }
-  .animated-background .timetable-block { opacity: .12; transform: none; }
+  .animated-background .timetable-block { opacity: .16; transform: none; }
 }
 @media print {
   .animated-background { display: none; }
