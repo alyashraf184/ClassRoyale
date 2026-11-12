@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 const port = Number(process.env.PORT) || 5000;
 
 async function startServer() {
+  console.log('Attempting to connect to MongoDB with URI:', process.env.MONGODB_URI?.replace(/:([^@]*)@/, ':****@'));
   await connectDatabase(process.env.MONGODB_URI);
   console.log('Connected to MongoDB');
 
@@ -19,3 +20,4 @@ startServer().catch(async (error) => {
   await mongoose.disconnect();
   process.exitCode = 1;
 });
+
