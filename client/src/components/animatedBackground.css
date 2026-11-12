@@ -4,71 +4,60 @@
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  background: #f3f1e9;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(39, 111, 119, .10), transparent 55%),
+    radial-gradient(ellipse at 0% 100%, rgba(148, 177, 151, .16), transparent 55%),
+    #f3f1e9;
 }
-
 .page-shell { position: relative; z-index: 1; }
-
-.timetable-art {
+.campus-art {
   position: absolute;
   width: 100%;
   height: 100%;
-  color: #276f77;
-  opacity: .85;
-}
-
-.timetable-grid { opacity: .16; }
-.timetable-block {
-  fill: #276f77;
+  fill: none;
   stroke: #276f77;
-  stroke-opacity: .2;
-  opacity: .1;
-  animation: timetable-settle 28s ease-in-out infinite;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: .8;
 }
-.timetable-block-1 { fill: #a3b7a5; }
-.timetable-block-2 { fill: #c2d7d1; }
-
-.timetable-glow {
-  position: absolute;
-  width: 80vmax;
-  height: 80vmax;
-  border-radius: 50%;
-  animation: timetable-breathe 32s ease-in-out infinite alternate;
+.campus-footprint { fill: rgba(148, 177, 151, .07); stroke-opacity: .12; }
+.campus-outline {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  opacity: .35;
+  animation: campus-draw 32s ease-in-out infinite;
 }
-.timetable-glow-teal {
-  top: -45vmax;
-  right: -28vmax;
-  background: radial-gradient(circle, rgba(39, 111, 119, .17), transparent 68%);
+.campus-walkway { stroke-width: 2; stroke-opacity: .14; }
+.campus-pulse {
+  stroke-width: 3;
+  stroke-dasharray: 1 99;
+  opacity: .55;
+  animation: campus-travel 20s linear infinite;
 }
-.timetable-glow-sage {
-  bottom: -48vmax;
-  left: -30vmax;
-  background: radial-gradient(circle, rgba(148, 177, 151, .23), transparent 68%);
-  animation-delay: -16s;
+.campus-tree { stroke: #839d8b; opacity: .32; }
+.campus-tree circle { fill: rgba(148, 177, 151, .08); }
+.campus-courtyard { opacity: .22; }
+.animated-background-subdued .campus-art { opacity: .48; }
+@keyframes campus-draw {
+  0% { stroke-dashoffset: 100; opacity: 0; }
+  10% { opacity: .35; }
+  40%, 72% { stroke-dashoffset: 0; opacity: .35; }
+  92%, 100% { stroke-dashoffset: 0; opacity: 0; }
 }
-
-.animated-background-subdued .timetable-art { opacity: .4; }
-.animated-background-subdued .timetable-glow { opacity: .6; }
-
-@keyframes timetable-settle {
-  0%, 100% { opacity: 0; transform: translateY(-24px); }
-  18% { opacity: .23; transform: translateY(0); }
-  58% { opacity: .23; transform: translateY(0); }
-  80% { opacity: 0; transform: translateY(16px); }
+@keyframes campus-travel {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
 }
-@keyframes timetable-breathe {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(-3vw, 4vh, 0) scale(1.12); }
-}
-
 @media (max-width: 640px) {
-  .timetable-art { opacity: .55; }
-  .animated-background-subdued .timetable-art { opacity: .25; }
+  .campus-art { opacity: .65; }
+  .animated-background-subdued .campus-art { opacity: .4; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .animated-background .timetable-block,
-  .animated-background .timetable-glow { animation: none !important; }
-  .animated-background .timetable-block { opacity: .16; transform: none; }
+  .animated-background .campus-outline,
+  .animated-background .campus-pulse { animation: none !important; }
+  .animated-background .campus-outline { stroke-dashoffset: 0; opacity: .3; }
+  .animated-background .campus-pulse { display: none; }
 }
 @media print {
   .animated-background { display: none; }
