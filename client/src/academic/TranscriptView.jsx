@@ -75,6 +75,7 @@ export default function TranscriptView({ baseEndpoint, onBack, onSessionExpired 
     async function load() {
       setLoading(true);
       setError('');
+      setTranscript(null);
       try {
         const listResponse = await fetch(baseEndpoint, { credentials: 'include', signal: controller.signal });
         if (listResponse.status === 401) { onSessionExpired(); return; }
@@ -114,7 +115,7 @@ export default function TranscriptView({ baseEndpoint, onBack, onSessionExpired 
         </div>
         <div className="advising-directory-actions no-print">
           <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
-          <button className="text-button" type="button" disabled={loading || !transcript} onClick={() => window.print()}>Print</button>
+          <button className="text-button" type="button" disabled={loading || Boolean(error) || !transcript} onClick={() => window.print()}>Print</button>
           <button className="text-button" type="button" onClick={onBack}>Back to academic history</button>
         </div>
       </div>

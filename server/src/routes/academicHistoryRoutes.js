@@ -4,6 +4,11 @@ import { buildAcademicHistory, buildTranscript, isAcademicYear, listAttendedYear
 import { renderTranscriptPdf, transcriptPdfFilename } from '../services/transcriptPdfService.js';
 
 const router = Router();
+// Academic results must not be reused from a browser or shared HTTP cache.
+router.use((_request, response, next) => {
+  response.set('Cache-Control', 'no-store');
+  next();
+});
 router.use(requireAuth);
 
 // Requirement 54: an Advising Student reads only their own history. The id always comes

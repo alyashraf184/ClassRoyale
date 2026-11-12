@@ -11,6 +11,8 @@ import profileRoutes from './routes/profileRoutes.js';
 import courseRoutes from './routes/courseRoutes.js';
 import termRoutes from './routes/termRoutes.js';
 import studentDirectoryRoutes from './routes/studentDirectoryRoutes.js';
+import workflowDashboardRoutes from './routes/workflowDashboardRoutes.js';
+import calendarRoutes from './routes/calendarRoutes.js';
 import courseOfferingRoutes from './routes/courseOfferingRoutes.js';
 import standardScheduleRoutes from './routes/standardScheduleRoutes.js';
 import studentScheduleRoutes from './routes/studentScheduleRoutes.js';
