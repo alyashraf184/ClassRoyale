@@ -12,6 +12,7 @@ import { snapshotGroup } from '../services/scheduleMeetings.js';
 import { notifyScheduleReviewReady, notifyScheduleReviewReopened } from '../services/studentNotificationService.js';
 
 import { assignDraftGroups } from '../services/draftAssignmentService.js';
+import { getMandatoryCourseSelection, saveMandatoryCourseSelection } from '../services/mandatoryCourseSelectionService.js';
 
 const router = Router();
 const STUDENT_ROLES = ['normal_student', 'advising_student'];
@@ -107,6 +108,38 @@ router.put('/students/:id/draft-groups', requireAuth, requireRole('advisor', 'co
 router.put('/students/:id/courses/:courseId/groups', requireAuth, requireRole('advisor', 'coordinator'), saveDraftAssignments);
 router.put('/students/:id/courses/:courseId/slots/:slotType', requireAuth, requireRole('advisor', 'coordinator'), saveDraftAssignments);
 router.delete('/students/:id/courses/:courseId/slots/:slotType', requireAuth, requireRole('advisor', 'coordinator'), saveDraftAssignments);
+
+function selectionFailure(response, error) {
+  const unavailable = error.code === 20 || error.codeName === 'IllegalOperation';
+  if (!error.status && !unavailable) console.error('Mandatory course selection failed:', error.message);
+  return response.status(unavailable ? 503 : error.status || 500).json({ error: unavailable
+    ? 'Atomic mandatory-course selection requires MongoDB configured as a replica set. No changes were saved.'
+    : error.status ? error.message : 'Unable to save mandatory course selection. No changes were saved.' });
+}
+
+router.get('/students/:id/mandatory-courses', requireAuth, requireRole('advisor', 'coordinator'), async (req, res) => {
+  try {
+    const result = await getMandatoryCourseSelection(req.params.id);
+    if (!result) return res.status(404).json({ error: 'Open advising draft not found.' });
+    return res.json(result);
+  } catch (error) {
+    if (!error.status) console.error('Unable to load mandatory course selection:', error.message);
+    return res.status(error.status || 500).json({ error: error.status ? error.message : 'Unable to load mandatory course selection.' });
+  }
+});
+
+router.put('/students/:id/mandatory-courses', requireAuth, requireRole('advisor', 'coordinator'), async (req, res) => {
+  try {
+    const result = await saveMandatoryCourseSelection(req.params.id, req.body);
+    if (result.wasReadyForReview && result.changed) {
+      try { await notifyScheduleReviewReopened(req.params.id, result.draftId, result.revision); }
+      catch (error) { console.error('Unable to notify student about changed mandatory courses:', error.message); }
+    }
+    return res.json({ message: 'Mandatory course selection saved.', revision: result.revision });
+  } catch (error) {
+    return selectionFailure(res, error);
+  }
+});
 
 router.get('/me/processed-schedule', requireAuth, async (req, res) => {
   try {

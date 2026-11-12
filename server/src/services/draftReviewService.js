@@ -8,7 +8,9 @@ export async function assessDraft(draft) {
     CourseOffering.find({ term: draft.term?._id ?? draft.term, course: { $in: draft.courses.map((c) => c.course) } }).populate('course', 'code name creditHours').lean(),
     buildMandatoryCandidates(draft.student),
   ]);
-  const missing = (mandatory?.mandatory ?? []).filter((c) => !draft.courses.some((item) => item.courseCode === c.courseCode));
+  const missing = draft.mandatoryCourseSelectionCompleted === true
+    ? []
+    : (mandatory?.mandatory ?? []).filter((c) => !draft.courses.some((item) => item.courseCode === c.courseCode));
   const reviewerValid = !draft.readyForStudentReviewBy || !!await User.exists({ _id: draft.readyForStudentReviewBy, role: { $in: ['advisor', 'coordinator'] } });
   const slotsComplete = isCompleteDraft(draft, offerings, { requireValidation: false });
   return { offerings, reviewerValid, complete: slotsComplete && !missing.length, fingerprint: draftFingerprint(draft, offerings),

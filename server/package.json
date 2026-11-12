@@ -33,6 +33,7 @@
     "test:scheduling-preferences": "node --test test/schedulingPreferences.test.js",
     "test:staff-scheduling-preferences": "node --test test/staffSchedulingPreferences.test.js",
     "test:mandatory-candidates": "node --test test/mandatoryCandidates.test.js",
+    "test:mandatory-course-selection": "node --test test/mandatoryCourseSelection.test.js",
     "test:eligible-other-courses": "node --test test/eligibleOtherCourses.test.js",
     "seed:wallet": "node src/scripts/seedWallet.js",
     "test:wallet": "node --test test/wallet.test.js"

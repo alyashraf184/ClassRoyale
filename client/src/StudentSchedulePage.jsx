@@ -1,6 +1,7 @@
 import Dropdown from './components/Dropdown.jsx';
 import LoadingState from './components/LoadingState.jsx';
 import { useEffect, useMemo, useState } from 'react';
+import MandatoryCourseSelectionPanel from './academic/MandatoryCourseSelectionPanel.jsx';
 
 const meetingsOf = (slot) => !slot ? [] : slot.meetings?.length ? slot.meetings : [slot];
 
@@ -119,6 +120,13 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
             onClick={() => saveAction('review-ready', 'POST', {})}>Mark Ready for Student Review</button>
           <button className="schedule-action-button schedule-action-button-secondary" type="button" disabled={saving} onClick={() => setEditing(!editing)}>Edit draft assignments</button>
         </div>}
+        {data.review.canEdit && <MandatoryCourseSelectionPanel
+          studentId={studentId}
+          draftId={data.review.draftId}
+          revision={data.review.revision}
+          onSessionExpired={onSessionExpired}
+          onSaved={load}
+        />}
         {editing && data.review.canEdit && <form onSubmit={(event) => { event.preventDefault(); saveAction('draft-groups', 'PUT', { courses: assignments }); }}>
           {assignments.map((assignment, index) => {
             const offering = data.review.offerings.find((o) => String(o.course) === assignment.course);

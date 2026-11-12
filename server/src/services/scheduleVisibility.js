@@ -14,7 +14,9 @@ export function draftFingerprint(draft, offerings = []) {
     counts: SLOT_TYPES.map(([, , count]) => o[count]), groups: o.groups.map((g) => ({ type: g.type, number: g.groupNumber,
       meetings: canonical(meetingsOf(g)) })) })).sort((a, b) => a.id.localeCompare(b.id));
   return createHash('sha256').update(JSON.stringify({ term: id(draft.term), courses,
-    required: (draft.requiredCourses ?? []).map(id).sort(), issues: (draft.validationIssues ?? []).map((issue) => ({ message: issue.message, blocking: issue.blocking })), sources })).digest('hex');
+    required: (draft.requiredCourses ?? []).map(id).sort(),
+    mandatoryCourseSelectionCompleted: draft.mandatoryCourseSelectionCompleted === true,
+    issues: (draft.validationIssues ?? []).map((issue) => ({ message: issue.message, blocking: issue.blocking })), sources })).digest('hex');
 }
 export function isCompleteDraft(draft, offerings = null, { requireValidation = true } = {}) {
   if (!draft || draft.finalizedAt || (requireValidation && !draft.validatedAt) || !draft.courses?.length) return false;
