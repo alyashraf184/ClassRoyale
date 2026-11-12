@@ -13,6 +13,7 @@ import { notifyScheduleReviewReady, notifyScheduleReviewReopened } from '../serv
 
 import { assignDraftGroups } from '../services/draftAssignmentService.js';
 import { getMandatoryCourseSelection, saveMandatoryCourseSelection } from '../services/mandatoryCourseSelectionService.js';
+import { getBachelorProjectSelection, saveBachelorProjectSelection } from '../services/bachelorProjectService.js';
 
 const router = Router();
 const STUDENT_ROLES = ['normal_student', 'advising_student'];
@@ -50,6 +51,10 @@ async function currentSchedule(req, res, staff = false) {
     // Explicit projection keeps validation and workflow metadata private.
     return res.json({ student: { id: student._id, fullName: student.fullName, email: student.email, studentId: profile.studentId, major: profile.major, currentSemester: profile.currentSemester },
       schedule: { status: schedule.status, term: schedule.term, groupNumber: schedule.groupNumber, courses: schedule.courses,
+        bachelorProject: schedule.bachelorProject ? {
+          season: schedule.bachelorProject.season,
+          selectedAt: schedule.bachelorProject.selectedAt,
+        } : null,
         processedAt: schedule.processedAt || null, updatedAt: schedule.updatedAt || null },
       ...(staff && draft && schedule.status !== 'processed' ? { review: { draftId: draft._id, revision: draft.updatedAt,
         complete: assessment.complete, issues: assessment.issues,
@@ -108,6 +113,35 @@ router.put('/students/:id/draft-groups', requireAuth, requireRole('advisor', 'co
 router.put('/students/:id/courses/:courseId/groups', requireAuth, requireRole('advisor', 'coordinator'), saveDraftAssignments);
 router.put('/students/:id/courses/:courseId/slots/:slotType', requireAuth, requireRole('advisor', 'coordinator'), saveDraftAssignments);
 router.delete('/students/:id/courses/:courseId/slots/:slotType', requireAuth, requireRole('advisor', 'coordinator'), saveDraftAssignments);
+
+router.get('/students/:id/bachelor-project', requireAuth, requireRole('advisor', 'coordinator'), async (req, res) => {
+  try {
+    const result = await getBachelorProjectSelection(req.params.id);
+    if (!result) return res.status(404).json({ error: 'Open advising draft not found.' });
+    return res.json(result);
+  } catch (error) {
+    if (!error.status) console.error('Unable to load bachelor-project selection:', error.message);
+    return res.status(error.status || 500).json({ error: error.status ? error.message : 'Unable to load bachelor-project selection.' });
+  }
+});
+
+router.put('/students/:id/bachelor-project', requireAuth, requireRole('advisor', 'coordinator'), async (req, res) => {
+  let result;
+  try {
+    result = await saveBachelorProjectSelection(req.params.id, req.body);
+  } catch (error) {
+    const unavailable = error.code === 20 || error.codeName === 'IllegalOperation';
+    if (!error.status && !unavailable) console.error('Bachelor-project selection failed:', error.message);
+    return res.status(unavailable ? 503 : error.status || 500).json({ error: unavailable
+      ? 'Atomic bachelor-project selection requires MongoDB configured as a replica set. No changes were saved.'
+      : error.status ? error.message : 'Unable to save bachelor-project selection. No changes were saved.' });
+  }
+  if (result.wasReadyForReview && result.changed) {
+    try { await notifyScheduleReviewReopened(req.params.id, result.draftId, result.revision); }
+    catch (error) { console.error('Unable to notify student about changed bachelor project:', error.message); }
+  }
+  return res.json({ message: 'Bachelor-project selection saved.', revision: result.revision });
+});
 
 function selectionFailure(response, error) {
   const unavailable = error.code === 20 || error.codeName === 'IllegalOperation';

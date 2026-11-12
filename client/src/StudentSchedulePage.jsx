@@ -2,6 +2,7 @@ import Dropdown from './components/Dropdown.jsx';
 import LoadingState from './components/LoadingState.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import MandatoryCourseSelectionPanel from './academic/MandatoryCourseSelectionPanel.jsx';
+import BachelorProjectPanel from './academic/BachelorProjectPanel.jsx';
 
 const meetingsOf = (slot) => !slot ? [] : slot.meetings?.length ? slot.meetings : [slot];
 
@@ -106,7 +107,7 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
 
       <div className="print-header">
         <h1>{data.student.fullName} — {statusLabel}</h1>
-        <p>{data.student.studentId || ''} · {data.student.major || ''} · {data.student.currentSemester || ''}</p>
+        <p>{data.student.studentId || ''} · {data.student.major || ''} · {data.student.currentSemester || ''}{schedule.bachelorProject ? ` · Bachelor project: ${schedule.bachelorProject.season}` : ''}</p>
       </div>
 
       <p className="schedule-status-note">{schedule.status !== "processed" ? "This draft is not final." : "Final processed schedule."}</p>
@@ -123,6 +124,12 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
         {data.review.canEdit && <MandatoryCourseSelectionPanel
           studentId={studentId}
           draftId={data.review.draftId}
+          revision={data.review.revision}
+          onSessionExpired={onSessionExpired}
+          onSaved={load}
+        />}
+        {data.review.canEdit && <BachelorProjectPanel
+          studentId={studentId}
           revision={data.review.revision}
           onSessionExpired={onSessionExpired}
           onSaved={load}
@@ -165,6 +172,7 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
         <div><span>Registered courses</span><strong>{schedule.courses.length}</strong></div>
         <div><span>Total credit hours</span><strong>{totalCredits}</strong></div>
         <div><span>Schedule group</span><strong>{schedule.groupNumber || '—'}</strong></div>
+        {schedule.bachelorProject && <div><span>Bachelor project</span><strong>{schedule.bachelorProject.season}</strong></div>}
       </section>
 
       <section className="weekly-schedule-section weekly-schedule-primary" aria-labelledby="weekly-title">

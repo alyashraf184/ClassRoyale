@@ -8,6 +8,7 @@ import { buildMandatoryCandidates } from './mandatoryCandidatesService.js';
 import { buildAdvisingStudentOverview } from './advisingStudentOverview.js';
 import { facultyForMajor } from './academicHistoryService.js';
 import { SLOT_TYPES } from './scheduleMeetings.js';
+import { assessBachelorProjectCourseMix, bachelorProjectCourseIssueMessage } from './bachelorProjectRules.js';
 
 function fail(message, status = 400) {
   throw Object.assign(new Error(message), { status });
@@ -243,6 +244,11 @@ export async function saveMandatoryCourseSelection(studentId, { revision, course
     });
     const otherCourses = draft.courses.filter((course) => !candidateIdSet.has(id(course.course))).map((course) => course.toObject());
     const nextCourses = [...selectedCourses, ...otherCourses];
+    if (draft.bachelorProject?.season) {
+      const courseMix = await assessBachelorProjectCourseMix(nextCourses);
+      const courseIssue = bachelorProjectCourseIssueMessage(courseMix);
+      if (courseIssue) fail(courseIssue, 409);
+    }
     const removedCourses = draft.courses.filter((course) => candidateIdSet.has(id(course.course)) && !selectedIds.has(id(course.course)));
     await releaseRemovedAssignments(removedCourses, context.offeringByCourse, session);
 

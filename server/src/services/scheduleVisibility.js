@@ -16,6 +16,7 @@ export function draftFingerprint(draft, offerings = []) {
   return createHash('sha256').update(JSON.stringify({ term: id(draft.term), courses,
     required: (draft.requiredCourses ?? []).map(id).sort(),
     mandatoryCourseSelectionCompleted: draft.mandatoryCourseSelectionCompleted === true,
+    bachelorProjectSeason: draft.bachelorProject?.season ?? null,
     issues: (draft.validationIssues ?? []).map((issue) => ({ message: issue.message, blocking: issue.blocking })), sources })).digest('hex');
 }
 export function isCompleteDraft(draft, offerings = null, { requireValidation = true } = {}) {
