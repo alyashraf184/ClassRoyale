@@ -1,0 +1,174 @@
+import mongoose from 'mongoose';
+import AdvisingRequest from '../models/AdvisingRequest.js';
+import AcademicRecord from '../models/AcademicRecord.js';
+import Course from '../models/Course.js';
+import MandatoryCourseRemovalRequest from '../models/MandatoryCourseRemovalRequest.js';
+import ScheduleDraft from '../models/ScheduleDraft.js';
+import User from '../models/User.js';
+import AdvisorMembership from '../models/AdvisorMembership.js';
+import { buildAcademicHistory, termOrderOf } from './academicHistoryService.js';
+import { buildMandatoryCandidates } from './mandatoryCandidatesService.js';
+
+const SOURCE_MODEL = 'MandatoryCourseRemovalRequest';
+const REASONS = [
+  { type: 'first_makeup', label: 'Eligible for the first makeup exam',
+    unavailableReason: 'Requires an unresolved failure in the regular exam.' },
+  { type: 'second_makeup', label: 'Eligible for the second makeup exam',
+    unavailableReason: 'Requires an unresolved first-makeup failure and one or two failed courses.' },
+  { type: 'completed_hours', label: 'Defer after completing more than 157 hours',
+    unavailableReason: 'Requires more than 157 completed credit hours.' },
+  { type: 'restricted_course_pair', label: 'Avoid a restricted CS, Math or Physics pair in the same term',
+    unavailableReason: 'Requires this course and another course from the same CS, Math or Physics family in an open draft.' },
+];
+
+function fail(message, status = 400) {
+  throw Object.assign(new Error(message), { status });
+}
+
+function latestAttempt(records) {
+  return [...records].sort((left, right) => (
+    (termOrderOf(left) ?? -Infinity) - (termOrderOf(right) ?? -Infinity)
+    || new Date(left.createdAt ?? 0) - new Date(right.createdAt ?? 0)
+  )).at(-1);
+}
+
+function restrictedFamily(courseCode) {
+  const match = /^\s*(CSEN|CS|MATH|PHYS)\s/i.exec(String(courseCode ?? ''));
+  if (!match) return null;
+  return match[1].toUpperCase() === 'CS' ? 'CSEN' : match[1].toUpperCase();
+}
+
+async function loadOptions(studentId) {
+  if (!mongoose.isValidObjectId(studentId)) return null;
+  const candidates = await buildMandatoryCandidates(studentId);
+  if (!candidates) return null;
+  const [student, history, records, draft, pendingRequests] = await Promise.all([
+    User.findOne({ _id: studentId, role: 'advising_student' }).select('_id').lean(),
+    buildAcademicHistory(studentId),
+    AcademicRecord.find({ student: studentId })
+      .select('course term termName status examPeriod grade createdAt')
+      .populate({ path: 'term', select: 'season year' }).lean(),
+    ScheduleDraft.findOne({ student: studentId, finalizedAt: null }).sort({ updatedAt: -1, _id: -1 }).lean(),
+    MandatoryCourseRemovalRequest.find({ student: studentId, status: 'pending' }).select('course').lean(),
+  ]);
+  if (!student || !history) return null;
+
+  const candidatesById = [...candidates.mandatory, ...candidates.removalApproved];
+  const candidateCodes = candidatesById.map((candidate) => candidate.courseCode);
+  const courses = await Course.find({ code: { $in: candidateCodes } }).select('code name').lean();
+  const courseByCode = new Map(courses.map((course) => [course.code.toUpperCase(), course]));
+  const recordsByCourse = new Map();
+  for (const record of records) {
+    const key = String(record.course);
+    recordsByCourse.set(key, [...(recordsByCourse.get(key) ?? []), record]);
+  }
+  const failedCourseCount = candidatesById.filter((candidate) => candidate.reasons.includes('failed')).length;
+  const draftCourses = draft?.courses ?? [];
+  const draftedCourseCodes = new Map();
+  if (draftCourses.length) {
+    const draftCatalogue = await Course.find({ _id: { $in: draftCourses.map((course) => course.course) } }).select('code').lean();
+    for (const course of draftCatalogue) draftedCourseCodes.set(String(course._id), course.code);
+  }
+  const completedHours = history.summary.completedHours;
+  const pendingCourseIds = new Set(pendingRequests.map((item) => String(item.course)));
+
+  const requests = candidates.mandatory.map((candidate) => {
+    const course = courseByCode.get(candidate.courseCode.toUpperCase());
+    const attempts = course ? recordsByCourse.get(String(course._id)) ?? [] : [];
+    const last = latestAttempt(attempts.filter((attempt) => attempt.status !== 'current'));
+    const lastFailed = last?.status === 'completed' && last.grade > 4.0;
+    const family = restrictedFamily(candidate.courseCode);
+    const partOfRestrictedPair = Boolean(family && draftCourses.some((draftCourse) => (
+      String(draftCourse.course) !== String(course?._id)
+      && restrictedFamily(draftedCourseCodes.get(String(draftCourse.course)) ?? draftCourse.courseCode) === family
+    )) && draftCourses.some((draftCourse) => String(draftCourse.course) === String(course?._id)));
+    const available = {
+      first_makeup: lastFailed && (last.examPeriod ?? 'regular') === 'regular',
+      second_makeup: lastFailed && last.examPeriod === 'first_makeup' && failedCourseCount >= 1 && failedCourseCount <= 2,
+      completed_hours: completedHours > 157,
+      restricted_course_pair: partOfRestrictedPair,
+    };
+    return {
+      courseId: course ? String(course._id) : null,
+      courseCode: candidate.courseCode,
+      pendingRequest: Boolean(course && pendingCourseIds.has(String(course._id))),
+      reasons: REASONS.map(({ type, label, unavailableReason }) => ({
+        type,
+        label,
+        available: Boolean(available[type]),
+        unavailableReason: available[type] ? null : unavailableReason,
+      })),
+    };
+  });
+
+  return {
+    completedHours,
+    failedCourseCount,
+    courses: requests,
+  };
+}
+
+export async function getMandatoryCourseRemovalRequestOptions(studentId) {
+  return loadOptions(studentId);
+}
+
+export async function createMandatoryCourseRemovalRequest(studentId, advisorId, { courseId, reasonType, reason } = {}) {
+  if (!mongoose.isValidObjectId(studentId)) fail('Advising student not found.', 404);
+  if (!mongoose.isValidObjectId(advisorId)) fail('A valid Advisor is required.', 401);
+  if (!mongoose.isValidObjectId(courseId)) fail('Select a valid mandatory course.');
+  if (!REASONS.some((item) => item.type === reasonType)) fail('Select a valid removal reason.');
+  if (typeof reason !== 'string' || reason.trim().length < 5 || reason.trim().length > 500) {
+    fail('Provide a reason of 5 to 500 characters.');
+  }
+
+  const options = await loadOptions(studentId);
+  if (!options) fail('Advising student not found.', 404);
+  const course = options.courses.find((item) => item.courseId === String(courseId));
+  if (!course) fail('Only a current mandatory-course candidate can be requested for removal.');
+  if (!course.reasons.some((item) => item.type === reasonType && item.available)) {
+    fail('The selected removal reason is not valid for this student and course.', 409);
+  }
+
+  const [student, advisor, membership, sourceCourse] = await Promise.all([
+    User.findOne({ _id: studentId, role: 'advising_student' }).select('fullName studentProfile.studentId'),
+    User.findOne({ _id: advisorId, role: 'advisor', isActive: true }).select('fullName email'),
+    AdvisorMembership.exists({ advisor: advisorId, status: 'active' }),
+    Course.findById(courseId).select('code name'),
+  ]);
+  if (!student || !sourceCourse) fail('Advising student or mandatory course not found.', 404);
+  if (!advisor || !membership) fail('An active Advisor membership is required.', 403);
+  if (await MandatoryCourseRemovalRequest.exists({ student: studentId, course: courseId, status: 'pending' })) {
+    fail('A pending removal request already exists for this course.', 409);
+  }
+
+  const requestId = new mongoose.Types.ObjectId();
+  const requestDocument = {
+    _id: requestId,
+    student: student._id,
+    studentId: student.studentProfile?.studentId ?? null,
+    studentName: student.fullName,
+    course: sourceCourse._id,
+    courseCode: sourceCourse.code,
+    courseName: sourceCourse.name,
+    requestedBy: { user: advisor._id, fullName: advisor.fullName, email: advisor.email },
+    reasonType,
+    reason: reason.trim(),
+    status: 'pending',
+  };
+  try {
+    await mongoose.connection.transaction(async (session) => {
+      await MandatoryCourseRemovalRequest.create([requestDocument], { session });
+      await AdvisingRequest.create([{
+        student: student._id,
+        type: 'mandatory_course_removal',
+        status: 'pending',
+        sourceModel: SOURCE_MODEL,
+        sourceId: requestId,
+      }], { session });
+    });
+  } catch (error) {
+    if (error.code === 11000) fail('A pending removal request already exists for this course.', 409);
+    throw error;
+  }
+  return { id: requestId, status: 'pending', courseCode: sourceCourse.code };
+}

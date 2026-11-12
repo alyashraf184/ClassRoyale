@@ -68,7 +68,7 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
   if (showSlotRequests) return <SlotChangeReviewPanel studentId={studentId} onBack={() => { setShowSlotRequests(false); setRefresh((value) => value + 1); }} onSessionExpired={onSessionExpired} />;
   if (showHistory) return <AcademicHistoryView endpoint={`/api/academic-history/students/${encodeURIComponent(studentId)}`} backLabel="Back to advising details" onBack={() => setShowHistory(false)} onSessionExpired={onSessionExpired} />;
   if (showPreferences) return <StudentPreferencesPanel studentId={studentId} backLabel="Back to advising details" onBack={() => setShowPreferences(false)} onSessionExpired={onSessionExpired} />;
-  if (showCandidates) return <MandatoryCandidatesPanel studentId={studentId} backLabel="Back to advising details" onBack={() => setShowCandidates(false)} onSessionExpired={onSessionExpired} />;
+  if (showCandidates) return <MandatoryCandidatesPanel studentId={studentId} backLabel="Back to advising details" onBack={() => setShowCandidates(false)} onSessionExpired={onSessionExpired} canRequestRemoval />;
   if (showEligibleCourses) return <EligibleOtherCoursesPanel studentId={studentId} backLabel="Back to advising details" onBack={() => setShowEligibleCourses(false)} onSessionExpired={onSessionExpired} />;
 
   const schedule = student?.processedSchedule;

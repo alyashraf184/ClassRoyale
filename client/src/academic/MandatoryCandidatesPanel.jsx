@@ -26,15 +26,24 @@ function Table({ label, columns, children }) {
   );
 }
 
-// Requirement 61: a READ-ONLY list of an advising student's failed and unattended courses
-// for Advisors and Coordinators. It has no action buttons and never writes anything. A
-// draft-schedule editor can embed it with <MandatoryCandidatesPanel studentId={...}
-// onSessionExpired={...} />; leaving out onBack hides the back button.
-export default function MandatoryCandidatesPanel({ studentId, onBack, onSessionExpired, backLabel = 'Back' }) {
+// Requirement 61: read-only candidate data for Advisors and Coordinators. Requirement 64
+// adds Advisor-only removal-request controls when canRequestRemoval is explicitly enabled.
+// A draft-schedule editor can embed this panel without those controls.
+export default function MandatoryCandidatesPanel({
+  studentId, onBack, onSessionExpired, backLabel = 'Back', canRequestRemoval = false,
+}) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
+  const [requestOptions, setRequestOptions] = useState(null);
+  const [requestOptionsError, setRequestOptionsError] = useState('');
+  const [requestCourseId, setRequestCourseId] = useState('');
+  const [requestReasonType, setRequestReasonType] = useState('');
+  const [requestReason, setRequestReason] = useState('');
+  const [requestError, setRequestError] = useState('');
+  const [requestMessage, setRequestMessage] = useState('');
+  const [requestSaving, setRequestSaving] = useState(false);
   const heading = useRef(null);
 
   useEffect(() => { if (onBack) heading.current?.focus(); }, [studentId]);
@@ -57,7 +66,61 @@ export default function MandatoryCandidatesPanel({ studentId, onBack, onSessionE
     }
     load();
     return () => controller.abort();
-  }, [studentId, refresh]);
+  }, [studentId, refresh, onSessionExpired]);
+
+  useEffect(() => {
+    if (!canRequestRemoval) return undefined;
+    const controller = new AbortController();
+    async function loadRequestOptions() {
+      setRequestOptions(null);
+      setRequestOptionsError('');
+      try {
+        const response = await fetch(`/api/mandatory-course-removal-requests/students/${encodeURIComponent(studentId)}/options`, {
+          credentials: 'include',
+          signal: controller.signal,
+        });
+        if (response.status === 401) { onSessionExpired(); return; }
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Unable to load removal-request options.');
+        if (!controller.signal.aborted) setRequestOptions(result);
+      } catch (failure) {
+        if (!controller.signal.aborted) setRequestOptionsError(failure.message);
+      }
+    }
+    loadRequestOptions();
+    return () => controller.abort();
+  }, [canRequestRemoval, studentId, refresh, onSessionExpired]);
+
+  async function submitRemovalRequest(event, courseCode) {
+    event.preventDefault();
+    setRequestSaving(true);
+    setRequestError('');
+    setRequestMessage('');
+    try {
+      const response = await fetch(`/api/mandatory-course-removal-requests/students/${encodeURIComponent(studentId)}`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          courseId: requestCourseId,
+          reasonType: requestReasonType,
+          reason: requestReason,
+        }),
+      });
+      if (response.status === 401) { onSessionExpired(); return; }
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Unable to submit removal request.');
+      setRequestMessage(`Removal request for ${courseCode} submitted for Coordinator review.`);
+      setRequestCourseId('');
+      setRequestReasonType('');
+      setRequestReason('');
+      setRefresh((value) => value + 1);
+    } catch (failure) {
+      setRequestError(failure.message);
+    } finally {
+      setRequestSaving(false);
+    }
+  }
 
   const student = data?.student;
   const totals = data?.totals;
@@ -78,12 +141,18 @@ export default function MandatoryCandidatesPanel({ studentId, onBack, onSessionE
       {loading ? <LoadingState label="Loading mandatory-course candidates" /> : error ? <div role="alert" className="advising-directory-error">
         <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
       </div> : data && <>
+        {requestOptionsError && <p className="advising-directory-error" role="alert">{requestOptionsError}</p>}
+        {requestError && <p className="advising-directory-error" role="alert">{requestError}</p>}
+        {requestMessage && <p role="status">{requestMessage}</p>}
         <p className="mandatory-totals" role="status">{totals.mandatoryCount} mandatory {totals.mandatoryCount === 1 ? 'course' : 'courses'} · {totals.mandatoryCreditHours} credit hours</p>
         <section className="advising-detail-section" aria-labelledby="mandatory-courses-heading">
           <h2 id="mandatory-courses-heading">Mandatory courses</h2>
           {data.mandatory.length ? <Table label="Mandatory courses: failed or unattended, without an approved removal"
-            columns={['Course code', 'Course name', 'Credit hours', 'Reason', 'Last attempt', 'Attempts', 'Prerequisites', 'Offering seasons']}>
-            {data.mandatory.map((course) => <tr key={course.courseCode}>
+            columns={['Course code', 'Course name', 'Credit hours', 'Reason', 'Last attempt', 'Attempts', 'Prerequisites', 'Offering seasons', ...(canRequestRemoval ? ['Removal request'] : [])]}>
+            {data.mandatory.map((course) => {
+              const requestCourse = requestOptions?.courses.find((item) => item.courseCode === course.courseCode);
+              const availableReasons = requestCourse?.reasons.filter((item) => item.available) ?? [];
+              return <tr key={course.courseCode}>
               <th scope="row">{course.courseCode}</th>
               <td>{course.courseName}{!course.inCatalogue && <span className="academic-prerequisite">No longer in the catalogue</span>}</td>
               <td>{course.creditHours}</td>
@@ -98,7 +167,38 @@ export default function MandatoryCandidatesPanel({ studentId, onBack, onSessionE
               <td>{course.prerequisites.length ? course.prerequisites.map((prerequisite) => <span key={prerequisite.code}
                 className={`academic-prerequisite ${prerequisite.passed ? 'is-passed' : ''}`}>{prerequisite.code} ({prerequisite.passed ? 'met' : 'not met'})</span>) : 'None'}</td>
               <td>{course.offeringSeasons.length ? course.offeringSeasons.join(', ') : 'Not recorded'}</td>
-            </tr>)}
+              {canRequestRemoval && <td>
+                {!requestOptions && !requestOptionsError ? 'Loading reasons…' : !requestCourse?.courseId ? 'Unavailable' : requestCourseId !== requestCourse.courseId
+                  ? requestCourse.pendingRequest ? 'Pending Coordinator review' : availableReasons.length === 0
+                    ? <details><summary>No eligible reason</summary><ul>{requestCourse.reasons.map((item) => (
+                      <li key={item.type}>{item.label}: {item.unavailableReason}</li>
+                    ))}</ul></details>
+                    : <button className="text-button" type="button" onClick={() => {
+                    setRequestError('');
+                    setRequestCourseId(requestCourse.courseId);
+                    setRequestReasonType(availableReasons[0]?.type ?? '');
+                    setRequestReason('');
+                  }}>Request removal</button>
+                  : <form onSubmit={(event) => submitRemovalRequest(event, course.courseCode)}>
+                    <label>Reason category
+                      <select value={requestReasonType} onChange={(event) => setRequestReasonType(event.target.value)} required>
+                        <option value="">Select an eligible reason</option>
+                        {requestCourse.reasons.map((item) => <option key={item.type} value={item.type} disabled={!item.available}>
+                          {item.label}{item.available ? '' : ` — ${item.unavailableReason}`}
+                        </option>)}
+                      </select>
+                    </label>
+                    <label>Reason details
+                      <textarea value={requestReason} onChange={(event) => setRequestReason(event.target.value)} minLength={5} maxLength={500} required />
+                    </label>
+                    <button className="text-button" type="submit" disabled={requestSaving || !requestReasonType || requestReason.trim().length < 5}>
+                      {requestSaving ? 'Submitting…' : 'Submit request'}
+                    </button>
+                    <button className="text-button" type="button" disabled={requestSaving} onClick={() => setRequestCourseId('')}>Cancel</button>
+                  </form>}
+              </td>}
+            </tr>;
+            })}
           </Table> : <p>{data.removalApproved.length ? 'No mandatory courses remain: every failed or unattended course has an approved removal.' : 'No failed or unattended courses — no mandatory-course candidates.'}</p>}
         </section>
         <section className="advising-detail-section" aria-labelledby="mandatory-removed-heading">
