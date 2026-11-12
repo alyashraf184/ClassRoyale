@@ -112,8 +112,18 @@ export async function getMandatoryCourseRemovalRequestOptions(studentId) {
   return loadOptions(studentId);
 }
 
-export async function listMandatoryCourseRemovalRequests() {
-  const requests = await MandatoryCourseRemovalRequest.find({})
+export async function listMandatoryCourseRemovalRequests(searchText = '') {
+  const search = searchText.trim();
+  const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const filter = search ? {
+    $or: [
+      { studentId: new RegExp(escapedSearch, 'i') },
+      { courseCode: new RegExp(escapedSearch, 'i') },
+      { 'requestedBy.fullName': new RegExp(escapedSearch, 'i') },
+      { 'requestedBy.email': new RegExp(escapedSearch, 'i') },
+    ],
+  } : {};
+  const requests = await MandatoryCourseRemovalRequest.find(filter)
     .select('studentId studentName courseCode courseName requestedBy.fullName reasonType status createdAt')
     .sort({ createdAt: -1, _id: -1 })
     .lean();

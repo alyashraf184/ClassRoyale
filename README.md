@@ -342,7 +342,7 @@ Development base URL: `http://localhost:5000`. Request/response bodies are JSON 
 | `GET /api/scheduling-preferences/me/terms` | Advising Student | Available preference terms |
 | `PUT /api/scheduling-preferences/me/terms/:termId` | Advising Student, before deadline | Ranked items/note with version checks; see detailed preference contract |
 | `GET /api/mandatory-candidates/students/:id` | Advisor / Coordinator | Read-only mandatory-course candidates |
-| `GET /api/mandatory-course-removal-requests` | Coordinator | All submitted mandatory-course removal requests |
+| `GET /api/mandatory-course-removal-requests?search=<term>` | Coordinator | All requests, or matches by student ID, course code, Advisor name or email |
 | `GET /api/mandatory-course-removal-requests/students/:id/options` | Active Advisor | Eligible mandatory-course removal reasons |
 | `POST /api/mandatory-course-removal-requests/students/:id` | Active Advisor | `{ courseId, reasonType, reason }`; submits a pending removal request |
 | `GET /api/eligible-other-courses/students/:id/terms` | Advisor / Coordinator | Published terms with offerings eligible for the student's major and semester |
@@ -706,11 +706,15 @@ Run `npm.cmd run test:mandatory-course-removal-requests --workspace=server` with
 
 ### Coordinator removal-request list (requirement 65)
 
-A Coordinator opens **Operations → Removal requests** to see all mandatory-course removal requests, newest first. The list shows the student and ID, course code and name, Advisor, reason category, submission date and current status. It is read-only at this stage; search, filtering, opening details and decisions are added by requirements 66–69.
+A Coordinator opens **Operations → Removal requests** to see all mandatory-course removal requests, newest first. The list shows the student and ID, course code and name, Advisor, reason category, submission date and current status. It is read-only at this stage; filtering, opening details and decisions are added by requirements 67–69.
 
 `GET /api/mandatory-course-removal-requests` is Coordinator-only and returns `{ requests }`. Each row includes only the request ID, student snapshot, course snapshot, Advisor name, reason category, status and submission time. It does not expose the free-text request reason, Advisor email or other private fields. Signed-out callers receive 401; all other roles receive 403.
 
 Run `npm.cmd run test:mandatory-course-removal-request-list --workspace=server` with `MONGODB_URI` configured in `server/.env`; it uses an isolated temporary database and creates its own users, course and request records. It verifies Coordinator authorization, newest-first ordering, inclusion of pending and decided requests, and the minimal response fields. For a manual check, submit an Advisor request under requirement 64, then sign in as a Coordinator and open **Operations → Removal requests**. No additional seed data or migration is required.
+
+### Coordinator removal-request search (requirement 66)
+
+The Coordinator can search the list by a partial student ID, course code, Advisor name or Advisor GUC email. Search is case-insensitive, treats the input literally rather than as a regular expression, and can be cleared to restore the full list. The API accepts `GET /api/mandatory-course-removal-requests?search=<term>`; `search` is optional and limited to 254 characters. Matching is performed against the request's saved identity and course snapshots, so it remains stable if catalogue or account records change. The same isolated-database test script covers each search field, case-insensitive matching, literal metacharacters and excessive input length.
 
 ### Other eligible courses (requirement 70)
 

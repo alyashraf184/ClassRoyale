@@ -11,7 +11,10 @@ router.use(requireAuth);
 
 router.get('/', requireRole('coordinator'), async (_request, response) => {
   try {
-    return response.json(await listMandatoryCourseRemovalRequests());
+    const search = _request.query.search ?? '';
+    if (typeof search !== 'string') return response.status(400).json({ error: 'Search must be a single text value.' });
+    if (search.length > 254) return response.status(400).json({ error: 'Search must be 254 characters or fewer.' });
+    return response.json(await listMandatoryCourseRemovalRequests(search));
   } catch (error) {
     console.error('Unable to list mandatory-course removal requests:', error.message);
     return response.status(500).json({ error: 'Unable to load mandatory-course removal requests.' });
