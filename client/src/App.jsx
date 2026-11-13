@@ -1,6 +1,9 @@
 import useNavigationState from './hooks/useNavigationState.js';
 import { useEffect, useRef, useState } from 'react';
-import { Bell, BookOpen, CalendarDays, ClipboardList, CreditCard, FileClock, History, LayoutDashboard, Settings, Users } from 'lucide-react';
+import { Bell, BookOpen, CalendarDays, ClipboardList, CreditCard, FileClock, GraduationCap, History, LayoutDashboard, Settings, Users } from 'lucide-react';
+import MyGraduationPlansPage from './academic/MyGraduationPlansPage.jsx';
+import StudentGraduationPlanPage from './academic/StudentGraduationPlanPage.jsx';
+import StudentExitExamStatusPage from './academic/StudentExitExamStatusPage.jsx';
 import AdminArea from './admin/AdminArea.jsx';
 import AdvisingStudentsPage from './advising/AdvisingStudentsPage.jsx';
 import StudentSchedulePage from './StudentSchedulePage.jsx';
@@ -53,6 +56,8 @@ function navigationGroups(user) {
         ['scheduling-preferences', 'Scheduling preferences', ClipboardList],
         ['slot-change-requests', 'Slot-change requests', FileClock],
         ['academic-history', 'Academic history', History],
+        ['graduation-plan', 'Graduation plan', GraduationCap],
+        ['exit-exam-status', 'Exit-exam requests', FileClock],
         ['wallet', 'My wallet', CreditCard],
       ],
     }];
@@ -63,6 +68,7 @@ function navigationGroups(user) {
       items: [
         ['home', 'Overview', LayoutDashboard],
         ['advising-students', 'Student directory', Users],
+        ['my-graduation-plans', 'My graduation plans', GraduationCap],
       ],
     }];
   }
@@ -1049,6 +1055,21 @@ export default function App() {
         />
       ) : currentView === 'advising-students' && user?.role === 'advisor' ? (
         <AdvisingStudentsPage onBack={() => setCurrentView('home')} onSessionExpired={() => {
+          setUser(null);
+          setCurrentView('home');
+        }} />
+      ) : currentView === 'my-graduation-plans' && user?.role === 'advisor' ? (
+        <MyGraduationPlansPage onBack={() => setCurrentView('home')} onSessionExpired={() => {
+          setUser(null);
+          setCurrentView('home');
+        }} />
+      ) : currentView === 'graduation-plan' && user?.role === 'advising_student' ? (
+        <StudentGraduationPlanPage onBack={() => setCurrentView('home')} onSessionExpired={() => {
+          setUser(null);
+          setCurrentView('home');
+        }} />
+      ) : currentView === 'exit-exam-status' && user?.role === 'advising_student' ? (
+        <StudentExitExamStatusPage onBack={() => setCurrentView('home')} onSessionExpired={() => {
           setUser(null);
           setCurrentView('home');
         }} />

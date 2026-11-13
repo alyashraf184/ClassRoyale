@@ -6,6 +6,8 @@ import AcademicHistoryView from '../academic/AcademicHistoryView.jsx';
 import StudentPreferencesPanel from '../preferences/StudentPreferencesPanel.jsx';
 import MandatoryCandidatesPanel from '../academic/MandatoryCandidatesPanel.jsx';
 import EligibleOtherCoursesPanel from '../academic/EligibleOtherCoursesPanel.jsx';
+import ExitExamRequestPanel from '../academic/ExitExamRequestPanel.jsx';
+import GraduationPlanPanel from '../academic/GraduationPlanPanel.jsx';
 import SlotChangeReviewPanel from './SlotChangeReviewPanel.jsx';
 
 function dateLabel(value) {
@@ -42,6 +44,8 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
   const [showCandidates, setShowCandidates] = useNavigationState(false);
   const [showEligibleCourses, setShowEligibleCourses] = useNavigationState(false);
   const [showSlotRequests, setShowSlotRequests] = useNavigationState(false);
+  const [showExitExam, setShowExitExam] = useNavigationState(false);
+  const [showGraduationPlan, setShowGraduationPlan] = useNavigationState(false);
 
   useEffect(() => { heading.current?.focus(); }, [studentId]);
   useEffect(() => {
@@ -71,6 +75,8 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
   if (showPreferences) return <StudentPreferencesPanel studentId={studentId} backLabel="Back to advising details" onBack={() => setShowPreferences(false)} onSessionExpired={onSessionExpired} />;
   if (showCandidates) return <MandatoryCandidatesPanel studentId={studentId} backLabel="Back to advising details" onBack={() => setShowCandidates(false)} onSessionExpired={onSessionExpired} canRequestRemoval />;
   if (showEligibleCourses) return <EligibleOtherCoursesPanel studentId={studentId} backLabel="Back to advising details" onBack={() => setShowEligibleCourses(false)} onSessionExpired={onSessionExpired} />;
+  if (showExitExam) return <ExitExamRequestPanel studentId={studentId} backLabel="Back to advising details" onBack={() => setShowExitExam(false)} onSessionExpired={onSessionExpired} />;
+  if (showGraduationPlan) return <GraduationPlanPanel studentId={studentId} backLabel="Back to advising details" onBack={() => setShowGraduationPlan(false)} onSessionExpired={onSessionExpired} />;
 
   const schedule = student?.processedSchedule;
   return (
@@ -88,6 +94,8 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
           <button className="text-button" type="button" onClick={() => setShowPreferences(true)}>View scheduling preferences</button>
           <button className="text-button" type="button" onClick={() => setShowCandidates(true)}>View mandatory-course candidates</button>
           <button className="text-button" type="button" onClick={() => setShowEligibleCourses(true)}>View other eligible courses</button>
+          <button className="text-button" type="button" onClick={() => setShowExitExam(true)}>Request exit exam</button>
+          <button className="text-button" type="button" onClick={() => setShowGraduationPlan(true)}>Graduation plan</button>
           <button className="text-button" type="button" onClick={onBack}>Back to results</button>
         </div>
       </div>

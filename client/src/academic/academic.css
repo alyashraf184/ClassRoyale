@@ -29,6 +29,25 @@
 
 /* Mandatory-course candidates (requirement 61). */
 .mandatory-rule { max-width: 85ch; margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: var(--radius-control); background: var(--surface-soft); color: var(--ink); font-size: 14px; line-height: 1.6; }
+
+/* The shared text-field rule gives every textarea a 44px single-line min-height; the
+   exit-exam explanation needs room for several lines of placeholder and typed text without
+   an inner scrollbar, while still letting the person drag it taller if they want more. */
+.exit-exam-explanation { min-height: 120px; max-width: 70ch; resize: vertical; }
+
+.exit-exam-rejection-notice {
+  max-width: 70ch; margin: 0 0 20px; padding: 16px 18px; border: 1px solid #e3b4ad;
+  border-left: 3px solid #b3321f; border-radius: var(--radius-control); background: #fbeceb;
+}
+.exit-exam-rejection-notice h2 { margin: 0 0 8px; font-size: 16px; color: #b3321f; }
+.exit-exam-rejection-notice p { margin: 0 0 8px; color: var(--ink); font-size: 14px; line-height: 1.6; }
+.exit-exam-rejection-notice p:last-child { margin-bottom: 0; }
+
+.exit-exam-form { display: grid; gap: 20px; max-width: 70ch; margin-top: 8px; }
+.exit-exam-form label { display: grid; gap: 8px; font-size: 13px; font-weight: 700; color: #33463d; }
+.exit-exam-form select { max-width: 420px; }
+.exit-exam-form-hint { margin: -10px 0 0; color: var(--muted); font-size: 13px; }
+.graduation-plan-submit-hint { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
 .mandatory-totals { margin: 0; font-size: 16px; font-weight: 700; }
 .mandatory-badges { display: flex; flex-wrap: wrap; gap: 6px; }
 .advising-directory-table td.mandatory-reason { white-space: normal; min-width: 220px; }

@@ -9,6 +9,8 @@ import StandardSchedulesPage from './StandardSchedulesPage.jsx';
 import AdvisorsPage from './AdvisorsPage.jsx';
 import WorkflowDashboardPage from './WorkflowDashboardPage.jsx';
 import MandatoryCourseRemovalRequestsPage from './MandatoryCourseRemovalRequestsPage.jsx';
+import ExitExamRequestsPage from './ExitExamRequestsPage.jsx';
+import GraduationPlansPage from './GraduationPlansPage.jsx';
 
 export default function AdminArea({
   userRole,
@@ -49,6 +51,16 @@ export default function AdminArea({
             id: 'mandatory-course-removal-requests',
             label: 'Removal requests',
             Component: MandatoryCourseRemovalRequestsPage,
+          },
+          {
+            id: 'exit-exam-requests',
+            label: 'Exit-exam requests',
+            Component: ExitExamRequestsPage,
+          },
+          {
+            id: 'graduation-plans',
+            label: 'Graduation plans',
+            Component: GraduationPlansPage,
           },
           {
             id: 'students',
