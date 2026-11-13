@@ -81,6 +81,7 @@
 .mandatory-removal-decision textarea { min-height: 100px; padding: 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); font: 500 14px/1.5 'DM Sans', sans-serif; resize: vertical; }
 .mandatory-removal-decision textarea:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .mandatory-removal-decision-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.mandatory-removal-decision-hint { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
 .admin-add-button { width: auto; padding: 0 20px; }
 .student-directory-filters { align-items: center; }
 .student-directory-filters input { min-width: 240px; }
@@ -293,7 +294,7 @@
 .prerequisite-list label:hover { background: #f4f6f1; }
 .field-error { margin: 0; color: #b3321f; font-size: 12px; }
 .admin-form-actions { display: flex; align-items: center; gap: 18px; }
-.admin-form-actions .submit-button { width: auto; padding: 0 24px; }
+.admin-form-actions .submit-button { width: auto; margin: 0; padding: 0 24px; }
 .admin-form-actions .text-button { margin: 0; }
 
 @media (max-width: 640px) {
