@@ -343,6 +343,7 @@ Development base URL: `http://localhost:5000`. Request/response bodies are JSON 
 | `PUT /api/scheduling-preferences/me/terms/:termId` | Advising Student, before deadline | Ranked items/note with version checks; see detailed preference contract |
 | `GET /api/mandatory-candidates/students/:id` | Advisor / Coordinator | Read-only mandatory-course candidates |
 | `GET /api/mandatory-course-removal-requests?search=<term>&advisorId=<id>&status=<status>&from=<date>&to=<date>` | Coordinator | Search and filter mandatory-course removal requests |
+| `GET /api/mandatory-course-removal-requests/:id` | Coordinator | Minimal detail for one removal request |
 | `GET /api/mandatory-course-removal-requests/students/:id/options` | Active Advisor | Eligible mandatory-course removal reasons |
 | `POST /api/mandatory-course-removal-requests/students/:id` | Active Advisor | `{ courseId, reasonType, reason }`; submits a pending removal request |
 | `GET /api/eligible-other-courses/students/:id/terms` | Advisor / Coordinator | Published terms with offerings eligible for the student's major and semester |
@@ -706,7 +707,7 @@ Run `npm.cmd run test:mandatory-course-removal-requests --workspace=server` with
 
 ### Coordinator removal-request list (requirement 65)
 
-A Coordinator opens **Operations → Removal requests** to see all mandatory-course removal requests, newest first. The list shows the student and ID, course code and name, Advisor, reason category, submission date and current status. It is read-only at this stage; filtering, opening details and decisions are added by requirements 67–69.
+A Coordinator opens **Operations → Removal requests** to see all mandatory-course removal requests, newest first. The list shows the student and ID, course code and name, Advisor, reason category, submission date and current status. It is read-only; filtering, opening details and decisions are added by requirements 67–69.
 
 `GET /api/mandatory-course-removal-requests` is Coordinator-only and returns `{ requests, advisors }`. Each row includes only the request ID, student snapshot, course snapshot, Advisor name, reason category, status and submission time. It does not expose the free-text request reason, Advisor email or other private fields. The Advisor options contain only each snapshot's ID and name. Signed-out callers receive 401; all other roles receive 403.
 
@@ -721,6 +722,12 @@ The Coordinator can search the list by a partial student ID, course code, Adviso
 The Coordinator can filter by Advisor, request status (**Pending**, **Approved**, **Rejected** or **Withdrawn**) and an inclusive submitted-date range. Filters combine with search, and the **Clear filters** button restores the full list. The date range uses calendar days in UTC; a `from` date after `to`, invalid dates, unknown statuses and invalid Advisor IDs return 400. The request-list response includes the distinct Advisor IDs/names needed to populate the filter.
 
 The same Coordinator-only endpoint accepts optional `advisorId`, `status`, `from` and `to` query parameters alongside `search`. All supplied conditions must match. Run `npm.cmd run test:mandatory-course-removal-request-list --workspace=server`; its isolated database verifies Advisor and status filters, inclusive date boundaries, combined filters and invalid input. For a manual check, have requests from two Advisors with different statuses and submission dates, then confirm each filter independently and in combination. No additional seed data or migration is required.
+
+### Coordinator removal-request details (requirement 68)
+
+The Coordinator selects **Open details** on a request in the current search/filter results. The detail view shows the saved student and course identities, requesting Advisor and GUC email, reason category and explanation, submission date and status. If the request has already been decided, it also shows the Coordinator response note, decider and decision date. **Back to results** preserves the current search and filters.
+
+`GET /api/mandatory-course-removal-requests/:id` is Coordinator-only and returns a deliberately mapped `{ request }` detail object; it does not expose database user documents or requester IDs. Invalid or unknown request IDs return 404. The request-list integration test also checks the details authorization, response fields, approved-request decision snapshots and not-found behavior. For a manual check, open any row from **Operations → Removal requests**, verify its saved reason and student/course/Advisor details, then return and confirm the search/filter results are unchanged.
 
 ### Other eligible courses (requirement 70)
 

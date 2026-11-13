@@ -40,6 +40,11 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
   const [search, setSearch] = useState('');
   const [filterInputs, setFilterInputs] = useState(EMPTY_FILTERS);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [selectedRequestId, setSelectedRequestId] = useState('');
+  const [requestDetails, setRequestDetails] = useState(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsError, setDetailsError] = useState('');
+  const [detailsRefresh, setDetailsRefresh] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -73,7 +78,71 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
     return () => { active = false; };
   }, [refresh, search, filters, onSessionExpired]);
 
+  useEffect(() => {
+    if (!selectedRequestId) return undefined;
+    let active = true;
+    async function loadDetails() {
+      setDetailsLoading(true);
+      setDetailsError('');
+      setRequestDetails(null);
+      try {
+        const response = await fetch(`/api/mandatory-course-removal-requests/${encodeURIComponent(selectedRequestId)}`, {
+          credentials: 'include',
+        });
+        const result = await response.json();
+        if (response.status === 401) {
+          onSessionExpired();
+          return;
+        }
+        if (!response.ok) throw new Error(result.error || 'Unable to load request details.');
+        if (active) setRequestDetails(result.request);
+      } catch (failure) {
+        if (active) setDetailsError(failure.message || 'Unable to load mandatory-course removal request details.');
+      } finally {
+        if (active) setDetailsLoading(false);
+      }
+    }
+    loadDetails();
+    return () => { active = false; };
+  }, [selectedRequestId, detailsRefresh, onSessionExpired]);
+
   const hasActiveFilters = Boolean(search || Object.values(filters).some(Boolean));
+
+  if (selectedRequestId) {
+    return (
+      <section className="mandatory-removal-requests" aria-labelledby="mandatory-removal-detail-title">
+        <div className="admin-panel-heading">
+          <div>
+            <p className="eyebrow">COORDINATOR REVIEW</p>
+            <h2 id="mandatory-removal-detail-title">Removal request details</h2>
+          </div>
+          <div className="advising-directory-actions">
+            <button className="text-button" type="button" onClick={() => setSelectedRequestId('')}>Back to results</button>
+            <button className="text-button" type="button" disabled={detailsLoading} onClick={() => setDetailsRefresh((value) => value + 1)}>Refresh details</button>
+          </div>
+        </div>
+        {detailsLoading && <LoadingState label="Loading removal request details" />}
+        {detailsError && <div className="form-error" role="alert">
+          <p>{detailsError}</p>
+          <button className="text-button" type="button" onClick={() => setDetailsRefresh((value) => value + 1)}>Try again</button>
+        </div>}
+        {requestDetails && <dl className="mandatory-removal-detail-grid">
+          <div><dt>Student</dt><dd>{requestDetails.student.fullName}</dd></div>
+          <div><dt>Student ID</dt><dd>{requestDetails.student.studentId || 'Not provided'}</dd></div>
+          <div><dt>Course</dt><dd>{requestDetails.course.code} · {requestDetails.course.name}</dd></div>
+          <div><dt>Advisor</dt><dd>{requestDetails.requestedBy.fullName}</dd></div>
+          <div><dt>Advisor GUC email</dt><dd>{requestDetails.requestedBy.email}</dd></div>
+          <div><dt>Reason category</dt><dd>{reasonLabel(requestDetails.reasonType)}</dd></div>
+          <div><dt>Submitted</dt><dd>{formatDate(requestDetails.submittedAt)}</dd></div>
+          <div><dt>Status</dt><dd><span className={statusClass(requestDetails.status)}>{statusLabel(requestDetails.status)}</span></dd></div>
+          <div className="mandatory-removal-detail-wide"><dt>Advisor's reason</dt><dd>{requestDetails.reason}</dd></div>
+          {requestDetails.responseNote && <div className="mandatory-removal-detail-wide"><dt>Coordinator response</dt><dd>{requestDetails.responseNote}</dd></div>}
+          {requestDetails.decidedByName && <div><dt>Decided by</dt><dd>{requestDetails.decidedByName}</dd></div>}
+          {requestDetails.decidedAt && <div><dt>Decision date</dt><dd>{formatDate(requestDetails.decidedAt)}</dd></div>}
+        </dl>}
+      </section>
+    );
+  }
 
   return (
     <section className="mandatory-removal-requests" aria-labelledby="mandatory-removal-requests-title">
@@ -143,6 +212,7 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
               <th scope="col">Reason category</th>
               <th scope="col">Submitted</th>
               <th scope="col">Status</th>
+              <th scope="col">Details</th>
             </tr></thead>
             <tbody>{requests.map((request) => <tr key={request.id}>
               <th scope="row">{request.studentName}<span className="student-directory-subtext">{request.studentId || 'Student ID not provided'}</span></th>
@@ -151,6 +221,7 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
               <td>{reasonLabel(request.reasonType)}</td>
               <td>{formatDate(request.submittedAt)}</td>
               <td><span className={statusClass(request.status)}>{statusLabel(request.status)}</span></td>
+              <td><button className="text-button" type="button" aria-label={`Open ${request.courseCode} request for ${request.studentName}`} onClick={() => setSelectedRequestId(request.id)}>Open details</button></td>
             </tr>)}</tbody>
           </table>
         </div>

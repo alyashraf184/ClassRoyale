@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import test from 'node:test';
 import express from 'express';
 import session from 'express-session';
+import mongoose from 'mongoose';
 import { connectToTestDatabase, dropTestDatabase } from './mongoTestDatabase.js';
 import User from '../src/models/User.js';
 import Course from '../src/models/Course.js';
@@ -51,7 +52,9 @@ test('requirements 65–66: Coordinator removal-request list and search', async 
         course: secondCourse._id, courseCode: secondCourse.code, courseName: secondCourse.name,
         requestedBy: { user: secondAdvisor._id, fullName: secondAdvisor.fullName, email: secondAdvisor.email },
         reasonType: 'completed_hours', reason: 'Completed more than 157 credit hours.',
-        status: 'approved', createdAt: new Date('2026-01-14T10:00:00.000Z'),
+        status: 'approved', responseNote: 'Approved after review.', decidedBy: coordinator._id,
+        decidedByName: coordinator.fullName, decidedAt: new Date('2026-01-16T10:00:00.000Z'),
+        createdAt: new Date('2026-01-14T10:00:00.000Z'),
       },
     ]);
 
@@ -73,6 +76,12 @@ test('requirements 65–66: Coordinator removal-request list and search', async 
       const queryString = params.toString();
       const query = queryString ? `?${queryString}` : '';
       const response = await fetch(`${base}/api/mandatory-course-removal-requests${query}`, {
+        headers: auth ? { Cookie: auth } : {},
+      });
+      return { status: response.status, body: await response.json() };
+    }
+    async function details(auth, id) {
+      const response = await fetch(`${base}/api/mandatory-course-removal-requests/${id}`, {
         headers: auth ? { Cookie: auth } : {},
       });
       return { status: response.status, body: await response.json() };
@@ -132,6 +141,29 @@ test('requirements 65–66: Coordinator removal-request list and search', async 
       assert.equal((await list(auth, '', { advisorId: 'invalid' })).status, 400);
       assert.equal((await list(auth, '', { from: '2026-02-31' })).status, 400);
       assert.equal((await list(auth, '', { from: '2026-01-15', to: '2026-01-14' })).status, 400);
+    });
+    await t.test('requirement 68: Coordinators can open minimal details from a request ID', async () => {
+      const auth = await cookieFor(coordinator);
+      const approvedRequestId = response.body.requests[1].id;
+      assert.equal((await details(null, approvedRequestId)).status, 401);
+      assert.equal((await details(await cookieFor(advisor), approvedRequestId)).status, 403);
+      const result = await details(auth, approvedRequestId);
+      assert.equal(result.status, 200);
+      assert.deepEqual(result.body.request, {
+        id: approvedRequestId,
+        student: { fullName: secondStudent.fullName, studentId: '64-00456' },
+        course: { code: secondCourse.code, name: secondCourse.name },
+        requestedBy: { fullName: secondAdvisor.fullName, email: secondAdvisor.email },
+        reasonType: 'completed_hours',
+        reason: 'Completed more than 157 credit hours.',
+        status: 'approved',
+        responseNote: 'Approved after review.',
+        decidedByName: coordinator.fullName,
+        decidedAt: '2026-01-16T10:00:00.000Z',
+        submittedAt: '2026-01-14T10:00:00.000Z',
+      });
+      assert.equal((await details(auth, 'invalid')).status, 404);
+      assert.equal((await details(auth, String(new mongoose.Types.ObjectId()))).status, 404);
     });
   } finally {
     if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

@@ -4,6 +4,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { REMOVAL_REQUEST_STATUSES } from '../models/MandatoryCourseRemovalRequest.js';
 import {
   createMandatoryCourseRemovalRequest,
+  getMandatoryCourseRemovalRequest,
   getMandatoryCourseRemovalRequestOptions,
   listMandatoryCourseRemovalRequests,
 } from '../services/mandatoryCourseRemovalRequestService.js';
@@ -42,6 +43,17 @@ router.get('/', requireRole('coordinator'), async (request, response) => {
     if (error.status) return response.status(error.status).json({ error: error.message });
     console.error('Unable to list mandatory-course removal requests:', error.message);
     return response.status(500).json({ error: 'Unable to load mandatory-course removal requests.' });
+  }
+});
+
+router.get('/:id', requireRole('coordinator'), async (request, response) => {
+  try {
+    const removalRequest = await getMandatoryCourseRemovalRequest(request.params.id);
+    if (!removalRequest) return response.status(404).json({ error: 'Mandatory-course removal request not found.' });
+    return response.json({ request: removalRequest });
+  } catch (error) {
+    console.error('Unable to load mandatory-course removal request details:', error.message);
+    return response.status(500).json({ error: 'Unable to load mandatory-course removal request details.' });
   }
 });
 

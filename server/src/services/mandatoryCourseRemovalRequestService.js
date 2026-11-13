@@ -167,6 +167,27 @@ export async function listMandatoryCourseRemovalRequests({
   };
 }
 
+export async function getMandatoryCourseRemovalRequest(requestId) {
+  if (!mongoose.isValidObjectId(requestId)) return null;
+  const request = await MandatoryCourseRemovalRequest.findById(requestId)
+    .select('studentId studentName courseCode courseName requestedBy.fullName requestedBy.email reasonType reason status responseNote decidedByName decidedAt createdAt')
+    .lean();
+  if (!request) return null;
+  return {
+    id: String(request._id),
+    student: { fullName: request.studentName, studentId: request.studentId },
+    course: { code: request.courseCode, name: request.courseName },
+    requestedBy: { fullName: request.requestedBy.fullName, email: request.requestedBy.email },
+    reasonType: request.reasonType,
+    reason: request.reason,
+    status: request.status,
+    responseNote: request.responseNote,
+    decidedByName: request.decidedByName,
+    decidedAt: request.decidedAt,
+    submittedAt: request.createdAt,
+  };
+}
+
 export async function createMandatoryCourseRemovalRequest(studentId, advisorId, { courseId, reasonType, reason } = {}) {
   if (!mongoose.isValidObjectId(studentId)) fail('Advising student not found.', 404);
   if (!mongoose.isValidObjectId(advisorId)) fail('A valid Advisor is required.', 401);
