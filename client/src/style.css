@@ -237,8 +237,8 @@ body {
   min-height: 180px;
 }
 
-/* Keep legacy page-level loading messages branded while those pages migrate to LoadingState. */
-.page-shell [role='status']:not(.loading-state):not(.notification-empty):not(.profile-status) {
+/* Keep explicitly marked legacy loading messages branded while those pages migrate to LoadingState. */
+.page-shell .page-loading-state {
   min-height: 150px;
   display: grid;
   place-items: center;

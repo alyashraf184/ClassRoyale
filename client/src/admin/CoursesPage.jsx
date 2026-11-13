@@ -207,7 +207,7 @@ export default function CoursesPage({ onSessionExpired }) {
           </button>
         </div>
         {notice && <p className="admin-notice" role="status">{notice}</p>}
-        {isLoadingDetail && <p className="admin-empty" role="status">Loading course details…</p>}
+        {isLoadingDetail && <p className="admin-empty page-loading-state" role="status">Loading course details…</p>}
         {detailError && <p className="form-error" role="alert">{detailError}</p>}
         {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
         {course && (
