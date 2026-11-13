@@ -35,6 +35,7 @@
     "test:mandatory-candidates": "node --test test/mandatoryCandidates.test.js",
     "test:mandatory-course-removal-requests": "node --test test/mandatoryCourseRemovalRequests.test.js",
     "test:mandatory-course-removal-request-list": "node --test test/mandatoryCourseRemovalRequestList.test.js",
+    "test:mandatory-course-removal-decision": "node --test test/mandatoryCourseRemovalDecision.test.js",
     "test:mandatory-course-selection": "node --test test/mandatoryCourseSelection.test.js",
     "test:bachelor-project": "node --test test/bachelorProject.test.js",
     "test:eligible-other-courses": "node --test test/eligibleOtherCourses.test.js",

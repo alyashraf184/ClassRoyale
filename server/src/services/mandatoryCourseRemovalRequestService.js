@@ -2,12 +2,15 @@ import mongoose from 'mongoose';
 import AdvisingRequest from '../models/AdvisingRequest.js';
 import AcademicRecord from '../models/AcademicRecord.js';
 import Course from '../models/Course.js';
+import CourseOffering from '../models/CourseOffering.js';
+import MandatoryCourseRemoval from '../models/MandatoryCourseRemoval.js';
 import MandatoryCourseRemovalRequest from '../models/MandatoryCourseRemovalRequest.js';
 import ScheduleDraft from '../models/ScheduleDraft.js';
 import User from '../models/User.js';
 import AdvisorMembership from '../models/AdvisorMembership.js';
 import { buildAcademicHistory, termOrderOf } from './academicHistoryService.js';
 import { buildMandatoryCandidates } from './mandatoryCandidatesService.js';
+import { SLOT_TYPES } from './scheduleMeetings.js';
 
 const SOURCE_MODEL = 'MandatoryCourseRemovalRequest';
 const REASONS = [
@@ -186,6 +189,135 @@ export async function getMandatoryCourseRemovalRequest(requestId) {
     decidedAt: request.decidedAt,
     submittedAt: request.createdAt,
   };
+}
+
+async function removeCourseFromOpenDrafts(removalRequest, session) {
+  const drafts = await ScheduleDraft.find({
+    student: removalRequest.student,
+    finalizedAt: null,
+    $or: [
+      { 'courses.course': removalRequest.course },
+      { requiredCourses: removalRequest.course },
+    ],
+  }).session(session);
+  if (!drafts.length) return 0;
+  const offerings = await CourseOffering.find({
+    course: removalRequest.course,
+    term: { $in: drafts.map((draft) => draft.term) },
+  }).session(session);
+  const offeringByTerm = new Map();
+  for (const offering of offerings) {
+    const key = String(offering.term);
+    if (!offeringByTerm.has(key)) offeringByTerm.set(key, offering);
+  }
+
+  for (const draft of drafts) {
+    const offering = offeringByTerm.get(String(draft.term));
+    if (offering) {
+      for (const draftCourse of draft.courses.filter((course) => String(course.course) === String(removalRequest.course))) {
+        for (const [type, label] of SLOT_TYPES) {
+          const groupNumber = draftCourse[type]?.groupNumber;
+          if (!groupNumber) continue;
+          const index = offering.groups.findIndex((group) => group.type === label && group.groupNumber === groupNumber);
+          if (index < 0 || Number(offering.groups[index].assignedCount) < 1) continue;
+          const path = `groups.${index}.assignedCount`;
+          const updated = await CourseOffering.updateOne({
+            _id: offering._id,
+            [`groups.${index}._id`]: offering.groups[index]._id,
+            [path]: { $gt: 0 },
+          }, { $inc: { [path]: -1 } }, { session });
+          if (!updated.matchedCount) fail('An offering group changed while removing the course. Refresh and try again.', 409);
+        }
+      }
+    }
+    const updated = await ScheduleDraft.updateOne({
+      _id: draft._id,
+      student: removalRequest.student,
+      finalizedAt: null,
+      $or: [
+        { 'courses.course': removalRequest.course },
+        { requiredCourses: removalRequest.course },
+      ],
+    }, {
+      $pull: {
+        courses: { course: removalRequest.course },
+        requiredCourses: removalRequest.course,
+      },
+    }, { session });
+    if (!updated.matchedCount) fail('An open draft changed while removing the course. Refresh and try again.', 409);
+  }
+  return drafts.length;
+}
+
+export async function decideMandatoryCourseRemovalRequest(requestId, coordinatorId, {
+  decision, responseNote,
+} = {}) {
+  if (!mongoose.isValidObjectId(requestId)) fail('Mandatory-course removal request not found.', 404);
+  if (!mongoose.isValidObjectId(coordinatorId)) fail('A valid Coordinator is required.', 401);
+  if (!['approve', 'reject'].includes(decision)) fail('Choose approve or reject.');
+  if (typeof responseNote !== 'string' || responseNote.trim().length < 5 || responseNote.trim().length > 500) {
+    fail('Provide a response note of 5 to 500 characters.');
+  }
+
+  try {
+    return await mongoose.connection.transaction(async (session) => {
+      const [removalRequest, coordinator] = await Promise.all([
+        MandatoryCourseRemovalRequest.findById(requestId).session(session),
+        User.findOne({ _id: coordinatorId, role: 'coordinator', isActive: true })
+          .select('fullName role').session(session),
+      ]);
+      if (!removalRequest) fail('Mandatory-course removal request not found.', 404);
+      if (removalRequest.status !== 'pending') fail('This removal request has already been decided.', 409);
+      if (!coordinator) fail('An active Coordinator is required.', 403);
+
+      const decidedAt = new Date();
+      const nextStatus = decision === 'approve' ? 'approved' : 'rejected';
+      let updatedDraftCount = 0;
+      if (decision === 'approve') {
+        await MandatoryCourseRemoval.create([{
+          student: removalRequest.student,
+          course: removalRequest.course,
+          courseCode: removalRequest.courseCode,
+          status: 'approved',
+          approvedBy: { user: coordinator._id, fullName: coordinator.fullName, role: coordinator.role },
+          approvedAt: decidedAt,
+          reason: removalRequest.reason,
+          sourceModel: SOURCE_MODEL,
+          sourceId: removalRequest._id,
+        }], { session });
+        updatedDraftCount = await removeCourseFromOpenDrafts(removalRequest, session);
+      }
+
+      removalRequest.status = nextStatus;
+      removalRequest.responseNote = responseNote.trim();
+      removalRequest.decidedBy = coordinator._id;
+      removalRequest.decidedByName = coordinator.fullName;
+      removalRequest.decidedAt = decidedAt;
+      await removalRequest.save({ session });
+      await AdvisingRequest.updateOne({
+        sourceModel: SOURCE_MODEL,
+        sourceId: removalRequest._id,
+      }, {
+        $set: {
+          student: removalRequest.student,
+          type: 'mandatory_course_removal',
+          status: nextStatus,
+        },
+      }, { upsert: true, session, runValidators: true });
+
+      return {
+        id: String(removalRequest._id),
+        status: nextStatus,
+        courseCode: removalRequest.courseCode,
+        updatedDraftCount,
+        decidedByName: coordinator.fullName,
+        decidedAt,
+      };
+    });
+  } catch (error) {
+    if (error.code === 11000) fail('An approved removal already exists for this student and course.', 409);
+    throw error;
+  }
 }
 
 export async function createMandatoryCourseRemovalRequest(studentId, advisorId, { courseId, reasonType, reason } = {}) {

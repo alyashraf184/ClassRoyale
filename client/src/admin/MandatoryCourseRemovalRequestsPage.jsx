@@ -45,6 +45,10 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState('');
   const [detailsRefresh, setDetailsRefresh] = useState(0);
+  const [responseNote, setResponseNote] = useState('');
+  const [decisionError, setDecisionError] = useState('');
+  const [decisionMessage, setDecisionMessage] = useState('');
+  const [decisionSaving, setDecisionSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -85,6 +89,9 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
       setDetailsLoading(true);
       setDetailsError('');
       setRequestDetails(null);
+      setResponseNote('');
+      setDecisionError('');
+      setDecisionMessage('');
       try {
         const response = await fetch(`/api/mandatory-course-removal-requests/${encodeURIComponent(selectedRequestId)}`, {
           credentials: 'include',
@@ -106,6 +113,41 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
     return () => { active = false; };
   }, [selectedRequestId, detailsRefresh, onSessionExpired]);
 
+  async function decideRequest(decision) {
+    setDecisionSaving(true);
+    setDecisionError('');
+    setDecisionMessage('');
+    try {
+      const response = await fetch(`/api/mandatory-course-removal-requests/${encodeURIComponent(selectedRequestId)}/decision`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision, responseNote }),
+      });
+      const result = await response.json();
+      if (response.status === 401) {
+        onSessionExpired();
+        return;
+      }
+      if (!response.ok) throw new Error(result.error || 'Unable to save the decision.');
+      setRequestDetails((current) => ({
+        ...current,
+        status: result.request.status,
+        responseNote: responseNote.trim(),
+        decidedByName: result.request.decidedByName,
+        decidedAt: result.request.decidedAt,
+      }));
+      setDecisionMessage(result.request.status === 'approved'
+        ? `Request approved. The course was removed from ${result.request.updatedDraftCount} open ${result.request.updatedDraftCount === 1 ? 'draft' : 'drafts'}.`
+        : 'Request rejected. The course remains mandatory.');
+      setRefresh((value) => value + 1);
+    } catch (failure) {
+      setDecisionError(failure.message || 'Unable to save the request decision.');
+    } finally {
+      setDecisionSaving(false);
+    }
+  }
+
   const hasActiveFilters = Boolean(search || Object.values(filters).some(Boolean));
 
   if (selectedRequestId) {
@@ -126,6 +168,8 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
           <p>{detailsError}</p>
           <button className="text-button" type="button" onClick={() => setDetailsRefresh((value) => value + 1)}>Try again</button>
         </div>}
+        {decisionError && <p className="form-error" role="alert">{decisionError}</p>}
+        {decisionMessage && <p role="status">{decisionMessage}</p>}
         {requestDetails && <dl className="mandatory-removal-detail-grid">
           <div><dt>Student</dt><dd>{requestDetails.student.fullName}</dd></div>
           <div><dt>Student ID</dt><dd>{requestDetails.student.studentId || 'Not provided'}</dd></div>
@@ -140,6 +184,26 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
           {requestDetails.decidedByName && <div><dt>Decided by</dt><dd>{requestDetails.decidedByName}</dd></div>}
           {requestDetails.decidedAt && <div><dt>Decision date</dt><dd>{formatDate(requestDetails.decidedAt)}</dd></div>}
         </dl>}
+        {requestDetails?.status === 'pending' && <section className="mandatory-removal-decision" aria-label="Decide removal request">
+          <label htmlFor="mandatory-removal-response-note">Coordinator response note
+            <textarea
+              id="mandatory-removal-response-note"
+              minLength={5}
+              maxLength={500}
+              value={responseNote}
+              onChange={(event) => setResponseNote(event.target.value)}
+              required
+            />
+          </label>
+          <div className="mandatory-removal-decision-actions">
+            <button className="text-button" type="button" disabled={decisionSaving || responseNote.trim().length < 5} onClick={() => decideRequest('approve')}>
+              {decisionSaving ? 'Saving…' : 'Approve request'}
+            </button>
+            <button className="text-button" type="button" disabled={decisionSaving || responseNote.trim().length < 5} onClick={() => decideRequest('reject')}>
+              {decisionSaving ? 'Saving…' : 'Reject request'}
+            </button>
+          </div>
+        </section>}
       </section>
     );
   }

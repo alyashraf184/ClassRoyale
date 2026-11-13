@@ -344,6 +344,7 @@ Development base URL: `http://localhost:5000`. Request/response bodies are JSON 
 | `GET /api/mandatory-candidates/students/:id` | Advisor / Coordinator | Read-only mandatory-course candidates |
 | `GET /api/mandatory-course-removal-requests?search=<term>&advisorId=<id>&status=<status>&from=<date>&to=<date>` | Coordinator | Search and filter mandatory-course removal requests |
 | `GET /api/mandatory-course-removal-requests/:id` | Coordinator | Minimal detail for one removal request |
+| `POST /api/mandatory-course-removal-requests/:id/decision` | Coordinator | `{ decision, responseNote }`; atomically approves or rejects |
 | `GET /api/mandatory-course-removal-requests/students/:id/options` | Active Advisor | Eligible mandatory-course removal reasons |
 | `POST /api/mandatory-course-removal-requests/students/:id` | Active Advisor | `{ courseId, reasonType, reason }`; submits a pending removal request |
 | `GET /api/eligible-other-courses/students/:id/terms` | Advisor / Coordinator | Published terms with offerings eligible for the student's major and semester |
@@ -728,6 +729,14 @@ The same Coordinator-only endpoint accepts optional `advisorId`, `status`, `from
 The Coordinator selects **Open details** on a request in the current search/filter results. The detail view shows the saved student and course identities, requesting Advisor and GUC email, reason category and explanation, submission date and status. If the request has already been decided, it also shows the Coordinator response note, decider and decision date. **Back to results** preserves the current search and filters.
 
 `GET /api/mandatory-course-removal-requests/:id` is Coordinator-only and returns a deliberately mapped `{ request }` detail object; it does not expose database user documents or requester IDs. Invalid or unknown request IDs return 404. The request-list integration test also checks the details authorization, response fields, approved-request decision snapshots and not-found behavior. For a manual check, open any row from **Operations → Removal requests**, verify its saved reason and student/course/Advisor details, then return and confirm the search/filter results are unchanged.
+
+### Coordinator removal-request decisions (requirement 69)
+
+From a pending request's details, the Coordinator must enter a 5–500 character response note and choose **Approve request** or **Reject request**. Approval records an approved `MandatoryCourseRemoval` linked to the source request, updates the request and its `AdvisingRequest` projection, and removes that course from every open/unprocessed draft for the student. If a draft had selected lecture/tutorial/lab groups, their assigned seats are released in the same MongoDB transaction. Changed drafts have validation and review approvals invalidated. Finalized drafts are left unchanged. The mandatory-candidates view then moves the course to **Removal approved (not mandatory)**. Rejection updates the request/projection and detail history but does not write an approval or alter drafts, so the candidate remains mandatory.
+
+`POST /api/mandatory-course-removal-requests/:id/decision` accepts `{ decision: "approve" | "reject", responseNote }`. The operation is Coordinator-only, accepts only pending requests, and commits all changes atomically; duplicate/stale decisions return 409 and invalid notes or decisions return 400. If transactional MongoDB is unavailable, the route returns 503 without saving any part of the decision.
+
+Run `npm.cmd run test:mandatory-course-removal-decision --workspace=server` with `MONGODB_URI` configured in `server/.env`; it uses an isolated transaction-capable test database. It covers authorization and validation, approval records and projections, moving candidates out of the mandatory list, removing the course from multiple open drafts, releasing assigned seats, invalidating draft review, preserving finalized drafts, rejection behavior and refusal of repeated decisions. For a manual test, use a pending Advisor request with a failed course; place it in an open draft with an assigned group and ensure the offering's assigned count reflects that seat. Approve once and confirm the open draft loses the course, the seat is released and the candidate becomes removal-approved. Repeat with another pending request and reject it; confirm the course remains mandatory and its draft and seat count are unchanged. No seed data or migration is added.
 
 ### Other eligible courses (requirement 70)
 

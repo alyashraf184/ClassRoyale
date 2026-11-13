@@ -4,6 +4,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { REMOVAL_REQUEST_STATUSES } from '../models/MandatoryCourseRemovalRequest.js';
 import {
   createMandatoryCourseRemovalRequest,
+  decideMandatoryCourseRemovalRequest,
   getMandatoryCourseRemovalRequest,
   getMandatoryCourseRemovalRequestOptions,
   listMandatoryCourseRemovalRequests,
@@ -54,6 +55,23 @@ router.get('/:id', requireRole('coordinator'), async (request, response) => {
   } catch (error) {
     console.error('Unable to load mandatory-course removal request details:', error.message);
     return response.status(500).json({ error: 'Unable to load mandatory-course removal request details.' });
+  }
+});
+
+router.post('/:id/decision', requireRole('coordinator'), async (request, response) => {
+  try {
+    const result = await decideMandatoryCourseRemovalRequest(
+      request.params.id,
+      request.authenticatedUserId,
+      request.body,
+    );
+    return response.json({ request: result });
+  } catch (error) {
+    const unavailable = error.code === 20 || error.codeName === 'IllegalOperation';
+    if (!error.status && !unavailable) console.error('Unable to decide mandatory-course removal request:', error.message);
+    return response.status(unavailable ? 503 : error.status || 500).json({ error: unavailable
+      ? 'Atomic removal decisions require MongoDB configured as a replica set. No decision was saved.'
+      : error.status ? error.message : 'Unable to decide the mandatory-course removal request.' });
   }
 });
 
