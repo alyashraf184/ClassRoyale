@@ -52,7 +52,7 @@ export default function StaffSlotChangePage({ onBack, onSessionExpired, role }) 
       <div className="swap-actions"><button type="submit">Apply</button><button type="button" onClick={() => { setFilters(emptyFilters); setApplied(emptyFilters); setPage(1); }}>Clear</button></div>
     </form>
     {error && <p role="alert">{error}</p>}
-    {loading ? <p role="status">Loading requests…</p> : !data?.requests.length ? <p role="status">No slot-change requests match.</p> : <div className="sc-table-wrap"><table className="sc-table">
+    {loading ? <p className="page-loading-state" role="status">Loading requests…</p> : !data?.requests.length ? <p role="status">No slot-change requests match.</p> : <div className="sc-table-wrap"><table className="sc-table">
       <thead><tr><th>Student</th><th>Course</th><th>Component</th><th>Current slot</th><th>Status</th><th>Submitted</th><th /></tr></thead>
       <tbody>{data.requests.map((request) => <tr key={String(request.id)}>
         <td>{request.student.fullName}<br />{request.student.studentId}</td><td>{request.courseCode}</td><td>{request.componentType}</td><td>{slotText(request.currentSlot)}</td>
@@ -69,7 +69,7 @@ export default function StaffSlotChangePage({ onBack, onSessionExpired, role }) 
       <h3>Current schedule</h3>
       <ul>{detail.schedule.map((course) => <li key={course.courseCode}><strong>{course.courseCode}</strong> {course.courseName}: {['lecture', 'tutorial', 'lab'].filter((type) => course[type]).map((type) => `${type} ${slotText(course[type])}`).join(' | ')}</li>)}</ul>
       <h3>Alternative groups</h3>
-      {compare?.error ? <p role="alert">{compare.error}</p> : !compare ? <p role="status">Loading…</p> : !compare.alternatives.length ? <p>No other groups exist for this component.</p> :
+      {compare?.error ? <p role="alert">{compare.error}</p> : !compare ? <p className="page-loading-state" role="status">Loading…</p> : !compare.alternatives.length ? <p>No other groups exist for this component.</p> :
         <div className="sc-table-wrap"><table className="sc-table"><thead><tr><th>Group</th><th>Meetings</th><th>Seats left</th><th>Clashes</th></tr></thead><tbody>
           {compare.alternatives.map((group) => <tr key={group.groupNumber}><td>{group.groupNumber}</td>
             <td>{group.meetings.map((m) => `${m.day} ${m.startTime}–${m.endTime} (${m.room})`).join(', ')}</td>

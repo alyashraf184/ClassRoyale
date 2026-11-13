@@ -1,9 +1,11 @@
+import useNavigationState from '../hooks/useNavigationState.js';
 import StudentSchedulePage from '../StudentSchedulePage.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 import { useEffect, useRef, useState } from 'react';
 import AcademicHistoryView from '../academic/AcademicHistoryView.jsx';
 import StudentPreferencesPanel from '../preferences/StudentPreferencesPanel.jsx';
 import MandatoryCandidatesPanel from '../academic/MandatoryCandidatesPanel.jsx';
+import EligibleOtherCoursesPanel from '../academic/EligibleOtherCoursesPanel.jsx';
 import SlotChangeReviewPanel from './SlotChangeReviewPanel.jsx';
 
 function dateLabel(value) {
@@ -15,17 +17,31 @@ function slotLabel(slot) {
   return `Group ${slot.groupNumber} · ${(slot.meetings?.length ? slot.meetings : [slot]).map((m) => `${m.day} ${m.startTime}–${m.endTime} · ${m.room}`).join('; ')}`;
 }
 
+function allowanceLabel(allowance) {
+  if (!allowance || allowance.standardHours == null) return 'Not available for this semester';
+  if (allowance.allowedHours == null) return `Standard ${allowance.standardHours} hours; GPA unavailable`;
+  return `${allowance.allowedHours} hours${allowance.isProbation
+    ? ` (standard ${allowance.standardHours}; probation, no increase permitted)`
+    : ` (standard ${allowance.standardHours})`}`;
+}
+
+function eligibilityLabel(eligibility) {
+  if (!eligibility || eligibility.eligible == null) return eligibility?.reason || 'Not available';
+  return `${eligibility.eligible ? 'Eligible' : 'Not eligible'}: ${eligibility.reason}`;
+}
+
 export default function AdvisingStudentDetails({ studentId, onBack, onSessionExpired }) {
   const [student, setStudent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const heading = useRef(null);
-  const [showSchedule, setShowSchedule] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
-  const [showPreferences, setShowPreferences] = useState(false);
-  const [showCandidates, setShowCandidates] = useState(false);
-  const [showSlotRequests, setShowSlotRequests] = useState(false);
+  const [showSchedule, setShowSchedule] = useNavigationState(false);
+  const [showHistory, setShowHistory] = useNavigationState(false);
+  const [showPreferences, setShowPreferences] = useNavigationState(false);
+  const [showCandidates, setShowCandidates] = useNavigationState(false);
+  const [showEligibleCourses, setShowEligibleCourses] = useNavigationState(false);
+  const [showSlotRequests, setShowSlotRequests] = useNavigationState(false);
 
   useEffect(() => { heading.current?.focus(); }, [studentId]);
   useEffect(() => {
@@ -53,7 +69,8 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
   if (showSlotRequests) return <SlotChangeReviewPanel studentId={studentId} onBack={() => { setShowSlotRequests(false); setRefresh((value) => value + 1); }} onSessionExpired={onSessionExpired} />;
   if (showHistory) return <AcademicHistoryView endpoint={`/api/academic-history/students/${encodeURIComponent(studentId)}`} backLabel="Back to advising details" onBack={() => setShowHistory(false)} onSessionExpired={onSessionExpired} />;
   if (showPreferences) return <StudentPreferencesPanel studentId={studentId} backLabel="Back to advising details" onBack={() => setShowPreferences(false)} onSessionExpired={onSessionExpired} />;
-  if (showCandidates) return <MandatoryCandidatesPanel studentId={studentId} backLabel="Back to advising details" onBack={() => setShowCandidates(false)} onSessionExpired={onSessionExpired} />;
+  if (showCandidates) return <MandatoryCandidatesPanel studentId={studentId} backLabel="Back to advising details" onBack={() => setShowCandidates(false)} onSessionExpired={onSessionExpired} canRequestRemoval />;
+  if (showEligibleCourses) return <EligibleOtherCoursesPanel studentId={studentId} backLabel="Back to advising details" onBack={() => setShowEligibleCourses(false)} onSessionExpired={onSessionExpired} />;
 
   const schedule = student?.processedSchedule;
   return (
@@ -70,6 +87,7 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
           <button className="text-button" type="button" onClick={() => setShowHistory(true)}>View academic history</button>
           <button className="text-button" type="button" onClick={() => setShowPreferences(true)}>View scheduling preferences</button>
           <button className="text-button" type="button" onClick={() => setShowCandidates(true)}>View mandatory-course candidates</button>
+          <button className="text-button" type="button" onClick={() => setShowEligibleCourses(true)}>View other eligible courses</button>
           <button className="text-button" type="button" onClick={onBack}>Back to results</button>
         </div>
       </div>
@@ -91,7 +109,9 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
             <div><dt>Assigned advisor</dt><dd>{student.assignedAdvisor?.fullName || 'Not assigned'}</dd></div>
             <div><dt>Advisor GUC email</dt><dd>{student.assignedAdvisor?.email || 'Not assigned'}</dd></div>
             <div><dt>Advising reason</dt><dd>{student.advisingReasons?.length ? student.advisingReasons.map((reason) => reason.label).join('; ') : 'Not recorded'}</dd></div>
-            <div><dt>Workflow status</dt><dd>{student.workflowStatus || 'Not available'}</dd></div>
+            <div><dt>Credit-hour allowance</dt><dd>{allowanceLabel(student.creditHourAllowance)}</dd></div>
+            <div><dt>Schedule status</dt><dd>{student.workflowStatus || 'Not available'}</dd></div>
+            <div><dt>Bachelor project eligibility</dt><dd>{eligibilityLabel(student.bachelorProjectEligibility)}</dd></div>
             <div><dt>Blocking step</dt><dd>{student.blockingStep || 'None recorded'}</dd></div>
             <div><dt>Last updated</dt><dd>{dateLabel(student.lastUpdated)}</dd></div>
           </dl>

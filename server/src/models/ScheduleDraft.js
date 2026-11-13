@@ -5,12 +5,18 @@ import User from './User.js';
 // their own workflows; no draft mutation API is exposed by the schedule viewer.
 const courseSchema = User.schema.path('studentProfile.processedSchedule.courses').schema.clone();
 courseSchema.add({ requiredSlotTypes: { type: [String], enum: ['lecture', 'tutorial', 'lab'], default: ['lecture', 'tutorial', 'lab'] } });
+const bachelorProjectSchema = new mongoose.Schema({
+  season: { type: String, enum: ['Winter', 'Spring'], required: true },
+  selectedAt: { type: Date, required: true },
+}, { _id: false });
 const schema = new mongoose.Schema({
   student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   term: { type: mongoose.Schema.Types.ObjectId, ref: 'Term', required: true },
   groupNumber: String,
   courses: { type: [courseSchema], default: [] },
   requiredCourses: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Course' }], default: [] },
+  mandatoryCourseSelectionCompleted: { type: Boolean, default: false },
+  bachelorProject: { type: bachelorProjectSchema, default: null },
   validationIssues: { type: [{ message: String, blocking: { type: Boolean, default: true } }], default: [] },
   validatedAt: { type: Date, default: null },
   validatedFingerprint: { type: String, default: null },
@@ -21,7 +27,7 @@ const schema = new mongoose.Schema({
 }, { timestamps: true, collection: 'schedule_drafts' });
 schema.index({ student: 1, updatedAt: -1 });
 schema.pre('save', function invalidateChangedReview() {
-  if (!this.isNew && ['courses', 'requiredCourses', 'validationIssues', 'term'].some((field) => this.isModified(field))) {
+  if (!this.isNew && ['courses', 'requiredCourses', 'mandatoryCourseSelectionCompleted', 'bachelorProject', 'validationIssues', 'term'].some((field) => this.isModified(field))) {
     this.validatedAt = null; this.validatedFingerprint = null;
     this.readyForStudentReviewAt = null; this.readyForStudentReviewBy = null; this.reviewFingerprint = null;
   }
@@ -30,7 +36,7 @@ schema.pre(['updateOne', 'updateMany', 'findOneAndUpdate'], function invalidateQ
   const update = this.getUpdate() ?? {};
   const paths = Object.keys(update).filter((key) => !key.startsWith('$'))
     .concat(...Object.values(update).filter((value) => value && typeof value === 'object').map((value) => Object.keys(value)));
-  if (paths.some((key) => ['courses', 'requiredCourses', 'validationIssues', 'term'].some((field) => key === field || key.startsWith(`${field}.`)))) {
+  if (paths.some((key) => ['courses', 'requiredCourses', 'mandatoryCourseSelectionCompleted', 'bachelorProject', 'validationIssues', 'term'].some((field) => key === field || key.startsWith(`${field}.`)))) {
     update.$set = { ...update.$set, validatedAt: null, validatedFingerprint: null,
       readyForStudentReviewAt: null, readyForStudentReviewBy: null, reviewFingerprint: null };
     this.setUpdate(update);

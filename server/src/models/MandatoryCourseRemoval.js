@@ -5,11 +5,9 @@ export const MANDATORY_REMOVAL_STATUSES = ['approved', 'revoked'];
 // Requirement 61: the decision that a failed or unattended course is NOT mandatory for one
 // student. The mandatory-course candidates page only reads this collection.
 //
-// Integration contract for the future mandatory-course-removal request workflow: when a
-// removal request is approved, insert a document here with status 'approved', the approver's
-// snapshot and, optionally, the source request in sourceModel/sourceId. When an approval is
-// withdrawn, set its status to 'revoked' (do not delete it); the course is mandatory again.
-// A later approval for the same student and course is a new document.
+// Requirement 69 writes an approved decision here with the Coordinator snapshot and source
+// request. If an approval is later withdrawn, set it to 'revoked' rather than deleting it;
+// the course is then mandatory again, and a later approval is a new document.
 const schema = new mongoose.Schema({
   student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   course: { type: mongoose.Schema.Types.ObjectId, ref: 'Course', required: true },

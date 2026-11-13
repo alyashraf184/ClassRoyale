@@ -1,3 +1,4 @@
+import useNavigationState from '../hooks/useNavigationState.js';
 import { useCallback, useEffect, useState } from 'react';
 import ScheduleGrid from './ScheduleGrid.jsx';
 import './swaps.css';
@@ -13,17 +14,17 @@ async function call(path, options, onSessionExpired) {
 const dateText = (value) => (value ? new Date(value).toLocaleString() : '');
 
 export default function SwapRequestsPage({ onBack, onSessionExpired }) {
-  const [tab, setTab] = useState('request');
+  const [tab, setTab] = useNavigationState('request');
   const [destinations, setDestinations] = useState(null), [eligible, setEligible] = useState([]), [mine, setMine] = useState([]);
-  const [chosen, setChosen] = useState([]), [message, setMessage] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [previewId, setPreviewId] = useState('');
+  const [chosen, setChosen] = useState([]), [message, setMessage] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [loading, setLoading] = useState(true), [previewId, setPreviewId] = useState('');
 
   const load = useCallback(async () => {
-    setError('');
+    setError(''); setLoading(true);
     try {
       const [mineResult, eligibleResult] = await Promise.all([call('/api/swap-requests/mine', {}, onSessionExpired), call('/api/swap-requests/eligible', {}, onSessionExpired)]);
       setMine(mineResult.requests); setEligible(eligibleResult.requests);
       try { setDestinations(await call('/api/student-schedule/me/swap-destinations', {}, onSessionExpired)); } catch { setDestinations({ destinations: [] }); }
-    } catch (failure) { setError(failure.message); }
+    } catch (failure) { setError(failure.message); } finally { setLoading(false); }
   }, [onSessionExpired]);
   useEffect(() => { void load(); }, [load]);
 
@@ -43,7 +44,7 @@ export default function SwapRequestsPage({ onBack, onSessionExpired }) {
     </div>
     {error && <p role="alert">{error}</p>}{message && <p role="status">{message}</p>}
 
-    {tab === 'request' && (!destinations ? <p role="status">Loading…</p> : hasOpen ? <p>You already have an open swap request. Withdraw it from “My swap requests” to submit a new one.</p>
+    {tab === 'request' && (loading ? <p className="page-loading-state" role="status">Loading…</p> : error && !destinations ? null : hasOpen ? <p>You already have an open swap request. Withdraw it from “My swap requests” to submit a new one.</p>
       : !destinations.destinations.length ? <p role="status">No eligible destination groups are available.</p> : <>
         <p>Select every group you would accept. Anyone currently in one of these groups can complete the swap.</p>
         <div className="swap-checks">{destinations.destinations.map((group) => <label key={String(group.id)}>

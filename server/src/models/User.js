@@ -5,6 +5,11 @@ import { isWorkflowStatusAllowed, STUDENT_WORKFLOW_STATUSES } from '../utils/wor
 import { STUDENT_MAJORS } from '../utils/majors.js';
 import { meetingSchema } from './Meeting.js';
 
+const bachelorProjectSchema = new mongoose.Schema({
+  season: { type: String, enum: ['Winter', 'Spring'], required: true },
+  selectedAt: { type: Date, required: true },
+}, { _id: false });
+
 export const USER_ROLES = [
   'normal_student',
   'advising_student',
@@ -112,6 +117,7 @@ const userSchema = new mongoose.Schema(
       templateId: { type: mongoose.Schema.Types.ObjectId, ref: 'StandardScheduleTemplate', default: null },
       term: { type: mongoose.Schema.Types.ObjectId, ref: 'Term', default: null },
       groupNumber: { type: String, default: null },
+      bachelorProject: { type: bachelorProjectSchema, default: null },
       courses: {
         type: [
           {

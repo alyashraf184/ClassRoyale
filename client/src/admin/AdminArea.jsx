@@ -1,3 +1,4 @@
+import useNavigationState from '../hooks/useNavigationState.js';
 import { useState } from 'react';
 import CoursesPage from './CoursesPage.jsx';
 import TermsPage from './TermsPage.jsx';
@@ -7,6 +8,7 @@ import CourseOfferingsPage from './CourseOfferingsPage.jsx';
 import StandardSchedulesPage from './StandardSchedulesPage.jsx';
 import AdvisorsPage from './AdvisorsPage.jsx';
 import WorkflowDashboardPage from './WorkflowDashboardPage.jsx';
+import MandatoryCourseRemovalRequestsPage from './MandatoryCourseRemovalRequestsPage.jsx';
 
 export default function AdminArea({
   userRole,
@@ -44,6 +46,11 @@ export default function AdminArea({
             Component: WorkflowDashboardPage,
           },
           {
+            id: 'mandatory-course-removal-requests',
+            label: 'Removal requests',
+            Component: MandatoryCourseRemovalRequestsPage,
+          },
+          {
             id: 'students',
             label: 'Student directory',
             Component: StudentsPage,
@@ -60,7 +67,7 @@ export default function AdminArea({
           },
         ];
 
-  const [sectionId, setSectionId] = useState('students');
+  const [sectionId, setSectionId] = useNavigationState('students');
 
   const activeSection =
     sections.find((section) => section.id === sectionId) ?? sections[0];

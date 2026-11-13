@@ -90,6 +90,7 @@ test('requirement 55: transcripts per attended academic year', async (t) => {
     }
     async function get(path, auth) {
       const response = await fetch(`${base}/api/academic-history${path}`, { headers: auth ? { Cookie: auth } : {} });
+      assert.equal(response.headers.get('cache-control'), 'no-store');
       return { status: response.status, body: await response.json() };
     }
     const advisorCookie = await cookieFor(advisor);

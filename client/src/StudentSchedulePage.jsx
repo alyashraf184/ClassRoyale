@@ -1,6 +1,9 @@
+import useNavigationState from './hooks/useNavigationState.js';
 import Dropdown from './components/Dropdown.jsx';
 import LoadingState from './components/LoadingState.jsx';
 import { useEffect, useMemo, useState } from 'react';
+import MandatoryCourseSelectionPanel from './academic/MandatoryCourseSelectionPanel.jsx';
+import BachelorProjectPanel from './academic/BachelorProjectPanel.jsx';
 
 const meetingsOf = (slot) => !slot ? [] : slot.meetings?.length ? slot.meetings : [slot];
 
@@ -10,7 +13,7 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [selectedCourseCode, setSelectedCourseCode] = useState('');
+  const [selectedCourseCode, setSelectedCourseCode] = useNavigationState('');
   const [editing, setEditing] = useState(false);
   const [assignments, setAssignments] = useState([]);
   const [saving, setSaving] = useState(false);
@@ -105,7 +108,7 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
 
       <div className="print-header">
         <h1>{data.student.fullName} — {statusLabel}</h1>
-        <p>{data.student.studentId || ''} · {data.student.major || ''} · {data.student.currentSemester || ''}</p>
+        <p>{data.student.studentId || ''} · {data.student.major || ''} · {data.student.currentSemester || ''}{schedule.bachelorProject ? ` · Bachelor project: ${schedule.bachelorProject.season}` : ''}</p>
       </div>
 
       <p className="schedule-status-note">{schedule.status !== "processed" ? "This draft is not final." : "Final processed schedule."}</p>
@@ -119,6 +122,19 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
             onClick={() => saveAction('review-ready', 'POST', {})}>Mark Ready for Student Review</button>
           <button className="schedule-action-button schedule-action-button-secondary" type="button" disabled={saving} onClick={() => setEditing(!editing)}>Edit draft assignments</button>
         </div>}
+        {data.review.canEdit && <MandatoryCourseSelectionPanel
+          studentId={studentId}
+          draftId={data.review.draftId}
+          revision={data.review.revision}
+          onSessionExpired={onSessionExpired}
+          onSaved={load}
+        />}
+        {data.review.canEdit && <BachelorProjectPanel
+          studentId={studentId}
+          revision={data.review.revision}
+          onSessionExpired={onSessionExpired}
+          onSaved={load}
+        />}
         {editing && data.review.canEdit && <form onSubmit={(event) => { event.preventDefault(); saveAction('draft-groups', 'PUT', { courses: assignments }); }}>
           {assignments.map((assignment, index) => {
             const offering = data.review.offerings.find((o) => String(o.course) === assignment.course);
@@ -157,6 +173,7 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
         <div><span>Registered courses</span><strong>{schedule.courses.length}</strong></div>
         <div><span>Total credit hours</span><strong>{totalCredits}</strong></div>
         <div><span>Schedule group</span><strong>{schedule.groupNumber || '—'}</strong></div>
+        {schedule.bachelorProject && <div><span>Bachelor project</span><strong>{schedule.bachelorProject.season}</strong></div>}
       </section>
 
       <section className="weekly-schedule-section weekly-schedule-primary" aria-labelledby="weekly-title">

@@ -1,3 +1,4 @@
+import useNavigationState from '../hooks/useNavigationState.js';
 import { useEffect, useRef, useState } from 'react';
 import TranscriptView from './TranscriptView.jsx';
 import LoadingState from '../components/LoadingState.jsx';
@@ -22,7 +23,7 @@ export default function AcademicHistoryView({ endpoint, onBack, backLabel, onSes
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const heading = useRef(null);
-  const [showTranscripts, setShowTranscripts] = useState(false);
+  const [showTranscripts, setShowTranscripts] = useNavigationState(false);
 
   useEffect(() => { heading.current?.focus(); }, [endpoint]);
   useEffect(() => {

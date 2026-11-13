@@ -1,3 +1,4 @@
+import useNavigationState from '../hooks/useNavigationState.js';
 import Dropdown from '../components/Dropdown.jsx';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Filter } from 'lucide-react';
@@ -25,7 +26,7 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
     workflowStatuses: [], advisingReasons: [], pendingRequestTypes: [],
     accountStatuses: [{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }],
   });
-  const [selectedStudentId, setSelectedStudentId] = useState(null);
+  const [selectedStudentId, setSelectedStudentId] = useNavigationState(null);
   const returnPosition = useRef(null);
   const activeFilterCount = Object.values(filters).filter((values) => values.length > 0).length;
   const hasFilters = activeFilterCount > 0;

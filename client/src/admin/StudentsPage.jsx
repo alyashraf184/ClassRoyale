@@ -1,3 +1,4 @@
+import useNavigationState from '../hooks/useNavigationState.js';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Filter } from 'lucide-react';
@@ -7,6 +8,7 @@ import StudentAdvisorAssignment from './StudentAdvisorAssignment.jsx';
 import AcademicHistoryView from '../academic/AcademicHistoryView.jsx';
 import StudentPreferencesPanel from '../preferences/StudentPreferencesPanel.jsx';
 import MandatoryCandidatesPanel from '../academic/MandatoryCandidatesPanel.jsx';
+import EligibleOtherCoursesPanel from '../academic/EligibleOtherCoursesPanel.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 import { displayBlockingStep, displayWorkflowStatus } from '../utils/workflowDisplay.js';
 
@@ -52,14 +54,15 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
     ],
   });
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [selectedStudent, setSelectedStudent] = useNavigationState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [historyStudentId, setHistoryStudentId] = useState(null);
-  const [preferencesStudentId, setPreferencesStudentId] = useState(null);
-  const [candidatesStudentId, setCandidatesStudentId] = useState(null);
-  const [scheduleStudentId, setScheduleStudentId] = useState(null);
-  const [slotRequestStudentId, setSlotRequestStudentId] = useState(null);
+  const [historyStudentId, setHistoryStudentId] = useNavigationState(null);
+  const [preferencesStudentId, setPreferencesStudentId] = useNavigationState(null);
+  const [candidatesStudentId, setCandidatesStudentId] = useNavigationState(null);
+  const [eligibleCoursesStudentId, setEligibleCoursesStudentId] = useNavigationState(null);
+  const [scheduleStudentId, setScheduleStudentId] = useNavigationState(null);
+  const [slotRequestStudentId, setSlotRequestStudentId] = useNavigationState(null);
   const [openingStudentId, setOpeningStudentId] = useState(null);
   const [updatingAccountStudentId, setUpdatingAccountStudentId] = useState(null);
   const [accountStatusMessage, setAccountStatusMessage] = useState('');
@@ -254,6 +257,19 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
     );
   }
 
+  if (eligibleCoursesStudentId && userRole === 'coordinator') {
+    return (
+      <section className="student-directory">
+        <EligibleOtherCoursesPanel
+          studentId={eligibleCoursesStudentId}
+          backLabel="Back to student directory"
+          onBack={() => setEligibleCoursesStudentId(null)}
+          onSessionExpired={onSessionExpired}
+        />
+      </section>
+    );
+  }
+
   if (preferencesStudentId && userRole === 'coordinator') {
     return (
       <section className="student-directory">
@@ -308,6 +324,28 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
             {selectedStudent.role === 'advising_student' && (
               <>
                 <div>
+                  <dt>Advising reason</dt>
+                  <dd>{selectedStudent.advisingReasons?.length
+                    ? selectedStudent.advisingReasons.map((reason) => reason.label).join('; ')
+                    : 'Not recorded'}</dd>
+                </div>
+                <div>
+                  <dt>Credit-hour allowance</dt>
+                  <dd>{selectedStudent.creditHourAllowance?.allowedHours == null
+                    ? selectedStudent.creditHourAllowance?.standardHours == null
+                      ? 'Not available for this semester'
+                      : `Standard ${selectedStudent.creditHourAllowance.standardHours} hours; GPA unavailable`
+                    : `${selectedStudent.creditHourAllowance.allowedHours} hours (standard ${selectedStudent.creditHourAllowance.standardHours}${selectedStudent.creditHourAllowance.isProbation
+                      ? '; probation, no increase permitted'
+                      : ''})`}</dd>
+                </div>
+                <div>
+                  <dt>Bachelor project eligibility</dt>
+                  <dd>{selectedStudent.bachelorProjectEligibility?.eligible == null
+                    ? selectedStudent.bachelorProjectEligibility?.reason || 'Not available'
+                    : `${selectedStudent.bachelorProjectEligibility.eligible ? 'Eligible' : 'Not eligible'}: ${selectedStudent.bachelorProjectEligibility.reason}`}</dd>
+                </div>
+                <div>
                   <dt>Advisor name</dt>
                   <dd>{selectedStudent.assignedAdvisor?.fullName || 'Not assigned'}</dd>
                 </div>
@@ -323,7 +361,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
                 )}
               </>
             )}
-            <div><dt>Workflow status</dt><dd>{selectedStudent.workflowStatus || '-'}</dd></div>
+            <div><dt>Schedule status</dt><dd>{selectedStudent.workflowStatus || '-'}</dd></div>
             <div><dt>Blocking step</dt><dd>{selectedStudent.blockingStep || '-'}</dd></div>
             <div><dt>Last updated</dt><dd>{formatLastUpdated(selectedStudent.lastUpdated)}</dd></div>
             <div><dt>Account status</dt><dd>{selectedStudent.isActive ? 'Active' : 'Inactive'}</dd></div>
@@ -378,6 +416,9 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
               </button>
               <button className="admin-secondary-button" type="button" onClick={() => setCandidatesStudentId(selectedStudent.id)}>
                 View mandatory-course candidates
+              </button>
+              <button className="admin-secondary-button" type="button" onClick={() => setEligibleCoursesStudentId(selectedStudent.id)}>
+                View other eligible courses
               </button>
             </div>
           )}
