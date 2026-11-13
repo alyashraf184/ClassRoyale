@@ -27,13 +27,19 @@ function statusClass(status) {
   return 'staff-status';
 }
 
+const EMPTY_FILTERS = { advisorId: '', status: '', from: '', to: '' };
+const REQUEST_STATUSES = ['pending', 'approved', 'rejected', 'withdrawn'];
+
 export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired }) {
   const [requests, setRequests] = useState([]);
+  const [advisors, setAdvisors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
+  const [filterInputs, setFilterInputs] = useState(EMPTY_FILTERS);
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
 
   useEffect(() => {
     let active = true;
@@ -41,7 +47,11 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
       setLoading(true);
       setError('');
       try {
-        const query = search ? `?${new URLSearchParams({ search })}` : '';
+        const params = new URLSearchParams();
+        if (search) params.set('search', search);
+        for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+        const queryString = params.toString();
+        const query = queryString ? `?${queryString}` : '';
         const response = await fetch(`/api/mandatory-course-removal-requests${query}`, { credentials: 'include' });
         const result = await response.json();
         if (response.status === 401) {
@@ -49,7 +59,10 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
           return;
         }
         if (!response.ok) throw new Error(result.error || 'Unable to load removal requests.');
-        if (active) setRequests(result.requests);
+        if (active) {
+          setRequests(result.requests);
+          setAdvisors(result.advisors);
+        }
       } catch (failure) {
         if (active) setError(failure.message || 'Unable to load mandatory-course removal requests.');
       } finally {
@@ -58,7 +71,9 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
     }
     loadRequests();
     return () => { active = false; };
-  }, [refresh, search, onSessionExpired]);
+  }, [refresh, search, filters, onSessionExpired]);
+
+  const hasActiveFilters = Boolean(search || Object.values(filters).some(Boolean));
 
   return (
     <section className="mandatory-removal-requests" aria-labelledby="mandatory-removal-requests-title">
@@ -69,24 +84,46 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
         </div>
         <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
       </div>
-      <p className="workflow-dashboard-intro">Search by student ID, course code, Advisor name or Advisor GUC email. Pending requests have not changed the student's mandatory courses.</p>
+      <p className="workflow-dashboard-intro">Search by student ID, course code, Advisor name or Advisor GUC email. Filter by Advisor, status or inclusive submission-date range. Pending requests have not changed the student's mandatory courses.</p>
       <form className="mandatory-removal-search" onSubmit={(event) => {
         event.preventDefault();
         setSearch(searchInput.trim());
+        setFilters(filterInputs);
       }}>
-        <label htmlFor="mandatory-removal-search">Search requests</label>
-        <input
-          id="mandatory-removal-search"
-          type="search"
-          maxLength={254}
-          value={searchInput}
-          onChange={(event) => setSearchInput(event.target.value)}
-        />
-        <button className="text-button" type="submit" disabled={loading}>Search</button>
-        {search && <button className="text-button" type="button" disabled={loading} onClick={() => {
+        <label htmlFor="mandatory-removal-search">Search requests
+          <input
+            id="mandatory-removal-search"
+            type="search"
+            maxLength={254}
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+          />
+        </label>
+        <label htmlFor="mandatory-removal-advisor">Advisor
+          <select id="mandatory-removal-advisor" value={filterInputs.advisorId} onChange={(event) => setFilterInputs((current) => ({ ...current, advisorId: event.target.value }))}>
+            <option value="">All Advisors</option>
+            {advisors.map((advisor) => <option key={advisor.id} value={advisor.id}>{advisor.fullName}</option>)}
+          </select>
+        </label>
+        <label htmlFor="mandatory-removal-status">Status
+          <select id="mandatory-removal-status" value={filterInputs.status} onChange={(event) => setFilterInputs((current) => ({ ...current, status: event.target.value }))}>
+            <option value="">All statuses</option>
+            {REQUEST_STATUSES.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}
+          </select>
+        </label>
+        <label htmlFor="mandatory-removal-from">Submitted from
+          <input id="mandatory-removal-from" type="date" value={filterInputs.from} onChange={(event) => setFilterInputs((current) => ({ ...current, from: event.target.value }))} />
+        </label>
+        <label htmlFor="mandatory-removal-to">Submitted through
+          <input id="mandatory-removal-to" type="date" value={filterInputs.to} onChange={(event) => setFilterInputs((current) => ({ ...current, to: event.target.value }))} />
+        </label>
+        <button className="text-button" type="submit" disabled={loading}>Apply</button>
+        {hasActiveFilters && <button className="text-button" type="button" disabled={loading} onClick={() => {
           setSearchInput('');
           setSearch('');
-        }}>Clear search</button>}
+          setFilterInputs(EMPTY_FILTERS);
+          setFilters(EMPTY_FILTERS);
+        }}>Clear filters</button>}
       </form>
       {loading && <LoadingState label="Loading mandatory-course removal requests" />}
       {error && <div className="form-error" role="alert">

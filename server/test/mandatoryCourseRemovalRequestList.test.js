@@ -51,7 +51,7 @@ test('requirements 65–66: Coordinator removal-request list and search', async 
         course: secondCourse._id, courseCode: secondCourse.code, courseName: secondCourse.name,
         requestedBy: { user: secondAdvisor._id, fullName: secondAdvisor.fullName, email: secondAdvisor.email },
         reasonType: 'completed_hours', reason: 'Completed more than 157 credit hours.',
-        status: 'approved', createdAt: new Date(submittedAt.getTime() - 1000),
+        status: 'approved', createdAt: new Date('2026-01-14T10:00:00.000Z'),
       },
     ]);
 
@@ -66,8 +66,12 @@ test('requirements 65–66: Coordinator removal-request list and search', async 
       const response = await fetch(`${base}/test-session/${user._id}`, { method: 'POST' });
       return response.headers.get('set-cookie').split(';')[0];
     }
-    async function list(auth, search = '') {
-      const query = search ? `?${new URLSearchParams({ search })}` : '';
+    async function list(auth, search = '', filters = {}) {
+      const params = new URLSearchParams();
+      if (search) params.set('search', search);
+      for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+      const queryString = params.toString();
+      const query = queryString ? `?${queryString}` : '';
       const response = await fetch(`${base}/api/mandatory-course-removal-requests${query}`, {
         headers: auth ? { Cookie: auth } : {},
       });
@@ -81,6 +85,7 @@ test('requirements 65–66: Coordinator removal-request list and search', async 
     assert.equal(response.status, 200);
     assert.equal(response.body.requests.length, 2);
     assert.deepEqual(response.body.requests.map((request) => request.status), ['pending', 'approved']);
+    assert.deepEqual(response.body.advisors.map((item) => item.fullName), ['List Advisor', 'Second Advisor']);
     const first = response.body.requests[0];
     assert.deepEqual(first, {
       id: first.id,
@@ -110,6 +115,23 @@ test('requirements 65–66: Coordinator removal-request list and search', async 
         assert.equal(result.body.requests.length, expectedCount, `search term: ${term}`);
       }
       assert.equal((await list(await cookieFor(coordinator), 'x'.repeat(255))).status, 400);
+    });
+    await t.test('requirement 67: Advisor, status and inclusive submission-date filters combine', async () => {
+      const auth = await cookieFor(coordinator);
+      const advisorOnly = await list(auth, '', { advisorId: String(advisor._id) });
+      assert.deepEqual(advisorOnly.body.requests.map((request) => request.status), ['pending']);
+      const statusOnly = await list(auth, '', { status: 'approved' });
+      assert.deepEqual(statusOnly.body.requests.map((request) => request.status), ['approved']);
+      const dateOnly = await list(auth, '', { from: '2026-01-15', to: '2026-01-15' });
+      assert.deepEqual(dateOnly.body.requests.map((request) => request.status), ['pending']);
+      const combined = await list(auth, 'second', {
+        advisorId: String(secondAdvisor._id), status: 'approved', from: '2026-01-14', to: '2026-01-14',
+      });
+      assert.deepEqual(combined.body.requests.map((request) => request.status), ['approved']);
+      assert.equal((await list(auth, '', { status: 'unknown' })).status, 400);
+      assert.equal((await list(auth, '', { advisorId: 'invalid' })).status, 400);
+      assert.equal((await list(auth, '', { from: '2026-02-31' })).status, 400);
+      assert.equal((await list(auth, '', { from: '2026-01-15', to: '2026-01-14' })).status, 400);
     });
   } finally {
     if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

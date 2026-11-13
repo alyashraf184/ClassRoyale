@@ -112,21 +112,45 @@ export async function getMandatoryCourseRemovalRequestOptions(studentId) {
   return loadOptions(studentId);
 }
 
-export async function listMandatoryCourseRemovalRequests(searchText = '') {
-  const search = searchText.trim();
+export async function listMandatoryCourseRemovalRequests({
+  search = '', advisorId = '', status = '', from = null, to = null,
+} = {}) {
+  search = search.trim();
   const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const filter = search ? {
+  const conditions = [];
+  if (search) conditions.push({
     $or: [
       { studentId: new RegExp(escapedSearch, 'i') },
       { courseCode: new RegExp(escapedSearch, 'i') },
       { 'requestedBy.fullName': new RegExp(escapedSearch, 'i') },
       { 'requestedBy.email': new RegExp(escapedSearch, 'i') },
     ],
-  } : {};
-  const requests = await MandatoryCourseRemovalRequest.find(filter)
+  });
+  if (advisorId) conditions.push({ 'requestedBy.user': advisorId });
+  if (status) conditions.push({ status });
+  if (from || to) {
+    const submittedAt = {};
+    if (from) submittedAt.$gte = from;
+    if (to) {
+      const exclusiveEnd = new Date(to);
+      exclusiveEnd.setUTCDate(exclusiveEnd.getUTCDate() + 1);
+      submittedAt.$lt = exclusiveEnd;
+    }
+    conditions.push({ createdAt: submittedAt });
+  }
+  const filter = conditions.length > 1 ? { $and: conditions } : conditions[0] ?? {};
+  const [requests, advisorRecords] = await Promise.all([
+    MandatoryCourseRemovalRequest.find(filter)
     .select('studentId studentName courseCode courseName requestedBy.fullName reasonType status createdAt')
     .sort({ createdAt: -1, _id: -1 })
-    .lean();
+    .lean(),
+    MandatoryCourseRemovalRequest.aggregate([
+      { $sort: { createdAt: -1, _id: -1 } },
+      { $group: { _id: '$requestedBy.user', fullName: { $first: '$requestedBy.fullName' } } },
+      { $sort: { fullName: 1, _id: 1 } },
+    ]),
+  ]);
+  const advisors = advisorRecords.map((record) => ({ id: String(record._id), fullName: record.fullName }));
   return {
     requests: requests.map((request) => ({
       id: String(request._id),
@@ -139,6 +163,7 @@ export async function listMandatoryCourseRemovalRequests(searchText = '') {
       status: request.status,
       submittedAt: request.createdAt,
     })),
+    advisors,
   };
 }
 
