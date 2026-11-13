@@ -1,3 +1,4 @@
+import useNavigationState from '../hooks/useNavigationState.js';
 import { useEffect, useState } from 'react';
 import LoadingState from '../components/LoadingState.jsx';
 
@@ -40,7 +41,7 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
   const [search, setSearch] = useState('');
   const [filterInputs, setFilterInputs] = useState(EMPTY_FILTERS);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
-  const [selectedRequestId, setSelectedRequestId] = useState('');
+  const [selectedRequestId, setSelectedRequestId] = useNavigationState('');
   const [requestDetails, setRequestDetails] = useState(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState('');

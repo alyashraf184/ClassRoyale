@@ -1,0 +1,34 @@
+/* One persistent snapshot region keeps the background and navigation stationary. */
+.portal-view { view-transition-name: portal-content; }
+::view-transition-group(portal-content) { animation-duration: 260ms; animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+::view-transition-old(portal-content) { animation: portal-exit 140ms ease-out both; }
+::view-transition-new(portal-content) { animation: portal-enter 260ms cubic-bezier(.22, 1, .36, 1) both; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition { pointer-events: none; }
+@keyframes portal-enter {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes portal-exit {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+/* Mount transitions also cover fetched content and browsers without snapshots. */
+.page-shell :is(.admin-section, .advising-students-page, .student-directory-detail,
+  .offering-detail-panel, .login-panel, .student-schedule-page, .home-overview,
+  .profile-page, .notifications-page, .wallet-page, .swap-card, [role='tabpanel']) {
+  animation: portal-enter 240ms cubic-bezier(.22, 1, .36, 1);
+}
+.page-shell :is(button, a, summary) {
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.page-shell :is(.account-dropdown, .notification-dropdown) {
+  animation: portal-enter 160ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-shell *, .page-shell *::before, .page-shell *::after { animation: none !important; transition: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+@media print {
+  .page-shell * { animation: none !important; }
+}

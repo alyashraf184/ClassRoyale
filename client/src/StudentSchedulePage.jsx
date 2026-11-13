@@ -1,3 +1,4 @@
+import useNavigationState from './hooks/useNavigationState.js';
 import Dropdown from './components/Dropdown.jsx';
 import LoadingState from './components/LoadingState.jsx';
 import { useEffect, useMemo, useState } from 'react';
@@ -12,7 +13,7 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [selectedCourseCode, setSelectedCourseCode] = useState('');
+  const [selectedCourseCode, setSelectedCourseCode] = useNavigationState('');
   const [editing, setEditing] = useState(false);
   const [assignments, setAssignments] = useState([]);
   const [saving, setSaving] = useState(false);

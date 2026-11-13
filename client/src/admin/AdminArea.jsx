@@ -1,3 +1,4 @@
+import useNavigationState from '../hooks/useNavigationState.js';
 import { useState } from 'react';
 import CoursesPage from './CoursesPage.jsx';
 import TermsPage from './TermsPage.jsx';
@@ -66,7 +67,7 @@ export default function AdminArea({
           },
         ];
 
-  const [sectionId, setSectionId] = useState('students');
+  const [sectionId, setSectionId] = useNavigationState('students');
 
   const activeSection =
     sections.find((section) => section.id === sectionId) ?? sections[0];

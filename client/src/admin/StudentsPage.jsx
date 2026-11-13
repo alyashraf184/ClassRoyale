@@ -1,3 +1,4 @@
+import useNavigationState from '../hooks/useNavigationState.js';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Filter } from 'lucide-react';
@@ -53,15 +54,15 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
     ],
   });
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [selectedStudent, setSelectedStudent] = useNavigationState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [historyStudentId, setHistoryStudentId] = useState(null);
-  const [preferencesStudentId, setPreferencesStudentId] = useState(null);
-  const [candidatesStudentId, setCandidatesStudentId] = useState(null);
-  const [eligibleCoursesStudentId, setEligibleCoursesStudentId] = useState(null);
-  const [scheduleStudentId, setScheduleStudentId] = useState(null);
-  const [slotRequestStudentId, setSlotRequestStudentId] = useState(null);
+  const [historyStudentId, setHistoryStudentId] = useNavigationState(null);
+  const [preferencesStudentId, setPreferencesStudentId] = useNavigationState(null);
+  const [candidatesStudentId, setCandidatesStudentId] = useNavigationState(null);
+  const [eligibleCoursesStudentId, setEligibleCoursesStudentId] = useNavigationState(null);
+  const [scheduleStudentId, setScheduleStudentId] = useNavigationState(null);
+  const [slotRequestStudentId, setSlotRequestStudentId] = useNavigationState(null);
   const [openingStudentId, setOpeningStudentId] = useState(null);
   const [updatingAccountStudentId, setUpdatingAccountStudentId] = useState(null);
   const [accountStatusMessage, setAccountStatusMessage] = useState('');

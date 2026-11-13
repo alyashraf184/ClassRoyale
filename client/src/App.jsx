@@ -1,3 +1,4 @@
+import useNavigationState from './hooks/useNavigationState.js';
 import { useEffect, useRef, useState } from 'react';
 import { Bell, BookOpen, CalendarDays, ClipboardList, CreditCard, FileClock, History, LayoutDashboard, Settings, Users } from 'lucide-react';
 import AdminArea from './admin/AdminArea.jsx';
@@ -188,7 +189,7 @@ function HomeOverview({ user, profile, unreadCount, onNavigate }) {
 export default function App() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [authView, setAuthView] = useState('login');
+  const [authView, setAuthView] = useNavigationState('login');
 
   const [resetEmail, setResetEmail] = useState('');
   const [resetCode, setResetCode] = useState('');
@@ -199,7 +200,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
 
-  const [currentView, setCurrentView] = useState('home');
+  const [currentView, setCurrentView] = useNavigationState('home');
 
   const [errorMessage, setErrorMessage] = useState('');
   const [profileError, setProfileError] = useState('');

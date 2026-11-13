@@ -1,3 +1,4 @@
+import useNavigationState from '../hooks/useNavigationState.js';
 import { useCallback, useEffect, useState } from 'react';
 import ScheduleGrid from './ScheduleGrid.jsx';
 import './swaps.css';
@@ -13,7 +14,7 @@ async function call(path, options, onSessionExpired) {
 const dateText = (value) => (value ? new Date(value).toLocaleString() : '');
 
 export default function SwapRequestsPage({ onBack, onSessionExpired }) {
-  const [tab, setTab] = useState('request');
+  const [tab, setTab] = useNavigationState('request');
   const [destinations, setDestinations] = useState(null), [eligible, setEligible] = useState([]), [mine, setMine] = useState([]);
   const [chosen, setChosen] = useState([]), [message, setMessage] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [previewId, setPreviewId] = useState('');
 

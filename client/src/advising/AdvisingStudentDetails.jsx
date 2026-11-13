@@ -1,3 +1,4 @@
+import useNavigationState from '../hooks/useNavigationState.js';
 import StudentSchedulePage from '../StudentSchedulePage.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 import { useEffect, useRef, useState } from 'react';
@@ -35,12 +36,12 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const heading = useRef(null);
-  const [showSchedule, setShowSchedule] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
-  const [showPreferences, setShowPreferences] = useState(false);
-  const [showCandidates, setShowCandidates] = useState(false);
-  const [showEligibleCourses, setShowEligibleCourses] = useState(false);
-  const [showSlotRequests, setShowSlotRequests] = useState(false);
+  const [showSchedule, setShowSchedule] = useNavigationState(false);
+  const [showHistory, setShowHistory] = useNavigationState(false);
+  const [showPreferences, setShowPreferences] = useNavigationState(false);
+  const [showCandidates, setShowCandidates] = useNavigationState(false);
+  const [showEligibleCourses, setShowEligibleCourses] = useNavigationState(false);
+  const [showSlotRequests, setShowSlotRequests] = useNavigationState(false);
 
   useEffect(() => { heading.current?.focus(); }, [studentId]);
   useEffect(() => {

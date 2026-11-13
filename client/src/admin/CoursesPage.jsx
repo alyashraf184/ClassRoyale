@@ -1,3 +1,4 @@
+import useNavigationState from '../hooks/useNavigationState.js';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
 import CourseImport from './CourseImport.jsx';
@@ -32,7 +33,7 @@ export default function CoursesPage({ onSessionExpired }) {
   const [detail, setDetail] = useState(null);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const [detailError, setDetailError] = useState('');
-  const [isViewing, setIsViewing] = useState(false);
+  const [isViewing, setIsViewing] = useNavigationState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [editingCourse, setEditingCourse] = useState(null);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
