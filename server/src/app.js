@@ -1,3 +1,4 @@
+
 import cors from 'cors';
 import express from 'express';
 import MongoStore from 'connect-mongo';
@@ -30,6 +31,9 @@ import swapDestinationRoutes from './routes/swapDestinationRoutes.js';
 import swapRequestRoutes from './routes/swapRequestRoutes.js';
 import slotChangeRoutes from './routes/slotChangeRoutes.js';
 
+// Requirement 123: Schedule processing and reopening history.
+import scheduleActivityHistoryRoutes from './routes/scheduleActivityHistoryRoutes.js';
+
 const app = express();
 
 if (!process.env.MONGODB_URI) {
@@ -44,7 +48,9 @@ app.use(cors({
   origin: process.env.CLIENT_ORIGIN ?? 'http://localhost:5173',
   credentials: true,
 }));
+
 app.use(express.json());
+
 app.use(session({
   name: 'classroyale.sid',
   secret: process.env.SESSION_SECRET,
@@ -95,4 +101,8 @@ app.use('/api/mandatory-course-removal-requests', mandatoryCourseRemovalRequestR
 app.use('/api/exit-exam-requests', exitExamRequestRoutes);
 app.use('/api/graduation-plans', graduationPlanRoutes);
 app.use('/api/wallet', walletRoutes);
+
+// Requirement 123: History API for Coordinator and Administrator.
+app.use('/api/schedule-activity-history', scheduleActivityHistoryRoutes);
+
 export default app;
