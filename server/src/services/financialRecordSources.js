@@ -7,6 +7,15 @@
 //
 // P7 only reads these collections (raw driver, no models registered here) and never writes.
 
+// The Person 6 collection names P7 expects, in ONE place: if P6 names them differently,
+// change them here. Missing collections are reported as meta.sourcesMissing (see
+// financialRecordSourceCheck.js) instead of silently looking like "no records".
+export const P6_COLLECTIONS = {
+  payments: 'extra_hours_payments',
+  deferredCharges: 'extra_hours_deferred_charges',
+  requests: 'extra_hours_requests',
+};
+
 export const SETTLEMENT_OPTIONS = {
   pay_now: 'Paid now',
   defer_to_next_installment: 'Deferred to next installment',
@@ -14,10 +23,17 @@ export const SETTLEMENT_OPTIONS = {
 
 export const REFERENCE_TYPES = ['transaction', 'deferred'];
 
+// Requirement 100: the status values each source can hold (ASSUMED, see P6_CONTRACT.md).
+// A status filter must be one of these; it also rules out sources that never hold it.
+export const FINANCIAL_RECORD_STATUSES = {
+  payment: ['paid'],
+  deferred_charge: ['pending'],
+};
+
 export const FINANCIAL_RECORD_SOURCES = [
   {
     key: 'payment',
-    collection: 'extra_hours_payments',
+    collection: P6_COLLECTIONS.payments,
     settlementOption: 'pay_now',
     referenceType: 'transaction',
     fields: {
@@ -31,7 +47,7 @@ export const FINANCIAL_RECORD_SOURCES = [
   },
   {
     key: 'deferred_charge',
-    collection: 'extra_hours_deferred_charges',
+    collection: P6_COLLECTIONS.deferredCharges,
     settlementOption: 'defer_to_next_installment',
     referenceType: 'deferred',
     fields: {
@@ -47,7 +63,7 @@ export const FINANCIAL_RECORD_SOURCES = [
 
 // Requirement 101: the extra-hours request a charge belongs to (ASSUMED — see the contract).
 export const FINANCIAL_RECORD_REQUEST_SOURCE = {
-  collection: 'extra_hours_requests',
+  collection: P6_COLLECTIONS.requests,
   fields: {
     hoursRequested: 'requestedHours',
     status: 'status',

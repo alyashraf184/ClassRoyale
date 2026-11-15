@@ -5,10 +5,10 @@ import test from 'node:test';
 import express from 'express';
 import session from 'express-session';
 import mongoose from 'mongoose';
-import { connectToTestDatabase, dropTestDatabase } from './mongoTestDatabase.js';
+import { connectP7TestDatabase, dropP7TestDatabase, newP7TestDatabaseName } from './p7TestDatabase.js';
 import User from '../src/models/User.js';
 import AdvisorMembership from '../src/models/AdvisorMembership.js';
-import activityHistorySearchRouter from '../src/routes/activityHistorySearchRoutes.js';
+import activityHistorySearchRouter, { EXPORT_RATE_LIMIT, historyExportRateLimitStore } from '../src/routes/activityHistorySearchRoutes.js';
 import {
   ActivityHistoryError, buildActivityHistoryQuery, DEFAULT_ACTIVITY_HISTORY_PAGE_SIZE,
   MAX_ACTIVITY_HISTORY_PAGE_SIZE, MAX_ACTIVITY_HISTORY_SEARCH_LENGTH,
@@ -55,7 +55,12 @@ test('requirement 125: the activity history query is built safely', async (t) =>
     const pattern = conditionOf({ q: 'Test.Advisor@', field: 'staffEmail' }).staffEmail;
     assert.ok(pattern.test('test.advisor@guc.edu.eg'));
     assert.ok(!pattern.test('other.test.advisor@guc.edu.eg'), 'not a contains match');
-    assert.ok(conditionOf({ q: 'test.advisor@guc.edu.eg', field: 'staffEmail' }).staffEmail.test('TEST.ADVISOR@GUC.EDU.EG'));
+    // Stored emails are lowercase: the input is lowercased and the regex is case-sensitive and
+    // anchored, so an index on staffEmail can be used.
+    const exact = conditionOf({ q: 'Test.Advisor@GUC.edu.eg', field: 'staffEmail' }).staffEmail;
+    assert.equal(exact.flags, '', 'case-sensitive');
+    assert.equal(exact.source, '^test\\.advisor@guc\\.edu\\.eg');
+    assert.ok(exact.test('test.advisor@guc.edu.eg'), 'the whole address');
     assert.ok(!conditionOf({ q: 'a.b', field: 'staffEmail' }).staffEmail.test('axb@guc.edu.eg'), 'dots are literal');
   });
 
@@ -87,10 +92,10 @@ test('requirement 125: the activity history query is built safely', async (t) =>
 });
 
 test('requirement 125: Coordinators and Administrators search the schedule activity history', async (t) => {
-  const databaseName = `bt_${randomUUID().replaceAll('-', '')}`;
+  const databaseName = newP7TestDatabaseName();
   let server;
   try {
-    await connectToTestDatabase(databaseName);
+    await connectP7TestDatabase(databaseName);
     await Promise.all([User.init(), AdvisorMembership.init()]);
     const create = (name, role, extra = {}) => User.create({
       fullName: name, email: `${name.toLowerCase().replaceAll(' ', '.')}@guc.edu.eg`, passwordHash: 'private', role, ...extra,
@@ -118,6 +123,8 @@ test('requirement 125: Coordinators and Administrators search the schedule activ
       return { status: response.status, body: await response.json() };
     }
     const coordinatorCookie = await cookieFor(coordinator);
+    // Every case starts with a fresh export count (the limit is checked in its own test).
+    t.beforeEach(() => historyExportRateLimitStore.resetAll());
 
     await t.test('only Coordinators and Administrators may search', async () => {
       assert.equal((await search('')).status, 401);
@@ -184,7 +191,8 @@ test('requirement 125: Coordinators and Administrators search the schedule activ
     await t.test('requirement 126: the displayed search is exported as CSV', async () => {
       const exportCsv = async (query = '', auth = coordinatorCookie) => {
         const response = await fetch(`${base}/api/activity-history-search/export${query}`, { headers: auth ? { Cookie: auth } : {} });
-        return { response, text: await response.text() };
+        // response.text() strips a leading BOM; decode the raw bytes and keep it.
+        return { response, text: new TextDecoder('utf-8', { ignoreBOM: true }).decode(await response.arrayBuffer()) };
       };
 
       const { response, text } = await exportCsv('?field=staffName&q=mona&page=2&limit=1');
@@ -235,6 +243,34 @@ test('requirement 125: Coordinators and Administrators search the schedule activ
       await collection.deleteMany({ studentId: '99-00000' });
     });
 
+    await t.test('requirement 126: exports ignore page and limit; the list still validates them', async () => {
+      const exported = await fetch(`${base}/api/activity-history-search/export?page=0&limit=abc`, { headers: { Cookie: coordinatorCookie } });
+      assert.equal(exported.status, 200);
+      const whole = await fetch(`${base}/api/activity-history-search/export`, { headers: { Cookie: coordinatorCookie } });
+      assert.ok(Buffer.from(await exported.arrayBuffer()).equals(Buffer.from(await whole.arrayBuffer())), 'same file as without paging');
+      assert.equal((await search('?page=0', coordinatorCookie)).status, 400);
+      assert.equal((await search('?limit=abc', coordinatorCookie)).status, 400);
+    });
+
+    await t.test('requirement 126: exports are limited per user; the list is not', async () => {
+      const exportAs = (cookie) => fetch(`${base}/api/activity-history-search/export`, { headers: { Cookie: cookie } });
+      for (let attempt = 1; attempt <= EXPORT_RATE_LIMIT; attempt += 1) {
+        const response = await exportAs(coordinatorCookie);
+        assert.equal(response.status, 200, `export ${attempt}`);
+        await response.arrayBuffer();
+      }
+      const limited = await exportAs(coordinatorCookie);
+      assert.equal(limited.status, 429);
+      assert.match((await limited.json()).error, /at most 10 times a minute/);
+      assert.ok(Number(limited.headers.get('retry-after')) > 0, 'says how long to wait');
+      const otherUser = await exportAs(await cookieFor(admin));
+      assert.equal(otherUser.status, 200, 'counted per user');
+      await otherUser.arrayBuffer();
+      for (let attempt = 0; attempt < EXPORT_RATE_LIMIT + 2; attempt += 1) {
+        assert.equal((await search('', coordinatorCookie)).status, 200, 'the list is not rate-limited');
+      }
+    });
+
     await t.test('bad parameters are refused with 400 and nothing is written', async () => {
       for (const query of ['?page=0', '?limit=abc', '?field=reason&q=x', '?q=a&q=b']) {
         assert.equal((await search(query, coordinatorCookie)).status, 400, query);
@@ -245,6 +281,6 @@ test('requirement 125: Coordinators and Administrators search the schedule activ
     });
   } finally {
     if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-    await dropTestDatabase(databaseName);
+    await dropP7TestDatabase(databaseName);
   }
 });

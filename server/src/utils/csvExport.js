@@ -7,12 +7,16 @@
 // opens it as UTF-8 (Arabic names stay readable). Values are made safe in two ways:
 //   - quoting: a field containing a comma, quote, CR or LF, or starting/ending with a
 //     space, is wrapped in quotes and its quotes are doubled;
-//   - CSV injection: text that a spreadsheet would run as a formula (starting with
-//     = + - @, or a tab or carriage return) gets a leading single quote, so it is shown
-//     as text. Real numbers are left as numbers, so -5 stays -5.
+//   - CSV injection: text that a spreadsheet would run as a formula gets a leading single
+//     quote, so it is shown as text. That is text whose first non-whitespace character is
+//     = + - @ (spreadsheets skip leading spaces, so " =1+1" counts), and text starting with
+//     a tab or carriage return. Real numbers are left as numbers (-5 stays -5), and so is
+//     text that is just a plain negative number ("-5", "-0.50"): it cannot run anything
+//     and spreadsheets read it as a number.
 
 export const CSV_BOM = '﻿';
-const FORMULA_START = /^[=+\-@\t\r]/;
+const FORMULA_START = /^\s*[=+\-@]|^[\t\r]/;
+const PLAIN_NEGATIVE_NUMBER = /^-\d+(\.\d+)?$/;
 const NEEDS_QUOTES = /[",\r\n]|^\s|\s$/;
 
 function cellText(value) {
@@ -21,7 +25,7 @@ function cellText(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? String(value) : '';
   if (typeof value === 'boolean') return value ? 'true' : 'false';
   const text = String(value);
-  return FORMULA_START.test(text) ? `'${text}` : text;
+  return FORMULA_START.test(text) && !PLAIN_NEGATIVE_NUMBER.test(text) ? `'${text}` : text;
 }
 
 export function csvCell(value) {
@@ -34,6 +38,19 @@ export function toCsv(rows, columns) {
   const lines = [columns.map((column) => csvCell(column.header)).join(',')];
   for (const row of rows) lines.push(columns.map((column) => csvCell(column.value(row))).join(','));
   return `${CSV_BOM}${lines.join('\r\n')}\r\n`;
+}
+
+// Streaming (req 127): the same text as toCsv, one piece at a time, so large exports never
+// have to be held in memory. csvHeader(columns) followed by csvRow(row, columns) for each
+// row is exactly toCsv(rows, columns): the BOM, the header line, then one CRLF-terminated
+// line per row.
+export function csvHeader(columns) {
+  if (!Array.isArray(columns) || !columns.length) throw new Error('At least one CSV column is required.');
+  return `${CSV_BOM}${columns.map((column) => csvCell(column.header)).join(',')}\r\n`;
+}
+
+export function csvRow(row, columns) {
+  return `${columns.map((column) => csvCell(column.value(row))).join(',')}\r\n`;
 }
 
 // "2026-10-01 13:00:00" in the university's time zone: unambiguous and read by Excel as a date.

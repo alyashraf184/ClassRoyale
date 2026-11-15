@@ -1,18 +1,22 @@
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import { WALLET_CURRENCY } from '../models/WalletTransaction.js';
-import { FinancialRecordError } from './financialRecordQuery.js';
+import { applyStudentIds, buildFinancialRecordQuery, FinancialRecordError } from './financialRecordQuery.js';
 import {
-  FINANCIAL_RECORD_DETAIL_FIELDS, FINANCIAL_RECORD_REQUEST_SOURCE, FINANCIAL_RECORD_SOURCES, normaliseSourceStage, SETTLEMENT_OPTIONS,
+  FINANCIAL_RECORD_DETAIL_FIELDS, FINANCIAL_RECORD_REQUEST_SOURCE, normaliseSourceStage, SETTLEMENT_OPTIONS,
 } from './financialRecordSources.js';
-import { formatCsvDateTime, toCsv } from '../utils/csvExport.js';
+import { formatCsvDateTime } from '../utils/csvExport.js';
+import {
+  DETAIL_SOURCE_COLLECTIONS, findMissingFinancialRecordSources, LIST_SOURCE_COLLECTIONS,
+} from './financialRecordSourceCheck.js';
 
 // Requirement 98 (Person 7): one read-only list of extra-hours financial records, built from
 // Person 6's payment and deferred-charge collections. Nothing is copied into a P7
-// collection: a single aggregation merges the sources ($unionWith), applies the query from
-// buildFinancialRecordQuery, sorts and pages, and joins only the page's students ($lookup),
-// so there is one database round trip and no N+1. A search on the GUC student ID (req 99)
-// needs the student before filtering, so then the join moves ahead of $match instead.
+// collection: one aggregation filters, sorts and cuts each source, merges them
+// ($unionWith), sorts and pages the result, and joins only the page's students ($lookup);
+// the total comes from one count per source, run in parallel. No N+1. A search on the GUC
+// student ID (req 99) is resolved to user _ids first (resolveStudentSearch), so matching
+// never needs a per-record lookup; the lookup below is only for showing the page's students.
 const studentJoinStage = () => ({
   $lookup: {
     from: User.collection.collectionName,
@@ -25,30 +29,74 @@ const studentJoinStage = () => ({
   },
 });
 
-export function buildFinancialRecordPipeline({ filter, joinStudentsBeforeFilter = false, sort, skip, limit }) {
-  const [first, ...rest] = FINANCIAL_RECORD_SOURCES;
+// A student-ID search must be resolved (resolveStudentSearch / applyStudentIds) before a
+// pipeline is built from the query.
+function assertResolved(sources) {
+  if (sources.some((part) => part.studentSearch)) throw new Error('Resolve the student-ID search before building the pipeline.');
+}
+
+// Requirement 100: one source's branch. Its own filters run first (on its raw fields, so its
+// indexes can be used), then it is normalised, sorted newest first and cut to the first
+// `take` records. Records past `take` in one source can never reach the requested page of
+// the merged list, so the cut is safe.
+function sourceBranch({ source, rawMatch }, sort, take) {
+  return [
+    { $match: rawMatch },
+    normaliseSourceStage(source),
+    { $sort: sort },
+    { $limit: take },
+  ];
+}
+
+// The merged page: each included source's branch, merged ($unionWith), sorted again, then
+// paged. Students are joined once, for the page only, to show their names and IDs.
+// Returns null when the filters rule out every source.
+export function buildFinancialRecordPipeline({ sources, sort, skip, limit }) {
+  assertResolved(sources);
+  if (!sources.length) return null;
+  const take = skip + limit;
+  const [first, ...rest] = sources;
   return {
-    collection: first.collection,
+    collection: first.source.collection,
     pipeline: [
-      normaliseSourceStage(first),
-      ...rest.map((source) => ({
-        $unionWith: { coll: source.collection, pipeline: [normaliseSourceStage(source)] },
-      })),
-      ...(joinStudentsBeforeFilter ? [studentJoinStage()] : []),
-      { $match: filter },
+      ...sourceBranch(first, sort, take),
+      ...rest.map((part) => ({ $unionWith: { coll: part.source.collection, pipeline: sourceBranch(part, sort, take) } })),
       { $sort: sort },
-      {
-        $facet: {
-          records: [
-            { $skip: skip },
-            { $limit: limit },
-            ...(joinStudentsBeforeFilter ? [] : [studentJoinStage()]),
-          ],
-          total: [{ $count: 'count' }],
-        },
-      },
+      { $skip: skip },
+      { $limit: limit },
+      studentJoinStage(),
     ],
   };
+}
+
+// The total for the same query: one count per included source, run in parallel.
+export function buildFinancialRecordCountPipelines({ sources }) {
+  assertResolved(sources);
+  return sources.map(({ source, rawMatch }) => ({
+    collection: source.collection,
+    pipeline: [{ $match: rawMatch }, { $count: 'count' }],
+  }));
+}
+
+// Resolves the student-ID part of a search once, before the aggregation: the _ids of the
+// users whose GUC student ID matches (read-only, only _id is read), then applyStudentIds.
+export async function resolveStudentSearch(query) {
+  if (!query.studentSearchPattern) return query;
+  const users = await User.find({ 'studentProfile.studentId': query.studentSearchPattern }).select('_id').lean();
+  return applyStudentIds(query, users.map((user) => user._id));
+}
+
+async function runFinancialRecordQuery(query, options = {}) {
+  const db = mongoose.connection.db;
+  const page = buildFinancialRecordPipeline(query);
+  const [records, counts] = await Promise.all([
+    page ? db.collection(page.collection).aggregate(page.pipeline, options).toArray() : [],
+    Promise.all(buildFinancialRecordCountPipelines(query).map(({ collection, pipeline }) => (
+      db.collection(collection).aggregate(pipeline).toArray()
+    ))),
+  ]);
+  const total = counts.reduce((sum, [result]) => sum + (result?.count ?? 0), 0);
+  return { records, total };
 }
 
 const idOrNull = (value) => (value == null ? null : String(value));
@@ -85,7 +133,8 @@ export function buildFinancialRecordDetailPipeline(recordId) {
     return [{ $match: { _id: recordId } }, { $project: { ...$project, raw: '$$ROOT' } }];
   };
   const requestFields = Object.values(FINANCIAL_RECORD_REQUEST_SOURCE.fields);
-  const [first, ...rest] = FINANCIAL_RECORD_SOURCES;
+  // The same builder as the list and export; with no filters it includes every source.
+  const [first, ...rest] = buildFinancialRecordQuery().sources.map((part) => part.source);
   return {
     collection: first.collection,
     pipeline: [
@@ -145,11 +194,15 @@ export function toFinancialRecordDetailsDto(record) {
   };
 }
 
+// Returns { record, meta }. When a source collection is missing, record is null (200, not
+// 404 or 500) and meta.sourcesMissing names what is missing.
 export async function getFinancialRecord(recordId) {
+  const sourcesMissing = await findMissingFinancialRecordSources(DETAIL_SOURCE_COLLECTIONS);
+  if (sourcesMissing.length) return { record: null, meta: { sourcesMissing } };
   const { collection, pipeline } = buildFinancialRecordDetailPipeline(recordId);
   const [record] = await mongoose.connection.db.collection(collection).aggregate(pipeline).toArray();
   if (!record) throw new FinancialRecordError('NOT_FOUND', 'Financial record not found.');
-  return toFinancialRecordDetailsDto(record);
+  return { record: toFinancialRecordDetailsDto(record), meta: { sourcesMissing } };
 }
 
 // Requirement 127: the most rows one export may contain.
@@ -186,29 +239,55 @@ export const FINANCIAL_RECORD_EXPORT_COLUMNS = [
 ];
 
 // Requirement 127: every record matching the displayed search and filters (not just the
-// current page), in the displayed order. It runs the list's own pipeline with the page
-// widened to one row past the cap, so the export can never differ from the screen and the
-// $facet count gives the exact total for the over-cap message in the same query.
-export async function exportFinancialRecords(query) {
-  const { collection, pipeline } = buildFinancialRecordPipeline({ ...query, skip: 0, limit: MAX_FINANCIAL_RECORD_EXPORT_ROWS + 1 });
-  const [result] = await mongoose.connection.db.collection(collection).aggregate(pipeline, { allowDiskUse: true }).toArray();
-  const total = result?.total?.[0]?.count ?? 0;
+// current page), in the displayed order, using the list's own query so the export can
+// never differ from the screen. Nothing is collected in memory: the total is counted first
+// (one count per source, summed) and an export over the cap is refused before any data is
+// read; otherwise the merged list is opened as a cursor for the route to stream as CSV.
+// Returns { cursor, sourcesMissing }. cursor is null when there is nothing to read (a
+// missing source, or filters that leave no source); the CSV is then just its header row.
+// The caller must close the cursor.
+export async function openFinancialRecordExport(query) {
+  const sourcesMissing = await findMissingFinancialRecordSources(LIST_SOURCE_COLLECTIONS);
+  if (sourcesMissing.length) return { cursor: null, sourcesMissing };
+  const resolved = await resolveStudentSearch(query);
+  const db = mongoose.connection.db;
+  const counts = await Promise.all(buildFinancialRecordCountPipelines(resolved).map(({ collection, pipeline }) => (
+    db.collection(collection).aggregate(pipeline).toArray()
+  )));
+  const total = counts.reduce((sum, [result]) => sum + (result?.count ?? 0), 0);
   if (total > MAX_FINANCIAL_RECORD_EXPORT_ROWS) throw new FinancialRecordExportTooLargeError(total);
-  return toCsv((result?.records ?? []).map(toFinancialRecordDto), FINANCIAL_RECORD_EXPORT_COLUMNS);
+  // Limited to the cap, so records added between the count and the read can never push the
+  // file past it.
+  const exported = buildFinancialRecordPipeline({ ...resolved, skip: 0, limit: MAX_FINANCIAL_RECORD_EXPORT_ROWS });
+  const cursor = exported ? db.collection(exported.collection).aggregate(exported.pipeline, { allowDiskUse: true }) : null;
+  return { cursor, sourcesMissing };
 }
 
 // Aggregation results are already plain objects (the driver equivalent of .lean()).
+// When a source collection is missing, the list is empty and meta.sourcesMissing names it.
 export async function listFinancialRecords(query) {
-  const { collection, pipeline } = buildFinancialRecordPipeline(query);
-  const [result] = await mongoose.connection.db.collection(collection).aggregate(pipeline).toArray();
-  const total = result?.total?.[0]?.count ?? 0;
+  const sourcesMissing = await findMissingFinancialRecordSources(LIST_SOURCE_COLLECTIONS);
+  if (sourcesMissing.length) {
+    return { records: [], pagination: { page: query.page, limit: query.limit, total: 0, totalPages: 0 }, meta: { sourcesMissing } };
+  }
+  // A student-ID search with no matching students leaves no sources, so the result is
+  // empty without reading the source collections.
+  //
+  // No allowDiskUse here, on purpose. The team's MongoDB tier is not recorded anywhere
+  // (README: "local MongoDB or Atlas"), and on Atlas Free clusters allowDiskUse is ignored
+  // while Flex clusters do not support it, so it cannot be relied on. It is also not needed:
+  // every $sort in the list pipeline is directly followed by a $limit of at most
+  // page × limit, so MongoDB keeps only those top records in memory instead of sorting the
+  // whole collection (see buildFinancialRecordPipeline).
+  const { records, total } = await runFinancialRecordQuery(await resolveStudentSearch(query));
   return {
-    records: (result?.records ?? []).map(toFinancialRecordDto),
+    records: records.map(toFinancialRecordDto),
     pagination: {
       page: query.page,
       limit: query.limit,
       total,
       totalPages: Math.ceil(total / query.limit),
     },
+    meta: { sourcesMissing },
   };
 }

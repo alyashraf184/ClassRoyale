@@ -1,4 +1,5 @@
 import { ACTIVITY_HISTORY_SOURCE } from './activityHistorySources.js';
+import { escapeRegex, positiveInteger } from '../utils/p7Helpers.js';
 
 // Requirement 125 (Person 7): turns request query parameters into a schedule activity
 // history query. Requirement 126 (export the displayed history) reuses it unchanged, so the
@@ -21,15 +22,6 @@ export class ActivityHistoryError extends Error {
 
 const invalid = (message) => { throw new ActivityHistoryError('INVALID_INPUT', message); };
 
-// Query values must be one plain positive whole number; anything else is refused.
-function positiveInteger(value, name) {
-  if (typeof value !== 'string' || !/^[1-9]\d{0,14}$/.test(value)) invalid(`${name} must be a positive whole number.`);
-  return Number(value);
-}
-
-// Every regex built from user input goes through this: the text is matched literally.
-const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 function readSearch(params) {
   const { q, field } = params;
   if (q !== undefined && typeof q !== 'string') invalid('q must be a single text value.');
@@ -48,17 +40,20 @@ function searchCondition({ text, field }) {
     studentId: { [fields.studentId]: text },
     // Staff names: case-insensitive, anywhere in the name.
     staffName: { [fields.staffName]: new RegExp(escapeRegex(text), 'i') },
-    // Staff emails: case-insensitive, the whole address or its beginning.
-    staffEmail: { [fields.staffEmail]: new RegExp(`^${escapeRegex(text)}`, 'i') },
+    // Staff emails: the whole address or its beginning. Emails are stored lowercase (they are
+    // copied from User.email, which is lowercase), so the input is lowercased and matched with
+    // an anchored, case-SENSITIVE regex: unlike a case-insensitive one, a ^prefix regex can
+    // use an index on staffEmail, should one exist.
+    staffEmail: { [fields.staffEmail]: new RegExp(`^${escapeRegex(text.toLowerCase())}`) },
   };
   return field === 'any' ? { $or: Object.values(byField) } : byField[field];
 }
 
 export function buildActivityHistoryQuery(params = {}) {
-  const page = params.page === undefined ? 1 : positiveInteger(params.page, 'page');
+  const page = params.page === undefined ? 1 : positiveInteger(params.page, 'page', invalid);
   const requestedLimit = params.limit === undefined
     ? DEFAULT_ACTIVITY_HISTORY_PAGE_SIZE
-    : positiveInteger(params.limit, 'limit');
+    : positiveInteger(params.limit, 'limit', invalid);
   const limit = Math.min(requestedLimit, MAX_ACTIVITY_HISTORY_PAGE_SIZE);
   const skip = (page - 1) * limit;
   if (!Number.isSafeInteger(skip)) invalid('page is too large.');

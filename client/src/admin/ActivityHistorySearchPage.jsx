@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import Dropdown from '../components/Dropdown.jsx';
 import LoadingState from '../components/LoadingState.jsx';
+import { exportLimitMessage, saveCsvDownload } from './p7/download.js';
+import useDebouncedSearch from './p7/useDebouncedSearch.js';
 
 const PAGE_SIZE = 20;
-const SEARCH_DELAY_MS = 300;
 const MAX_SEARCH_LENGTH = 100;
 
 const SEARCH_FIELDS = [
@@ -38,17 +39,9 @@ export default function ActivityHistorySearchPage({ onSessionExpired }) {
   // The search actually sent, applied SEARCH_DELAY_MS after the last change.
   const [search, setSearch] = useState({ q: '', field: 'any' });
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const q = searchText.trim();
-      // Without search text the field is irrelevant, so changing it alone reloads nothing.
-      const next = { q, field: q ? searchField : 'any' };
-      setSearch((current) => (current.q === next.q && current.field === next.field ? current : next));
-      // A new search always starts from the first page.
-      setPage(1);
-    }, SEARCH_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [searchText, searchField]);
+  // Only a real change to the applied search starts a new search, never the first load,
+  // so a page chosen meanwhile (e.g. "Next page" right after opening) is kept.
+  useDebouncedSearch(searchText, searchField, search, setSearch, setPage);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -93,12 +86,15 @@ export default function ActivityHistorySearchPage({ onSessionExpired }) {
   // Requirement 126: export every entry matching the displayed search (not only this page).
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
+  // Shown as a calm notice, not an error, when the export limit is reached (429).
+  const [exportLimitNotice, setExportLimitNotice] = useState('');
   // An export error describes the previous search; clear it when the search changes.
-  useEffect(() => { setExportError(''); }, [search]);
+  useEffect(() => { setExportError(''); setExportLimitNotice(''); }, [search]);
 
   async function exportHistory() {
     setExporting(true);
     setExportError('');
+    setExportLimitNotice('');
     try {
       const params = new URLSearchParams();
       if (search.q) {
@@ -107,21 +103,15 @@ export default function ActivityHistorySearchPage({ onSessionExpired }) {
       }
       const response = await fetch(`/api/activity-history-search/export?${params}`, { credentials: 'include', cache: 'no-store' });
       if (response.status === 401) { onSessionExpired(); return; }
+      if (response.status === 429) {
+        setExportLimitNotice(await exportLimitMessage(response));
+        return;
+      }
       if (!response.ok) {
         const result = await response.json().catch(() => ({}));
         throw new Error(result.error || 'Unable to export schedule activity history.');
       }
-      const blob = await response.blob();
-      const suppliedName = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '')?.[1];
-      const filename = suppliedName && /^[A-Za-z0-9-]+\.csv$/.test(suppliedName) ? suppliedName : 'schedule-activity-history.csv';
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 0);
+      await saveCsvDownload(response, 'schedule-activity-history.csv');
     } catch (failure) {
       setExportError(failure.message || 'Unable to export schedule activity history.');
     } finally {
@@ -153,6 +143,7 @@ export default function ActivityHistorySearchPage({ onSessionExpired }) {
       </div>
       <p className="workflow-dashboard-intro">Schedule processing and reopening activity for advising students, newest first.</p>
       {exportError && <p className="form-error" role="alert">{exportError}</p>}
+      {exportLimitNotice && <p className="admin-notice" role="status">{exportLimitNotice}</p>}
 
       <form className="mandatory-removal-search" role="search" onSubmit={(event) => event.preventDefault()}>
         <label htmlFor="activity-history-search">Search

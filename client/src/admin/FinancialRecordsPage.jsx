@@ -2,9 +2,11 @@ import useNavigationState from '../hooks/useNavigationState.js';
 import { useEffect, useState } from 'react';
 import Dropdown from '../components/Dropdown.jsx';
 import LoadingState from '../components/LoadingState.jsx';
+import { exportLimitMessage, saveCsvDownload } from './p7/download.js';
+import useDebouncedSearch from './p7/useDebouncedSearch.js';
+import './p7/p7.css';
 
 const PAGE_SIZE = 20;
-const SEARCH_DELAY_MS = 300;
 const MAX_SEARCH_LENGTH = 100;
 
 // Requirement 99: what the search box is matched against.
@@ -32,15 +34,80 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? 'Not recorded' : date.toLocaleString();
 }
 
+// Requirement 100: status filter values. Keep in step with FINANCIAL_RECORD_STATUSES in
+// server/src/services/financialRecordSources.js (assumed P6 values, see P6_CONTRACT.md).
+const STATUS_OPTIONS = [
+  ['paid', 'Paid'],
+  ['pending', 'Pending'],
+];
+
+const EMPTY_FILTERS = { dateFrom: '', dateTo: '', settlementOption: '', status: '' };
+
 // The search and filter parameters shared by the list and the export (req 127), so the
-// export always matches the screen. Requirement 100 adds its filters here.
-function recordQueryParams(search) {
+// export always matches the screen.
+function recordQueryParams(search, filters) {
   const params = new URLSearchParams();
   if (search.q) {
     params.set('q', search.q);
     params.set('field', search.field);
   }
+  for (const [name, value] of Object.entries(filters)) {
+    if (value) params.set(name, value);
+  }
   return params;
+}
+
+// Requirement 100: the current view (search, filters, page) lives in the page URL's query
+// string, so Back, refresh and Export all use the same view. Keys are prefixed so they
+// never collide with other pages; the app's own #/view part of the URL is left alone.
+const URL_KEYS = {
+  q: 'fr_q', field: 'fr_field', dateFrom: 'fr_from', dateTo: 'fr_to', settlementOption: 'fr_settlement', status: 'fr_status', page: 'fr_page',
+};
+
+function readViewFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const get = (key) => params.get(URL_KEYS[key]) ?? '';
+  const q = get('q').trim().slice(0, MAX_SEARCH_LENGTH);
+  const field = q && SEARCH_FIELDS.some(([value]) => value === get('field')) ? get('field') : 'any';
+  const page = Number(get('page'));
+  return {
+    search: { q, field },
+    filters: {
+      dateFrom: get('dateFrom'),
+      dateTo: get('dateTo'),
+      settlementOption: Object.hasOwn(SETTLEMENT_LABELS, get('settlementOption')) ? get('settlementOption') : '',
+      status: STATUS_OPTIONS.some(([value]) => value === get('status')) ? get('status') : '',
+    },
+    page: Number.isSafeInteger(page) && page > 0 ? page : 1,
+  };
+}
+
+function writeViewToUrl({ search, filters, page }) {
+  const params = new URLSearchParams(window.location.search);
+  const values = { q: search.q, field: search.q ? search.field : '', ...filters, page: page > 1 ? String(page) : '' };
+  for (const [key, name] of Object.entries(URL_KEYS)) {
+    if (values[key]) params.set(name, values[key]);
+    else params.delete(name);
+  }
+  const query = params.toString();
+  const next = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+  if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+    window.history.pushState(window.history.state, '', next);
+  }
+}
+
+const sameSearch = (a, b) => a.q === b.q && a.field === b.field;
+const sameFilters = (a, b) => Object.keys(EMPTY_FILTERS).every((key) => a[key] === b[key]);
+
+// Shown instead of the empty state when the server reports Person 6 source collections it
+// could not find, so missing data never looks like "no records".
+function SourcesMissingNotice({ names }) {
+  return (
+    <div className="admin-notice" role="status">
+      <p><strong>Extra-hours data isn't available yet — source not found.</strong></p>
+      <p>Missing: {names.join(', ')}. Records will appear once this data exists.</p>
+    </div>
+  );
 }
 
 // Amounts arrive as whole piastres (1 EGP = 100).
@@ -56,14 +123,20 @@ function formatAmount(amount) {
 export default function FinancialRecordsPage({ onSessionExpired }) {
   const [records, setRecords] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 0 });
-  const [page, setPage] = useState(1);
+  // Requirement 100: the starting view comes from the URL (see readViewFromUrl).
+  const [initialView] = useState(readViewFromUrl);
+  const [page, setPage] = useState(initialView.page);
+  const [filters, setFilters] = useState(initialView.filters);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
-  const [searchText, setSearchText] = useState('');
-  const [searchField, setSearchField] = useState('any');
+  // Person 6 source collections the server could not find (meta.sourcesMissing).
+  const [sourcesMissing, setSourcesMissing] = useState([]);
+  const [detailsSourcesMissing, setDetailsSourcesMissing] = useState([]);
+  const [searchText, setSearchText] = useState(initialView.search.q);
+  const [searchField, setSearchField] = useState(initialView.search.field);
   // The search actually sent, applied SEARCH_DELAY_MS after the last change.
-  const [search, setSearch] = useState({ q: '', field: 'any' });
+  const [search, setSearch] = useState(initialView.search);
   // Requirement 101: the opened record. The list, search and page state above stay as they
   // are while the details view is shown, so going back returns to the same results.
   const [selectedRecordId, setSelectedRecordId] = useNavigationState('');
@@ -86,7 +159,10 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
         if (response.status === 401) { onSessionExpired(); return; }
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || 'Unable to load this financial record.');
-        if (!controller.signal.aborted) setDetails(result.record);
+        if (!controller.signal.aborted) {
+          setDetails(result.record);
+          setDetailsSourcesMissing(result.meta?.sourcesMissing ?? []);
+        }
       } catch (failure) {
         if (!controller.signal.aborted) setDetailsError(failure.message || 'Unable to load this financial record.');
       } finally {
@@ -97,17 +173,39 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
     return () => controller.abort();
   }, [selectedRecordId, detailsRefresh, onSessionExpired]);
 
+  // Only a real change starts a new search, so a page restored from the URL is kept.
+  useDebouncedSearch(searchText, searchField, search, setSearch, setPage);
+
+  // Requirement 100: keep the URL in step with the view, and follow Back/Forward.
   useEffect(() => {
-    const timer = setTimeout(() => {
-      const q = searchText.trim();
-      // Without search text the field is irrelevant, so changing it alone reloads nothing.
-      const next = { q, field: q ? searchField : 'any' };
-      setSearch((current) => (current.q === next.q && current.field === next.field ? current : next));
-      // A new search always starts from the first page.
-      setPage(1);
-    }, SEARCH_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [searchText, searchField]);
+    writeViewToUrl({ search, filters, page });
+  }, [search, filters, page]);
+
+  useEffect(() => {
+    function followHistory() {
+      const view = readViewFromUrl();
+      setSearch((current) => (sameSearch(current, view.search) ? current : view.search));
+      setSearchText(view.search.q);
+      setSearchField(view.search.field);
+      setFilters((current) => (sameFilters(current, view.filters) ? current : view.filters));
+      setPage(view.page);
+    }
+    window.addEventListener('popstate', followHistory);
+    return () => window.removeEventListener('popstate', followHistory);
+  }, []);
+
+  // Requirement 100: changing any filter starts again from the first page.
+  function updateFilter(name, value) {
+    setFilters((current) => ({ ...current, [name]: value }));
+    setPage(1);
+  }
+
+  function clearFilters() {
+    setFilters(EMPTY_FILTERS);
+    setPage(1);
+  }
+
+  const filtersActive = Object.values(filters).some(Boolean);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -115,7 +213,7 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
       setLoading(true);
       setError('');
       try {
-        const params = recordQueryParams(search);
+        const params = recordQueryParams(search, filters);
         params.set('page', String(page));
         params.set('limit', String(PAGE_SIZE));
         const response = await fetch(`/api/extra-hours-financial-records?${params}`, {
@@ -132,6 +230,7 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
         }
         setRecords(result.records);
         setPagination(result.pagination);
+        setSourcesMissing(result.meta?.sourcesMissing ?? []);
       } catch (failure) {
         if (!controller.signal.aborted) setError(failure.message || 'Unable to load extra-hours financial records.');
       } finally {
@@ -140,7 +239,7 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
     }
     loadRecords();
     return () => controller.abort();
-  }, [page, search, refresh, onSessionExpired]);
+  }, [page, search, filters, refresh, onSessionExpired]);
 
   function clearSearch() {
     setSearchText('');
@@ -150,30 +249,27 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
   // Requirement 127: export every record matching the displayed search and filters.
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
-  // An export error describes the previous search; clear it when the search changes.
-  useEffect(() => { setExportError(''); }, [search]);
+  // Shown as a calm notice, not an error, when the export limit is reached (429).
+  const [exportLimitNotice, setExportLimitNotice] = useState('');
+  // An export error describes the previous view; clear it when the search or filters change.
+  useEffect(() => { setExportError(''); setExportLimitNotice(''); }, [search, filters]);
 
   async function exportRecords() {
     setExporting(true);
     setExportError('');
+    setExportLimitNotice('');
     try {
-      const response = await fetch(`/api/extra-hours-financial-records/export?${recordQueryParams(search)}`, { credentials: 'include', cache: 'no-store' });
+      const response = await fetch(`/api/extra-hours-financial-records/export?${recordQueryParams(search, filters)}`, { credentials: 'include', cache: 'no-store' });
       if (response.status === 401) { onSessionExpired(); return; }
+      if (response.status === 429) {
+        setExportLimitNotice(await exportLimitMessage(response));
+        return;
+      }
       if (!response.ok) {
         const result = await response.json().catch(() => ({}));
         throw new Error(result.error || 'Unable to export extra-hours financial records.');
       }
-      const blob = await response.blob();
-      const suppliedName = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '')?.[1];
-      const filename = suppliedName && /^[A-Za-z0-9-]+\.csv$/.test(suppliedName) ? suppliedName : 'extra-hours-financial-records.csv';
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 0);
+      await saveCsvDownload(response, 'extra-hours-financial-records.csv');
     } catch (failure) {
       setExportError(failure.message || 'Unable to export extra-hours financial records.');
     } finally {
@@ -200,6 +296,7 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
           </div>
         </div>
         {detailsLoading && <LoadingState label="Loading financial record details" />}
+        {!detailsLoading && !detailsError && detailsSourcesMissing.length > 0 && <SourcesMissingNotice names={detailsSourcesMissing} />}
         {detailsError && <div className="form-error" role="alert">
           <p>{detailsError}</p>
           <button className="text-button" type="button" onClick={() => setDetailsRefresh((value) => value + 1)}>Try again</button>
@@ -257,8 +354,8 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
           <button
             className="text-button"
             type="button"
-            disabled={exporting || loading || !!error || pagination.total === 0}
-            title={search.q ? `Export all ${pagination.total} records matching “${search.q}”` : `Export all ${pagination.total} records`}
+            disabled={exporting || loading || !!error || pagination.total === 0 || sourcesMissing.length > 0}
+            title={sourcesMissing.length > 0 ? 'Export is unavailable until the extra-hours data source exists' : (search.q || filtersActive) ? `Export all ${pagination.total} records matching the current search and filters` : `Export all ${pagination.total} records`}
             onClick={exportRecords}
           >{exporting ? 'Exporting…' : 'Export CSV'}</button>
           <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
@@ -266,6 +363,7 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
       </div>
       <p className="workflow-dashboard-intro">Paid and deferred extra-hours charges, newest first.</p>
       {exportError && <p className="form-error" role="alert">{exportError}</p>}
+      {exportLimitNotice && <p className="admin-notice" role="status">{exportLimitNotice}</p>}
 
       <form className="mandatory-removal-search" role="search" onSubmit={(event) => event.preventDefault()}>
         <label htmlFor="financial-records-search">Search
@@ -286,15 +384,54 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
         {(searchText || searchField !== 'any') && <button className="text-button" type="button" onClick={clearSearch}>Clear search</button>}
       </form>
 
+      <form className="mandatory-removal-search" aria-label="Filter financial records" onSubmit={(event) => event.preventDefault()}>
+        <label htmlFor="financial-records-date-from">Date from
+          <input
+            id="financial-records-date-from"
+            type="date"
+            value={filters.dateFrom}
+            max={filters.dateTo || undefined}
+            onChange={(event) => updateFilter('dateFrom', event.target.value)}
+          />
+        </label>
+        <label htmlFor="financial-records-date-to">Date to
+          <input
+            id="financial-records-date-to"
+            type="date"
+            value={filters.dateTo}
+            min={filters.dateFrom || undefined}
+            onChange={(event) => updateFilter('dateTo', event.target.value)}
+          />
+        </label>
+        <label htmlFor="financial-records-settlement">Settlement option
+          <Dropdown id="financial-records-settlement" value={filters.settlementOption} onChange={(event) => updateFilter('settlementOption', event.target.value)}>
+            <option value="">All settlement options</option>
+            {Object.entries(SETTLEMENT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </Dropdown>
+        </label>
+        <label htmlFor="financial-records-status">Status
+          <Dropdown id="financial-records-status" value={filters.status} onChange={(event) => updateFilter('status', event.target.value)}>
+            <option value="">All statuses</option>
+            {STATUS_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </Dropdown>
+        </label>
+        {filtersActive && <button className="text-button" type="button" onClick={clearFilters}>Clear filters</button>}
+      </form>
+
       {loading && <LoadingState label="Loading extra-hours financial records" />}
       {error && <div className="form-error" role="alert">
         <p>{error}</p>
         <button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
       </div>}
-      {!loading && !error && !records.length && (search.q ? <div className="admin-empty" role="status">
-        <p>No extra-hours financial records match “{search.q}”{search.field !== 'any' && ` in ${SEARCH_FIELDS.find(([value]) => value === search.field)[1].toLowerCase()}`}.</p>
+      {!loading && !error && sourcesMissing.length > 0 && <SourcesMissingNotice names={sourcesMissing} />}
+      {!loading && !error && !sourcesMissing.length && !records.length && (search.q ? <div className="admin-empty" role="status">
+        <p>No extra-hours financial records match “{search.q}”{search.field !== 'any' && ` in ${SEARCH_FIELDS.find(([value]) => value === search.field)[1].toLowerCase()}`}{filtersActive && ' with the current filters'}.</p>
         {search.field === 'requestId' && <p>Request IDs are matched exactly and are 24 characters long (letters a–f and digits).</p>}
         <button className="text-button" type="button" onClick={clearSearch}>Clear search</button>
+        {filtersActive && <button className="text-button" type="button" onClick={clearFilters}>Clear filters</button>}
+      </div> : filtersActive ? <div className="admin-empty" role="status">
+        <p>No extra-hours financial records match the current filters.</p>
+        <button className="text-button" type="button" onClick={clearFilters}>Clear filters</button>
       </div> : <p className="admin-empty">No extra-hours financial records have been recorded yet.</p>)}
       {!loading && !error && records.length > 0 && <>
         <p className="mandatory-totals" role="status">
@@ -313,12 +450,12 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
               <th scope="col">Status</th>
               <th scope="col">Details</th>
             </tr></thead>
-            <tbody>{records.map((record) => <tr key={record.recordId} onClick={() => setSelectedRecordId(record.recordId)} style={{ cursor: 'pointer' }}>
+            <tbody>{records.map((record) => <tr key={record.recordId} onClick={() => setSelectedRecordId(record.recordId)} className="p7-clickable-row">
               <th scope="row">
                 {record.student.name || 'Unknown student'}
                 <span className="student-directory-subtext">{record.student.studentId || 'Student ID not provided'}</span>
               </th>
-              <td style={{ whiteSpace: 'normal', wordBreak: 'break-all', minWidth: '12ch' }}>{record.request.id || 'Not recorded'}</td>
+              <td className="p7-wrap-id">{record.request.id || 'Not recorded'}</td>
               <td>{formatAmount(record.amount)}</td>
               <td>{SETTLEMENT_LABELS[record.settlementOption] || record.settlementOption || 'Not recorded'}</td>
               <td>

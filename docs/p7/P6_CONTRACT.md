@@ -48,6 +48,17 @@ P7 only **reads** these collections. It doesn't import P6 models (none exist), d
 
 Deferred charges are also assumed to carry `installment`, a string or ObjectId naming the installment the charge was added to. Req 102 needs this to remove the charge from the next installment. It is shown on the details view and is null if missing.
 
+## Status values (req 100 status filter)
+
+The contract above only says each source has a string `status`. The status filter needs a fixed list, so P7 assumes these values (UNCONFIRMED). They live in `FINANCIAL_RECORD_STATUSES` in `financialRecordSources.js`:
+
+| Source | Assumed statuses |
+| --- | --- |
+| Payments | `paid` |
+| Deferred charges | `pending` (not yet billed) |
+
+The filter rejects any other value with 400. Records stored with other statuses still appear in the unfiltered list. Req 102's `refunded` / `cancelled` are computed by P7 and are not stored here.
+
 ## Other assumptions
 
 - One document per settled charge. A request has at most one payment **or** one deferred charge. If it can have both, both appear as separate records (UNCONFIRMED whether that's desired).
