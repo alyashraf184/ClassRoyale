@@ -12,6 +12,7 @@ import MandatoryCourseRemovalRequestsPage from './MandatoryCourseRemovalRequests
 import ExitExamRequestsPage from './ExitExamRequestsPage.jsx';
 import GraduationPlansPage from './GraduationPlansPage.jsx';
 import FinancialRecordsPage from './FinancialRecordsPage.jsx';
+import ActivityHistorySearchPage from './ActivityHistorySearchPage.jsx';
 
 export default function AdminArea({
   userRole,
@@ -45,6 +46,11 @@ export default function AdminArea({
             id: 'extra-hours-financial-records',
             label: 'Extra-hours financial records',
             Component: FinancialRecordsPage,
+          },
+          {
+            id: 'activity-history-search',
+            label: 'Activity history search',
+            Component: ActivityHistorySearchPage,
           },
         ]
       : [
@@ -87,6 +93,11 @@ export default function AdminArea({
             id: 'extra-hours-financial-records',
             label: 'Extra-hours financial records',
             Component: FinancialRecordsPage,
+          },
+          {
+            id: 'activity-history-search',
+            label: 'Activity history search',
+            Component: ActivityHistorySearchPage,
           },
         ];
 

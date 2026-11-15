@@ -30,6 +30,7 @@ import swapDestinationRoutes from './routes/swapDestinationRoutes.js';
 import swapRequestRoutes from './routes/swapRequestRoutes.js';
 import slotChangeRoutes from './routes/slotChangeRoutes.js';
 import financialRecordRoutes from './routes/financialRecordRoutes.js';
+import activityHistorySearchRoutes from './routes/activityHistorySearchRoutes.js';
 
 const app = express();
 
@@ -97,4 +98,5 @@ app.use('/api/exit-exam-requests', exitExamRequestRoutes);
 app.use('/api/graduation-plans', graduationPlanRoutes);
 app.use('/api/wallet', walletRoutes);
 app.use('/api/extra-hours-financial-records', financialRecordRoutes);
+app.use('/api/activity-history-search', activityHistorySearchRoutes);
 export default app;
