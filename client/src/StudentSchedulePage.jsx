@@ -19,6 +19,7 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
+  const [reopenReason, setReopenReason] = useState('');
 
   async function load() {
     setLoading(true);
@@ -48,13 +49,13 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
     try {
       const response = await fetch(`/api/student-schedule/students/${encodeURIComponent(studentId)}/${path}`, {
         method, credentials: 'include', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ revision: data.review.revision, ...body }),
+        body: JSON.stringify({ revision: data.review?.revision ?? data.processing?.revision, ...body }),
       });
       if (response.status === 401) { onSessionExpired(); return; }
       const result = await response.json();
       if (!response.ok) throw new Error([result.error, ...(result.issues || [])].join(' '));
       setEditing(false); await load();
-      setActionMessage(successMessage);
+      setReopenReason(''); setActionMessage(successMessage || result.message || '');
     } catch (failure) { setActionError(failure.message); }
     finally { setSaving(false); }
   }
@@ -112,6 +113,13 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
       </div>
 
       <p className="schedule-status-note">{schedule.status !== "processed" ? "This draft is not final." : "Final processed schedule."}</p>
+      {data.processing?.canReopen && <form className="course-detail-card no-print" onSubmit={(event) => { event.preventDefault(); saveAction('reopen', 'POST', { reason: reopenReason }); }}>
+        <h2>Reopen processed schedule</h2>
+        <label>Reason for reopening<textarea required maxLength={2000} value={reopenReason} disabled={saving} onChange={(event) => setReopenReason(event.target.value)} /></label>
+        <button type="submit" disabled={saving || !reopenReason.trim()}>Reopen schedule</button>
+        {actionError && <p role="alert">{actionError}</p>}
+      </form>}
+      {!data.review && actionMessage && <p role="status">{actionMessage}</p>}
       {data.review && <section className="course-detail-card no-print" aria-label="Draft review">
         <h2>Draft review</h2>
         {data.review.issues.length > 0 && <ul>{data.review.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
@@ -121,6 +129,8 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
           <button className="schedule-action-button" type="button" disabled={saving || !data.review.complete || schedule.status === 'ready_for_student_review'}
             onClick={() => saveAction('review-ready', 'POST', {})}>Mark Ready for Student Review</button>
           <button className="schedule-action-button schedule-action-button-secondary" type="button" disabled={saving} onClick={() => setEditing(!editing)}>Edit draft assignments</button>
+          <button className="schedule-action-button" type="button" disabled={saving || !data.review.complete}
+            onClick={() => saveAction('process', 'POST', {})}>Process schedule</button>
         </div>}
         {data.review.canEdit && <MandatoryCourseSelectionPanel
           studentId={studentId}

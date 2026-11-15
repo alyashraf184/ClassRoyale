@@ -1,8 +1,6 @@
 import mongoose from 'mongoose';
 import User from './User.js';
 
-// Read model for requirement 31. Draft preparation and finalization belong to
-// their own workflows; no draft mutation API is exposed by the schedule viewer.
 const courseSchema = User.schema.path('studentProfile.processedSchedule.courses').schema.clone();
 courseSchema.add({ requiredSlotTypes: { type: [String], enum: ['lecture', 'tutorial', 'lab'], default: ['lecture', 'tutorial', 'lab'] } });
 const bachelorProjectSchema = new mongoose.Schema({
@@ -24,6 +22,12 @@ const schema = new mongoose.Schema({
   readyForStudentReviewAt: { type: Date, default: null },
   readyForStudentReviewBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   finalizedAt: { type: Date, default: null },
+  workflowHistory: { type: [{
+    action: { type: String, enum: ['processed', 'reopened'], required: true },
+    actor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    at: { type: Date, required: true },
+    reason: { type: String, trim: true },
+  }], default: [] },
 }, { timestamps: true, collection: 'schedule_drafts' });
 schema.index({ student: 1, updatedAt: -1 });
 schema.pre('save', function invalidateChangedReview() {

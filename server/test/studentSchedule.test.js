@@ -105,12 +105,41 @@ test('review actions enforce role, completeness, concurrency and approval invali
       current = (await call(advisor, staffPath + '/current')).body;
       assert.equal(current.schedule.status, 'draft');
       assert.equal(current.review.complete, false);
+      assert.equal((await call(advisor, staffPath + '/process', 'POST', { revision: current.review.revision })).status, 400);
       assert.equal((await call(advisor, staffPath + '/review-ready', 'POST', { revision: current.review.revision })).status, 400);
       selections[0].labGroup = '1';
       assert.equal((await call(advisor, staffPath + '/draft-groups', 'PUT', { revision: current.review.revision, courses: selections })).status, 200);
       current = (await call(advisor, staffPath + '/current')).body;
       assert.equal((await call(advisor, staffPath + '/review-ready', 'POST', { revision: current.review.revision })).status, 200);
       assert.equal((await call(student, '/me/current')).status, 200);
+    });
+    await t.test('processing and reopening enforce authorization, revisions and a recorded reason', async () => {
+      current = (await call(advisor, staffPath + '/current')).body;
+      for (const actor of [student, normal, admin]) {
+        assert.equal((await call(actor, staffPath + '/process', 'POST', { revision: current.review.revision })).status, 403);
+        assert.equal((await call(actor, staffPath + '/reopen', 'POST', { reason: 'Correction' })).status, 403);
+      }
+      assert.equal((await call(advisor, staffPath + '/process', 'POST', { revision: 'stale' })).status, 409);
+      assert.equal((await call(coordinator, staffPath + '/process', 'POST', { revision: current.review.revision })).status, 200);
+      assert.equal((await call(student, '/me/current')).body.schedule.status, 'processed');
+      const savedStudent = await User.findById(student._id);
+      assert.equal(savedStudent.studentProfile.processedSchedule.courses[0].lecture.meetings.length, 2);
+      current = (await call(advisor, staffPath + '/current')).body;
+      assert.equal(current.review, undefined);
+      const revision = current.processing.revision;
+      assert.equal((await call(advisor, staffPath + '/reopen', 'POST', { revision, reason: '  ' })).status, 400);
+      assert.equal((await call(advisor, staffPath + '/reopen', 'POST', { revision: 'stale', reason: 'Correction' })).status, 409);
+      assert.equal((await call(advisor, staffPath + '/reopen', 'POST', { revision, reason: '  Correct selected slots  ' })).status, 200);
+      const reopened = await ScheduleDraft.findById(draft._id);
+      assert.equal(reopened.finalizedAt, null);
+      assert.equal(reopened.readyForStudentReviewAt, null);
+      assert.equal(reopened.workflowHistory.length, 2);
+      assert.equal(reopened.workflowHistory[1].reason, 'Correct selected slots');
+      assert.equal(String(reopened.workflowHistory[1].actor), String(advisor._id));
+      assert.equal((await call(student, '/me/current')).status, 404);
+      current = (await call(advisor, staffPath + '/current')).body;
+      assert.equal(current.schedule.status, 'draft');
+      assert.equal((await call(advisor, staffPath + '/review-ready', 'POST', { revision: current.review.revision })).status, 200);
     });
     await t.test('raw edits and offering changes cannot reuse an old approval', async () => {
       await ScheduleDraft.collection.updateOne({ _id: draft._id }, { $set: { 'courses.0.lab.meetings.0.room': 'CHANGED' } });
