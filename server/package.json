@@ -40,7 +40,10 @@
     "test:bachelor-project": "node --test test/bachelorProject.test.js",
     "test:eligible-other-courses": "node --test test/eligibleOtherCourses.test.js",
     "seed:wallet": "node src/scripts/seedWallet.js",
-    "test:wallet": "node --test test/wallet.test.js"
+    "test:wallet": "node --test test/wallet.test.js",
+    "test:financial-records": "node --test test/financialRecords.test.js",
+    "test:activity-history-search": "node --test test/activityHistorySearch.test.js",
+    "test:csv-export": "node --test test/csvExport.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
