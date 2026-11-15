@@ -1,4 +1,7 @@
+import StudentExtraHoursPaymentPanel from './advising/StudentExtraHoursPaymentPanel.jsx';
+import ExtraHoursApprovalsPage from './admin/ExtraHoursApprovalsPage.jsx';
 import useNavigationState from './hooks/useNavigationState.js';
+import ExtraHoursRequestPanel from './advising/ExtraHoursRequestPanel.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Bell, BookOpen, CalendarDays, ClipboardList, CreditCard, FileClock, GraduationCap, History, LayoutDashboard, Settings, Users } from 'lucide-react';
 import MyGraduationPlansPage from './academic/MyGraduationPlansPage.jsx';
@@ -59,6 +62,7 @@ function navigationGroups(user) {
         ['graduation-plan', 'Graduation plan', GraduationCap],
         ['exit-exam-status', 'Exit-exam requests', FileClock],
         ['wallet', 'My wallet', CreditCard],
+        ['student-extra-hours', 'Extra Hours Payment', CreditCard], // <-- ADDED
       ],
     }];
   }
@@ -68,6 +72,7 @@ function navigationGroups(user) {
       items: [
         ['home', 'Overview', LayoutDashboard],
         ['advising-students', 'Student directory', Users],
+        ['request-extra-hours', 'Extra hours request', FileClock],
         ['my-graduation-plans', 'My graduation plans', GraduationCap],
       ],
     }];
@@ -77,6 +82,7 @@ function navigationGroups(user) {
     items: [
       ['home', 'Overview', LayoutDashboard],
       ['admin', user.role === 'coordinator' ? 'Operations' : 'Administration', Settings],
+      ['extra-hours-approvals', 'Extra Hours Approvals', FileClock],
     ],
   }];
 }
@@ -1058,6 +1064,30 @@ export default function App() {
           setUser(null);
           setCurrentView('home');
         }} />
+      ) : currentView === 'request-extra-hours' && user?.role === 'advisor' ? (
+        <ExtraHoursRequestPanel 
+          onBack={() => setCurrentView('home')} 
+          onSessionExpired={() => {
+            setUser(null);
+            setCurrentView('home');
+          }} 
+        />
+      ) : currentView === 'extra-hours-approvals' && user?.role === 'coordinator' ? (
+        <ExtraHoursApprovalsPage 
+          onBack={() => setCurrentView('admin')} 
+          onSessionExpired={() => {
+            setUser(null);
+            setCurrentView('home');
+          }} 
+        />
+      ) : currentView === 'student-extra-hours' && user?.role === 'advising_student' ? ( // <-- ADDED
+        <StudentExtraHoursPaymentPanel 
+          onBack={() => setCurrentView('home')} 
+          onSessionExpired={() => {
+            setUser(null);
+            setCurrentView('home');
+          }} 
+        />
       ) : currentView === 'my-graduation-plans' && user?.role === 'advisor' ? (
         <MyGraduationPlansPage onBack={() => setCurrentView('home')} onSessionExpired={() => {
           setUser(null);
