@@ -1,5 +1,31 @@
 # Person 7 — Codebase context (reqs 98–102, 125–127)
 
+## Status and handoff (15 Nov 2026)
+
+| Req | Status | Where |
+| --- | --- | --- |
+| 98 List financial records | Done | `GET /api/extra-hours-financial-records`, admin tab "Extra-hours financial records" |
+| 99 Search | Done | `q` + `field` (student ID, request ID, transaction or deferred-charge reference) |
+| 100 Filter | Done | `dateFrom`, `dateTo` (inclusive, Cairo time), `settlementOption`, `status`; state in the page URL (`fr_*`) |
+| 101 Details | Done | `GET /api/extra-hours-financial-records/:recordId` |
+| **102 Refund / cancel** | **Not started (on hold)** | Blocked on Person 6: no installment, extra-hours grant or request→course link exists yet. The plan (reversal collection, lock, transaction, wallet credit last) is in the P7 review notes. |
+| 125 Search activity history | Done | `GET /api/activity-history-search`, admin tab "Activity history search" |
+| 126 Export activity history | Done | `GET /api/activity-history-search/export` |
+| 127 Export financial records | Done | `GET /api/extra-hours-financial-records/export` (streamed CSV) |
+
+All P7 endpoints are Coordinator/Administrator only, read-only, and exports are limited to 10 per minute per user.
+
+**Assumptions the next person must confirm** (all names live in one file each, so a change is small):
+- Person 6 collections and fields: `docs/p7/P6_CONTRACT.md` → `server/src/services/financialRecordSources.js` (`P6_COLLECTIONS`, `FINANCIAL_RECORD_STATUSES`). If a collection is missing, the page shows "Extra-hours data isn't available yet" instead of an empty list.
+- Schedule activity history comes from omar's unmerged `person-4-requirements` branch: `docs/p7/ACTIVITY_HISTORY_CONTRACT.md` → `server/src/services/activityHistorySources.js`. It stays empty until `recordScheduleActivity` is called.
+
+**Tests** (no shared database needed; an in-memory MongoDB replica set starts automatically):
+`npm run test:financial-records --workspace=server`, `npm run test:activity-history-search --workspace=server`, `npm run test:csv-export --workspace=server`. The P7 test setup (`server/test/p7TestDatabase.js`) never reads `MONGODB_URI` and refuses any database not named `p7_<id>_test`.
+
+**Known failures not caused by P7:** on `main` @ `4119180`, 15 checks in the requirement 48 (slot-change routes), 57/58 (scheduling preferences) and "atomic assignments" tests already fail against an in-memory MongoDB; the P7 merge leaves exactly the same 15.
+
+---
+
 Read-only audit, 14 Nov 2026. Baseline: `origin/main` @ `4119180` (PR #15). Every remote branch was fetched and searched. Paths are repo-relative. **UNCONFIRMED** marks anything not proven from code.
 
 ---
