@@ -1,0 +1,9 @@
+/* Person 7 admin pages (financial records, activity history search).
+   These replace inline styles; the selectors outrank the shared `.admin-table td` rules
+   (e.g. white-space: nowrap), as the inline styles did. */
+
+/* A results row that opens its details when clicked. */
+.admin-table tbody tr.p7-clickable-row { cursor: pointer; }
+
+/* A long ID (24 characters) that wraps instead of widening the table. */
+.admin-table td.p7-wrap-id { white-space: normal; word-break: break-all; min-width: 12ch; }
