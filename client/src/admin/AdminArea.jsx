@@ -11,6 +11,8 @@ import WorkflowDashboardPage from './WorkflowDashboardPage.jsx';
 import MandatoryCourseRemovalRequestsPage from './MandatoryCourseRemovalRequestsPage.jsx';
 import ExitExamRequestsPage from './ExitExamRequestsPage.jsx';
 import GraduationPlansPage from './GraduationPlansPage.jsx';
+import FinancialRecordsPage from './FinancialRecordsPage.jsx';
+import ActivityHistorySearchPage from './ActivityHistorySearchPage.jsx';
 
 export default function AdminArea({
   userRole,
@@ -39,6 +41,16 @@ export default function AdminArea({
             id: 'course-offerings',
             label: 'Course offerings',
             Component: CourseOfferingsPage,
+          },
+          {
+            id: 'extra-hours-financial-records',
+            label: 'Extra-hours financial records',
+            Component: FinancialRecordsPage,
+          },
+          {
+            id: 'activity-history-search',
+            label: 'Activity history search',
+            Component: ActivityHistorySearchPage,
           },
         ]
       : [
@@ -76,6 +88,16 @@ export default function AdminArea({
             id: 'standard-schedules',
             label: 'Standard schedules',
             Component: StandardSchedulesPage,
+          },
+          {
+            id: 'extra-hours-financial-records',
+            label: 'Extra-hours financial records',
+            Component: FinancialRecordsPage,
+          },
+          {
+            id: 'activity-history-search',
+            label: 'Activity history search',
+            Component: ActivityHistorySearchPage,
           },
         ];
 

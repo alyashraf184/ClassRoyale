@@ -10,7 +10,7 @@ import CourseOffering from '../models/CourseOffering.js';
 import { isCompleteDraft } from '../services/scheduleVisibility.js';
 import { assessDraft } from '../services/draftReviewService.js';
 import { snapshotGroup } from '../services/scheduleMeetings.js';
-import { notifyScheduleReviewReady, notifyScheduleReviewReopened } from '../services/studentNotificationService.js';
+import { notifyScheduleReviewReady, notifyScheduleReviewReopened, notifyScheduleProcessed } from '../services/studentNotificationService.js';
 
 import { assignDraftGroups } from '../services/draftAssignmentService.js';
 import { getMandatoryCourseSelection, saveMandatoryCourseSelection } from '../services/mandatoryCourseSelectionService.js';
@@ -61,6 +61,9 @@ async function currentSchedule(req, res, staff = false) {
           selectedAt: schedule.bachelorProject.selectedAt,
         } : null,
         processedAt: schedule.processedAt || null, updatedAt: schedule.updatedAt || null },
+      ...(staff && schedule.status === 'processed' && student.role === 'advising_student' ? {
+        processing: { revision: schedule.processedAt, canReopen: ['advisor', 'coordinator'].includes(req.authenticatedUserRole) },
+      } : {}),
       ...(staff && draft && schedule.status !== 'processed' ? { review: { draftId: draft._id, revision: draft.updatedAt,
         complete: assessment.complete, issues: assessment.issues,
         canEdit: ['advisor', 'coordinator'].includes(req.authenticatedUserRole),
@@ -200,10 +203,65 @@ router.post('/students/:id/review-ready', requireAuth, requireRole('advisor', 'c
       readyForStudentReviewAt: new Date(), readyForStudentReviewBy: req.authenticatedUserId,
     } });
     if (!result.matchedCount) return res.status(409).json({ error: 'The draft changed. Refresh before reviewing.' });
-    await notifyScheduleReviewReady(req.params.id, draft._id, draft.updatedAt.toISOString());
+    try { await notifyScheduleReviewReady(req.params.id, draft._id, draft.updatedAt.toISOString()); }
+    catch (error) { console.error('Unable to notify student about ready schedule:', error.message); }
     return res.json({ message: 'Ready for Student Review.' });
   } catch { return res.status(500).json({ error: 'Unable to mark the draft ready.' }); }
-});
+}
+
+);
+
+for (const action of ['process', 'reopen']) {
+  router.post(`/students/:id/${action}`, requireAuth, requireRole('advisor', 'coordinator'), async (req, res) => {
+    let event;
+    try {
+      if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Advising student not found.' });
+      const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
+      if (action === 'reopen' && (!reason || reason.length > 2000)) return res.status(400).json({ error: 'Provide a reopen reason of 1 to 2000 characters.' });
+      event = await mongoose.connection.transaction(async (session) => {
+        const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
+        const student = await User.findOne({ _id: req.params.id, role: 'advising_student' }).session(session);
+        if (!student) fail(404, 'Advising student not found.');
+        const processed = student.studentProfile?.processedSchedule;
+        const draft = await ScheduleDraft.findOne({ student: student._id, finalizedAt: action === 'process' ? null : processed?.processedAt ?? null })
+          .sort({ updatedAt: -1, _id: -1 }).session(session);
+        if (!draft || (action === 'reopen' && !processed?.processedAt)) fail(409, 'No schedule is available for this action.');
+        const revision = action === 'process' ? draft.updatedAt : processed.processedAt;
+        if (revision.toISOString() !== req.body.revision) fail(409, 'The schedule changed. Refresh before continuing.');
+        const at = new Date();
+        if (action === 'process') {
+          const assessment = await assessDraft(draft.toObject());
+          if (!assessment.complete) fail(400, 'The schedule is incomplete or has a blocking issue.');
+          student.studentProfile.processedSchedule = { processedAt: at, term: draft.term, groupNumber: draft.groupNumber,
+            courses: draft.courses.toObject(), bachelorProject: draft.bachelorProject };
+          student.studentProfile.scheduleStatus = 'Processed';
+          draft.finalizedAt = at;
+        } else {
+          if (await ScheduleDraft.exists({ student: student._id, finalizedAt: null }).session(session)) fail(409, 'An open draft already exists.');
+          student.studentProfile.processedSchedule = null;
+          student.studentProfile.scheduleStatus = 'Draft';
+          draft.finalizedAt = null;
+          draft.validatedAt = null; draft.validatedFingerprint = null;
+          draft.readyForStudentReviewAt = null; draft.readyForStudentReviewBy = null; draft.reviewFingerprint = null;
+        }
+        draft.workflowHistory.push({ action: action === 'process' ? 'processed' : 'reopened', actor: req.authenticatedUserId, at, ...(action === 'reopen' ? { reason } : {}) });
+        await draft.save({ session });
+        await student.save({ session });
+        return { at, draftId: draft._id, revision: draft.updatedAt.toISOString() };
+      });
+    } catch (error) {
+      const unavailable = error.code === 20 || error.codeName === 'IllegalOperation';
+      return res.status(unavailable ? 503 : error.status || 500).json({ error: unavailable
+        ? 'Schedule processing requires MongoDB configured as a replica set. No changes were saved.'
+        : error.status ? error.message : 'Unable to update the schedule. No changes were saved.' });
+    }
+    try {
+      if (action === 'process') await notifyScheduleProcessed(req.params.id, event.at);
+      else await notifyScheduleReviewReopened(req.params.id, event.draftId, event.revision);
+    } catch (error) { console.error('Unable to notify student about schedule transition:', error.message); }
+    return res.json({ message: action === 'process' ? 'Schedule processed.' : 'Schedule reopened as a draft.' });
+  });
+}
 
 async function saveDraftAssignments(req, res) {
   let result;
@@ -274,7 +332,7 @@ router.get('/students/:id/mandatory-courses', requireAuth, requireRole('advisor'
     return res.json(result);
   } catch (error) {
     if (!error.status) console.error('Unable to load mandatory course selection:', error.message);
-    return res.status(error.status || 500).json({ error: error.status ? error.message : 'Unable to load mandatory course selection.' });
+    return res.status(error.status || 500).json({ error: 'Unable to save mandatory course selection.' });
   }
 });
 

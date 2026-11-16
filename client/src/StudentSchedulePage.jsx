@@ -6,20 +6,35 @@ import { useEffect, useMemo, useState } from 'react';
 import MandatoryCourseSelectionPanel from './academic/MandatoryCourseSelectionPanel.jsx';
 import BachelorProjectPanel from './academic/BachelorProjectPanel.jsx';
 
-const meetingsOf = (slot) => !slot ? [] : slot.meetings?.length ? slot.meetings : [slot];
+const meetingsOf = (slot) =>
+  !slot ? [] : slot.meetings?.length ? slot.meetings : [slot];
 
-const dayOrder = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const dayOrder = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
 
-export default function StudentSchedulePage({ onBack, onSessionExpired, studentId }) {
+export default function StudentSchedulePage({
+  onBack,
+  onSessionExpired,
+  studentId,
+}) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [selectedCourseCode, setSelectedCourseCode] = useNavigationState('');
+  const [selectedCourseCode, setSelectedCourseCode] =
+    useNavigationState('');
   const [editing, setEditing] = useState(false);
   const [assignments, setAssignments] = useState([]);
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
+  const [reopenReason, setReopenReason] = useState('');
 
   async function load() {
     setLoading(true);
@@ -41,7 +56,9 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
       }
 
       if (!response.ok) {
-        throw new Error(result.error || 'Unable to load your schedule.');
+        throw new Error(
+          result.error || 'Unable to load your schedule.'
+        );
       }
 
       setData(result);
@@ -66,7 +83,12 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
     void load();
   }, [studentId]);
 
-  async function saveAction(path, method, body, successMessage = '') {
+  async function saveAction(
+    path,
+    method,
+    body,
+    successMessage = ''
+  ) {
     setSaving(true);
     setActionError('');
     setActionMessage('');
@@ -77,9 +99,13 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
         {
           method,
           credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+          },
           body: JSON.stringify({
-            revision: data.review.revision,
+            revision:
+              data.review?.revision ??
+              data.processing?.revision,
             ...body,
           }),
         }
@@ -100,7 +126,10 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
 
       setEditing(false);
       await load();
-      setActionMessage(successMessage);
+      setReopenReason('');
+      setActionMessage(
+        successMessage || result.message || ''
+      );
     } catch (failure) {
       setActionError(failure.message);
     } finally {
@@ -156,7 +185,11 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
 
         <div className="profile-error">
           <p>{error}</p>
-          <button className="text-button" onClick={load}>
+          <button
+            className="text-button"
+            type="button"
+            onClick={load}
+          >
             Try again
           </button>
         </div>
@@ -194,7 +227,8 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
           <h1 id="schedule-title">{statusLabel}</h1>
 
           <p>
-            {data.student.fullName} · {data.student.studentId || 'Student'}
+            {data.student.fullName} ·{' '}
+            {data.student.studentId || 'Student'}
             {' · '}
             {schedule.groupNumber
               ? `Group ${schedule.groupNumber}`
@@ -203,7 +237,10 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
         </div>
 
         <div className="schedule-page-actions">
-          <button type="button" onClick={printSchedule}>
+          <button
+            type="button"
+            onClick={printSchedule}
+          >
             Download / print
           </button>
 
@@ -223,7 +260,8 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
         </h1>
 
         <p>
-          {data.student.studentId || ''} · {data.student.major || ''}
+          {data.student.studentId || ''} ·{' '}
+          {data.student.major || ''}
           {' · '}
           {data.student.currentSemester || ''}
           {schedule.bachelorProject
@@ -237,6 +275,54 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
           ? 'This draft is not final.'
           : 'Final processed schedule.'}
       </p>
+
+      {data.processing?.canReopen && (
+        <form
+          className="course-detail-card no-print"
+          onSubmit={(event) => {
+            event.preventDefault();
+            saveAction('reopen', 'POST', {
+              reason: reopenReason,
+            });
+          }}
+        >
+          <h2>Reopen processed schedule</h2>
+
+          <label>
+            Reason for reopening
+            <textarea
+              required
+              maxLength={2000}
+              value={reopenReason}
+              disabled={saving}
+              onChange={(event) =>
+                setReopenReason(event.target.value)
+              }
+            />
+          </label>
+
+          <button
+            className="schedule-action-button"
+            type="submit"
+            disabled={saving || !reopenReason.trim()}
+          >
+            Reopen schedule
+          </button>
+
+          {actionError && (
+            <p
+              className="schedule-assignment-error"
+              role="alert"
+            >
+              {actionError}
+            </p>
+          )}
+        </form>
+      )}
+
+      {!data.review && actionMessage && (
+        <p role="status">{actionMessage}</p>
+      )}
 
       {data.review && (
         <section
@@ -272,9 +358,10 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
                 className="schedule-action-button"
                 type="button"
                 disabled={
-                  saving
-                  || !data.review.complete
-                  || schedule.status === 'ready_for_student_review'
+                  saving ||
+                  !data.review.complete ||
+                  schedule.status ===
+                    'ready_for_student_review'
                 }
                 onClick={() =>
                   saveAction('review-ready', 'POST', {})
@@ -290,6 +377,19 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
                 onClick={() => setEditing(!editing)}
               >
                 Edit draft assignments
+              </button>
+
+              <button
+                className="schedule-action-button"
+                type="button"
+                disabled={
+                  saving || !data.review.complete
+                }
+                onClick={() =>
+                  saveAction('process', 'POST', {})
+                }
+              >
+                Process schedule
               </button>
             </div>
           )}
@@ -322,15 +422,18 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
                 });
               }}
             >
-              {/* Requirement 75: Choose a course to see its slots. */}
-              {schedule.courses.length > 0 ? (
-                <div className="schedule-slot-editor">
+              <div className="schedule-slot-editor">
+                {schedule.courses.length > 0 ? (
                   <label>
                     Choose a course
                     <Dropdown
-                      value={selectedCourse?.courseCode || ''}
+                      value={
+                        selectedCourse?.courseCode || ''
+                      }
                       onChange={(event) =>
-                        setSelectedCourseCode(event.target.value)
+                        setSelectedCourseCode(
+                          event.target.value
+                        )
                       }
                     >
                       {schedule.courses.map((course) => (
@@ -338,196 +441,247 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
                           key={course.courseCode}
                           value={course.courseCode}
                         >
-                          {course.courseCode} — {course.courseName}
+                          {course.courseCode} —{' '}
+                          {course.courseName}
                         </option>
                       ))}
                     </Dropdown>
                   </label>
-                </div>
-              ) : (
-                <p>
-                  No courses are in this draft yet.
-                  Add a course before viewing its available slots.
-                </p>
-              )}
+                ) : (
+                  <p>
+                    No courses are in this draft yet.
+                    Add a course before viewing
+                    its available slots.
+                  </p>
+                )}
+              </div>
 
-              {/* Show the selected course's groups only. */}
-              {assignments.map((assignment, index) => {
-                const course = schedule.courses.find(
-                  (item) =>
-                    String(item.course) === assignment.course
-                );
+              {assignments.map(
+                (assignment, index) => {
+                  const course =
+                    schedule.courses.find(
+                      (item) =>
+                        String(item.course) ===
+                        assignment.course
+                    );
 
-                if (
-                  !course
-                  || course.courseCode !== selectedCourse?.courseCode
-                ) {
-                  return null;
-                }
+                  if (
+                    !course ||
+                    course.courseCode !==
+                      selectedCourse?.courseCode
+                  ) {
+                    return null;
+                  }
 
-                const offering = data.review.offerings.find(
-                  (item) =>
-                    String(item.course) === assignment.course
-                );
+                  const offering =
+                    data.review.offerings.find(
+                      (item) =>
+                        String(item.course) ===
+                        assignment.course
+                    );
 
-                return (
-                  <fieldset key={assignment.course}>
-                    <legend>
-                      {offering?.code || course.courseCode}
-                    </legend>
+                  return (
+                    <fieldset key={assignment.course}>
+                      <legend>
+                        {offering?.code ||
+                          course.courseCode}
+                      </legend>
 
-                    {['Lecture', 'Tutorial', 'Lab'].map((type) => {
-                      const groups =
-                        offering?.groups.filter(
-                          (group) => group.type === type
-                        ) || [];
+                      {[
+                        'Lecture',
+                        'Tutorial',
+                        'Lab',
+                      ].map((type) => {
+                        const groups =
+                          offering?.groups.filter(
+                            (group) =>
+                              group.type === type
+                          ) || [];
 
-                      const slotType = type.toLowerCase();
+                        const slotType =
+                          type.toLowerCase();
 
-                      const assigned = course[slotType];
+                        const assigned =
+                          course[slotType];
 
-                      if (!groups.length && !assigned) {
-                        return null;
-                      }
+                        if (
+                          !groups.length &&
+                          !assigned
+                        ) {
+                          return null;
+                        }
 
-                      const key = `${slotType}Group`;
+                        const key =
+                          `${slotType}Group`;
 
-                      const slotPath =
-                        `courses/${encodeURIComponent(assignment.course)}/slots/${slotType}`;
+                        const slotPath =
+                          `courses/${encodeURIComponent(
+                            assignment.course
+                          )}/slots/${slotType}`;
 
-                      return (
-                        <div
-                          className="schedule-slot-editor"
-                          key={type}
-                        >
-                          <label>
-                            {type} group
+                        return (
+                          <div
+                            className="schedule-slot-editor"
+                            key={type}
+                          >
+                            <label>
+                              {type} group
 
-                            <Dropdown
-                              disabled={saving}
-                              value={assignment[key]}
-                              onChange={(event) =>
-                                setAssignments((current) =>
-                                  current.map((item, i) =>
-                                    i === index
-                                      ? {
-                                          ...item,
-                                          [key]: event.target.value,
-                                        }
-                                      : item
-                                  )
-                                )
-                              }
-                            >
-                              <option value="">
-                                Not assigned
-                              </option>
-
-                              {groups.map((group) => (
-                                <option
-                                  key={group.groupNumber}
-                                  value={group.groupNumber}
-                                  disabled={
-                                    group.remainingCapacity === 0
-                                    && assigned?.groupNumber !== group.groupNumber
-                                  }
-                                >
-                                  Group {group.groupNumber}
-                                  {' — '}
-                                  {meetingsOf(group)
-                                    .map(
-                                      (meeting) =>
-                                        `${meeting.day} ${meeting.startTime}–${meeting.endTime}`
-                                    )
-                                    .join(', ')}
-                                  {' | '}
-                                  {group.remainingCapacity} seats left
-                                </option>
-                              ))}
-                            </Dropdown>
-                          </label>
-
-                          <p>
-                            Currently assigned:{' '}
-                            {assigned
-                              ? `Group ${assigned.groupNumber}`
-                              : 'Not assigned'}
-                          </p>
-
-                          <div className="schedule-page-actions">
-                            <button
-                              className="schedule-action-button"
-                              type="button"
-                              disabled={
-                                saving
-                                || !assignment[key]
-                                || assignment[key] === assigned?.groupNumber
-                              }
-                              onClick={() =>
-                                saveAction(
-                                  slotPath,
-                                  'PUT',
-                                  { groupNumber: assignment[key] },
-                                  `${type} slot saved. Review approval was cleared.`
-                                )
-                              }
-                            >
-                              {assigned
-                                ? `Save ${slotType} change`
-                                : `Assign ${slotType}`}
-                            </button>
-
-                            {assigned && (
-                              <button
-                                className="schedule-action-button schedule-action-button-danger"
-                                type="button"
+                              <Dropdown
                                 disabled={saving}
-                                onClick={() =>
-                                  saveAction(
-                                    slotPath,
-                                    'DELETE',
-                                    {},
-                                    `${type} slot removed. Review approval was cleared.`
+                                value={assignment[key]}
+                                onChange={(event) =>
+                                  setAssignments(
+                                    (current) =>
+                                      current.map(
+                                        (item, i) =>
+                                          i === index
+                                            ? {
+                                                ...item,
+                                                [key]:
+                                                  event
+                                                    .target
+                                                    .value,
+                                              }
+                                            : item
+                                      )
                                   )
                                 }
                               >
-                                Remove {slotType}
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
+                                <option value="">
+                                  Not assigned
+                                </option>
 
-                    <button
-                      className="schedule-action-button schedule-action-button-secondary"
-                      type="button"
-                      disabled={saving}
-                      onClick={() =>
-                        saveAction(
-                          `courses/${encodeURIComponent(assignment.course)}/groups`,
-                          'PUT',
-                          assignment
-                        )
-                      }
-                    >
-                      Save slots for this course
-                    </button>
-                  </fieldset>
-                );
-              })}
+                                {groups.map(
+                                  (group) => (
+                                    <option
+                                      key={
+                                        group.groupNumber
+                                      }
+                                      value={
+                                        group.groupNumber
+                                      }
+                                      disabled={
+                                        group.remainingCapacity ===
+                                          0 &&
+                                        assigned?.groupNumber !==
+                                          group.groupNumber
+                                      }
+                                    >
+                                      Group{' '}
+                                      {group.groupNumber}
+                                      {' — '}
+                                      {meetingsOf(
+                                        group
+                                      )
+                                        .map(
+                                          (meeting) =>
+                                            `${meeting.day} ${meeting.startTime}–${meeting.endTime}`
+                                        )
+                                        .join(', ')}
+                                      {' | '}
+                                      {
+                                        group.remainingCapacity
+                                      }{' '}
+                                      seats left
+                                    </option>
+                                  )
+                                )}
+                              </Dropdown>
+                            </label>
+
+                            <p>
+                              Currently assigned:{' '}
+                              {assigned
+                                ? `Group ${assigned.groupNumber}`
+                                : 'Not assigned'}
+                            </p>
+
+                            <div className="schedule-page-actions">
+                              <button
+                                className="schedule-action-button"
+                                type="button"
+                                disabled={
+                                  saving ||
+                                  !assignment[key] ||
+                                  assignment[key] ===
+                                    assigned?.groupNumber
+                                }
+                                onClick={() =>
+                                  saveAction(
+                                    slotPath,
+                                    'PUT',
+                                    {
+                                      groupNumber:
+                                        assignment[key],
+                                    },
+                                    `${type} slot saved. Review approval was cleared.`
+                                  )
+                                }
+                              >
+                                {assigned
+                                  ? `Save ${slotType} change`
+                                  : `Assign ${slotType}`}
+                              </button>
+
+                              {assigned && (
+                                <button
+                                  className="schedule-action-button schedule-action-button-danger"
+                                  type="button"
+                                  disabled={saving}
+                                  onClick={() =>
+                                    saveAction(
+                                      slotPath,
+                                      'DELETE',
+                                      {},
+                                      `${type} slot removed. Review approval was cleared.`
+                                    )
+                                  }
+                                >
+                                  Remove {slotType}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+
+                      <button
+                        className="schedule-action-button schedule-action-button-secondary"
+                        type="button"
+                        disabled={saving}
+                        onClick={() =>
+                          saveAction(
+                            `courses/${encodeURIComponent(
+                              assignment.course
+                            )}/groups`,
+                            'PUT',
+                            assignment
+                          )
+                        }
+                      >
+                        Save slots for this course
+                      </button>
+                    </fieldset>
+                  );
+                }
+              )}
 
               <p>
-                Choose a course to view its available lecture,
-                tutorial and lab groups with remaining capacities.
-                Removing a required slot makes the draft incomplete.
-                Changes clear the current review approval.
+                Choose a course to view its available
+                lecture, tutorial and lab groups with
+                remaining capacities. Removing a
+                required slot makes the draft
+                incomplete. Changes clear the
+                current review approval.
               </p>
 
               <button
                 className="schedule-action-button"
                 type="submit"
-                disabled={saving || !assignments.length}
+                disabled={
+                  saving || !assignments.length
+                }
               >
                 Save draft assignments
               </button>
@@ -540,13 +694,16 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
         <div>
           <span>Academic term</span>
           <strong>
-            {schedule.term?.name || 'Processed term'}
+            {schedule.term?.name ||
+              'Processed term'}
           </strong>
         </div>
 
         <div>
           <span>Registered courses</span>
-          <strong>{schedule.courses.length}</strong>
+          <strong>
+            {schedule.courses.length}
+          </strong>
         </div>
 
         <div>
@@ -556,13 +713,17 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
 
         <div>
           <span>Schedule group</span>
-          <strong>{schedule.groupNumber || '—'}</strong>
+          <strong>
+            {schedule.groupNumber || '—'}
+          </strong>
         </div>
 
         {schedule.bachelorProject && (
           <div>
             <span>Bachelor project</span>
-            <strong>{schedule.bachelorProject.season}</strong>
+            <strong>
+              {schedule.bachelorProject.season}
+            </strong>
           </div>
         )}
       </section>
@@ -573,40 +734,61 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
       >
         <div className="section-heading">
           <div>
-            <p className="eyebrow">WEEKLY VIEW</p>
-            <h2 id="weekly-title">Your week at a glance</h2>
+            <p className="eyebrow">
+              WEEKLY VIEW
+            </p>
+            <h2 id="weekly-title">
+              Your week at a glance
+            </h2>
           </div>
         </div>
 
         <div className="weekly-grid">
           {dayOrder.map((day) => (
-            <div className="weekly-day" key={day}>
+            <div
+              className="weekly-day"
+              key={day}
+            >
               <h3>{day}</h3>
 
               {slots
-                .filter((slot) => slot.day === day)
+                .filter(
+                  (slot) => slot.day === day
+                )
                 .sort((a, b) =>
-                  a.startTime.localeCompare(b.startTime)
+                  a.startTime.localeCompare(
+                    b.startTime
+                  )
                 )
                 .map((slot, index) => (
                   <article
                     className="weekly-slot"
                     key={`${day}-${slot.courseCode}-${slot.type}-${index}`}
                   >
-                    <strong>{slot.courseCode}</strong>
-                    <span>{slot.courseName}</span>
+                    <strong>
+                      {slot.courseCode}
+                    </strong>
                     <span>
-                      {slot.type} · {slot.groupNumber}
+                      {slot.courseName}
                     </span>
                     <span>
-                      {slot.startTime}–{slot.endTime}
+                      {slot.type} ·{' '}
+                      {slot.groupNumber}
+                    </span>
+                    <span>
+                      {slot.startTime}–
+                      {slot.endTime}
                     </span>
                     <span>{slot.room}</span>
                   </article>
                 ))}
 
-              {!slots.some((slot) => slot.day === day) && (
-                <p className="day-off">Day off</p>
+              {!slots.some(
+                (slot) => slot.day === day
+              ) && (
+                <p className="day-off">
+                  Day off
+                </p>
               )}
             </div>
           ))}
@@ -619,7 +801,9 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
       >
         <div className="section-heading">
           <div>
-            <p className="eyebrow">COURSE REGISTRATION</p>
+            <p className="eyebrow">
+              COURSE REGISTRATION
+            </p>
             <h2 id="registered-courses-title">
               Registered courses
             </h2>
@@ -638,29 +822,43 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
             </thead>
 
             <tbody>
-              {schedule.courses.map((course) => (
-                <tr
-                  key={String(course.course) + course.courseCode}
-                >
-                  <td>
-                    <strong>{course.courseCode}</strong>
-                  </td>
-                  <td>{course.courseName}</td>
-                  <td>{course.creditHours}</td>
-                  <td>
-                    {[
-                      course.lecture &&
-                        `L ${course.lecture.groupNumber}`,
-                      course.tutorial &&
-                        `T ${course.tutorial.groupNumber}`,
-                      course.lab &&
-                        `Lab ${course.lab.groupNumber}`,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </td>
-                </tr>
-              ))}
+              {schedule.courses.map(
+                (course) => (
+                  <tr
+                    key={
+                      String(course.course) +
+                      course.courseCode
+                    }
+                  >
+                    <td>
+                      <strong>
+                        {course.courseCode}
+                      </strong>
+                    </td>
+
+                    <td>
+                      {course.courseName}
+                    </td>
+
+                    <td>
+                      {course.creditHours}
+                    </td>
+
+                    <td>
+                      {[
+                        course.lecture &&
+                          `L ${course.lecture.groupNumber}`,
+                        course.tutorial &&
+                          `T ${course.tutorial.groupNumber}`,
+                        course.lab &&
+                          `Lab ${course.lab.groupNumber}`,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </td>
+                  </tr>
+                )
+              )}
             </tbody>
 
             <tfoot>
@@ -682,7 +880,9 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
       >
         <div className="section-heading">
           <div>
-            <p className="eyebrow">COURSE INFORMATION</p>
+            <p className="eyebrow">
+              COURSE INFORMATION
+            </p>
             <h2 id="course-details-title">
               Course details
             </h2>
@@ -693,19 +893,29 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
               Select a registered course
 
               <Dropdown
-                value={selectedCourse?.courseCode || ''}
+                value={
+                  selectedCourse?.courseCode ||
+                  ''
+                }
                 onChange={(event) =>
-                  setSelectedCourseCode(event.target.value)
+                  setSelectedCourseCode(
+                    event.target.value
+                  )
                 }
               >
-                {schedule.courses.map((course) => (
-                  <option
-                    key={course.courseCode}
-                    value={course.courseCode}
-                  >
-                    {course.courseCode} — {course.courseName}
-                  </option>
-                ))}
+                {schedule.courses.map(
+                  (course) => (
+                    <option
+                      key={course.courseCode}
+                      value={
+                        course.courseCode
+                      }
+                    >
+                      {course.courseCode} —{' '}
+                      {course.courseName}
+                    </option>
+                  )
+                )}
               </Dropdown>
             </label>
           )}
@@ -714,32 +924,59 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
         {selectedCourse && (
           <article className="course-detail-card selected-course-detail">
             <div>
-              <strong>{selectedCourse.courseCode}</strong>
-              <h3>{selectedCourse.courseName}</h3>
+              <strong>
+                {selectedCourse.courseCode}
+              </strong>
+
+              <h3>
+                {selectedCourse.courseName}
+              </h3>
+
               <span>
-                {selectedCourse.creditHours} credit hours
+                {selectedCourse.creditHours}{' '}
+                credit hours
               </span>
             </div>
 
             <div className="course-slot-list">
               {[
-                ['Lecture', selectedCourse.lecture],
-                ['Tutorial', selectedCourse.tutorial],
-                ['Lab', selectedCourse.lab],
+                [
+                  'Lecture',
+                  selectedCourse.lecture,
+                ],
+                [
+                  'Tutorial',
+                  selectedCourse.tutorial,
+                ],
+                [
+                  'Lab',
+                  selectedCourse.lab,
+                ],
               ]
-                .filter(([, slot]) => slot)
-                .flatMap(([label, slot]) =>
-                  meetingsOf(slot).map((meeting, index) => (
-                    <div key={`${label}-${index}`}>
-                      <b>
-                        {label} {slot.groupNumber}
-                      </b>
-                      <span>
-                        {meeting.day} · {meeting.startTime}–
-                        {meeting.endTime} · {meeting.room}
-                      </span>
-                    </div>
-                  ))
+                .filter(
+                  ([, slot]) => slot
+                )
+                .flatMap(
+                  ([label, slot]) =>
+                    meetingsOf(slot).map(
+                      (meeting, index) => (
+                        <div
+                          key={`${label}-${index}`}
+                        >
+                          <b>
+                            {label}{' '}
+                            {slot.groupNumber}
+                          </b>
+
+                          <span>
+                            {meeting.day} ·{' '}
+                            {meeting.startTime}–
+                            {meeting.endTime} ·{' '}
+                            {meeting.room}
+                          </span>
+                        </div>
+                      )
+                    )
                 )}
             </div>
           </article>
@@ -748,10 +985,14 @@ export default function StudentSchedulePage({ onBack, onSessionExpired, studentI
 
       <p className="schedule-generated">
         {schedule.processedAt
-          ? `Processed ${new Date(schedule.processedAt).toLocaleString()}`
+          ? `Processed ${new Date(
+              schedule.processedAt
+            ).toLocaleString()}`
           : `Draft updated ${
               schedule.updatedAt
-                ? new Date(schedule.updatedAt).toLocaleString()
+                ? new Date(
+                    schedule.updatedAt
+                  ).toLocaleString()
                 : '—'
             }`}.
       </p>
