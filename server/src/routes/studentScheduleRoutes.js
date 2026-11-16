@@ -20,6 +20,9 @@ import { getBachelorProjectSelection, saveBachelorProjectSelection } from '../se
 import Term from '../models/Term.js';
 import AdvisorMembership from '../models/AdvisorMembership.js';
 
+// Requirement 123
+import { recordScheduleActivity } from '../services/scheduleActivityHistoryService.js';
+
 const router = Router();
 const STUDENT_ROLES = ['normal_student', 'advising_student'];
 
@@ -244,9 +247,37 @@ for (const action of ['process', 'reopen']) {
           draft.validatedAt = null; draft.validatedFingerprint = null;
           draft.readyForStudentReviewAt = null; draft.readyForStudentReviewBy = null; draft.reviewFingerprint = null;
         }
+
+        // Requirement 123: Automatically record schedule processing and reopening.
+        // This runs in the same transaction as the schedule update.
+        const staff = await User.findById(req.authenticatedUserId)
+          .select('fullName email role')
+          .session(session);
+
+        if (!staff) fail(403, 'Staff member not found.');
+
+        const previousProcessedCount = draft.workflowHistory.filter(
+          (entry) => entry.action === 'processed'
+        ).length;
+
+        const scheduleVersion = action === 'process'
+          ? previousProcessedCount + 1
+          : previousProcessedCount;
+
         draft.workflowHistory.push({ action: action === 'process' ? 'processed' : 'reopened', actor: req.authenticatedUserId, at, ...(action === 'reopen' ? { reason } : {}) });
+
+        await recordScheduleActivity({
+          student,
+          staff,
+          action: action === 'process' ? 'Processed' : 'Reopened',
+          scheduleVersion,
+          reason: action === 'reopen' ? reason : null,
+          session,
+        });
+
         await draft.save({ session });
         await student.save({ session });
+
         return { at, draftId: draft._id, revision: draft.updatedAt.toISOString() };
       });
     } catch (error) {
