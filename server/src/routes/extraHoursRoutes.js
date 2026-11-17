@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { createExtraHoursRequest } from '../services/extraHoursService.js/index.js';
-import ExtraHoursRequest from '../models/ExtraHoursRequest.js/index.js';
+import { createExtraHoursRequest } from '../services/extraHoursService.js';
+import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
 
 const router = Router();
 

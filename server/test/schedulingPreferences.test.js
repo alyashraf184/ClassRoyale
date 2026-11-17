@@ -158,7 +158,7 @@ test('requirement 57: Advising Students submit and update scheduling preferences
     const normal = await create('Normal Student', 'normal_student', { studentProfile: { studentId: '64-99999' } });
     await AdvisorMembership.create({ advisor: advisor._id, status: 'active' });
     const own = await create('Alpha Student', 'advising_student', { studentProfile: {
-      studentId: '64-12345', major: 'MET', assignedAdvisor: advisor._id, scheduleStatus: 'Processed', blockingStep: 'Advisor review',
+      studentId: '64-12345', major: 'CSEN', assignedAdvisor: advisor._id, scheduleStatus: 'Processed', blockingStep: 'Advisor review',
       processedSchedule: { processedAt: new Date('2026-09-01'), groupNumber: 'G1', courses: [{ courseCode: 'CSEN 301', creditHours: 6 }] },
     } });
     const other = await create('Beta Student', 'advising_student', { studentProfile: { studentId: '64-23456' } });
@@ -172,7 +172,7 @@ test('requirement 57: Advising Students submit and update scheduling preferences
     const winter = await term('Winter 2026', 'Winter', 2026, '2026-10-01', '2027-01-31', '2026-10-20');
     const spring = await term('Spring 2027', 'Spring', 2027, '2027-02-15', '2027-06-30', '2027-03-01');
 
-    const course = (code, name) => Course.create({ code, name, creditHours: 6, type: 'core', faculty: 'MET', recommendedSemester: 5, offeringSeasons: ['Winter'] });
+    const course = (code, name) => Course.create({ code, name, creditHours: 6, type: 'core', faculty: 'CSEN', recommendedSemester: 5, offeringSeasons: ['Winter'] });
     const databases = await course('CSEN 501', 'Databases I');
     const networks = await course('CSEN 503', 'Introduction to Communication Networks');
     const group = (type, groupNumber, dayName, startTime, endTime, assignedCount = 0) => ({ type, groupNumber, day: dayName, startTime, endTime, room: 'SECRET-ROOM', maxCapacity: 30, assignedCount });

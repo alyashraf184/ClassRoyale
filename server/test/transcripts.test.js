@@ -28,22 +28,22 @@ test('requirement 55: transcripts per attended academic year', async (t) => {
     const removed = await create('Removed Advisor', 'advisor');
     const coordinator = await create('Coordinator', 'coordinator');
     const admin = await create('Admin', 'administrator');
-    const normal = await create('Normal Student', 'normal_student', { studentProfile: { studentId: '64-99999', major: 'MET' } });
+    const normal = await create('Normal Student', 'normal_student', { studentProfile: { studentId: '64-99999', major: 'CSEN' } });
     await AdvisorMembership.create([
       { advisor: advisor._id, status: 'active' }, { advisor: otherAdvisor._id, status: 'active' },
       { advisor: removed._id, status: 'removed' },
     ]);
     const own = await create('Alpha Student', 'advising_student', { studentProfile: {
-      studentId: '64-12345', major: 'MET', currentSemester: 'Semester 5', assignedAdvisor: advisor._id,
+      studentId: '64-12345', major: 'CSEN', currentSemester: 'Semester 5', assignedAdvisor: advisor._id,
       academicStanding: 'PRIVATE-STANDING', scheduleStatus: 'Draft',
     } });
     const empty = await create('Beta Student', 'advising_student', { studentProfile: { studentId: '64-23456', major: 'DMET' } });
     const incomplete = await create('Missing Profile Student', 'advising_student');
-    const inactiveStudent = await create('Inactive Student', 'advising_student', { isActive: false, studentProfile: { major: 'MET' } });
+    const inactiveStudent = await create('Inactive Student', 'advising_student', { isActive: false, studentProfile: { major: 'CSEN' } });
 
     const course = (code, name, creditHours) => Course.create({
       code, name, creditHours,
-      type: 'core', faculty: 'MET', recommendedSemester: 1, offeringSeasons: ['Winter'],
+      type: 'core', faculty: 'CSEN', recommendedSemester: 1, offeringSeasons: ['Winter'],
     });
     const programming = await course('CSEN 102', 'Introduction to Computer Science', 6);
     const maths = await course('MATH 103', 'Mathematics I', 4);
@@ -166,7 +166,7 @@ test('requirement 55: transcripts per attended academic year', async (t) => {
 
     await t.test('a transcript groups Winter, Spring and Summer with makeup sections only where present', async () => {
       const result = (await transcript(own, '2025-2026')).body.transcript;
-      assert.deepEqual(result.student, { fullName: 'Alpha Student', studentId: '64-12345', major: 'MET' });
+      assert.deepEqual(result.student, { fullName: 'Alpha Student', studentId: '64-12345', major: 'CSEN' });
       assert.equal(result.academicYear, '2025-2026');
       assert.deepEqual(result.seasons.map((season) => [season.season, season.termName]), [['Winter', 'Winter 2025'], ['Spring', 'Spring 2026'], ['Summer', 'Summer 2026']]);
       const [winter, spring, summer] = result.seasons;
@@ -245,7 +245,7 @@ test('requirement 55: transcripts per attended academic year', async (t) => {
 
     await t.test('requirement 54 history keeps its shape and counts makeups as attempts', async () => {
       const history = (await get('/me', ownCookie)).body.academicHistory;
-      assert.deepEqual(Object.keys(history).sort(), ['completed', 'current', 'programFaculty', 'remaining', 'student', 'summary']);
+      assert.deepEqual(Object.keys(history).sort(), ['completed', 'current', 'programMajor', 'remaining', 'student', 'summary']);
       assert.deepEqual(Object.keys(history.completed[0]).sort(), ['courseCode', 'courseName', 'creditHours', 'grade', 'passed', 'termName']);
       assert.equal(history.completed.length, 8);
       // Every completed attempt: 64.6 (2025-2026) + 2.0×6 + 1.3×6 over 22 + 12 hours = 2.482…

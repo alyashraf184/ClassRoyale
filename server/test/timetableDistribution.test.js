@@ -4,7 +4,7 @@ import CourseOffering from '../src/models/CourseOffering.js';
 import { assertScheduleHasNoClashes, distributeOfferingGroups, slotsOverlap, groupKey, TEACHING_DAYS } from '../src/services/timetableDistribution.js';
 
 function offering(index, extra = {}) {
-  return { _id: `offering-${index}`, term: 'term', eligibleMajors: ['MET', 'DMET'], eligibleSemesters: [1],
+  return { _id: `offering-${index}`, term: 'term', eligibleMajors: ['CSEN', 'DMET'], eligibleSemesters: [1],
     instructors: [`teacher-${index}`], groups: ['Lecture', 'Tutorial'].map((type) => ({ type, groupNumber: '1',
       room: `room-${index}`, maxCapacity: 35, assignedCount: index, day: 'Sunday', startTime: '08:00', endTime: '10:00' })), ...extra };
 }
@@ -31,7 +31,7 @@ test('distributes a cohort across weekdays and several time blocks without clash
 
 test('different cohorts and group numbers cannot double book a room or instructor', () => {
   const input = Array.from({ length: 6 }, (_, index) => offering(index, {
-    eligibleMajors: [index % 2 ? 'MET' : 'DMET'], eligibleSemesters: [index + 1],
+    eligibleMajors: [index % 2 ? 'CSEN' : 'DMET'], eligibleSemesters: [index + 1],
     instructors: ['shared-teacher'], groups: [{ ...offering(index).groups[0], groupNumber: String(index), room: 'shared-room' }],
   }));
   const groups = distributeOfferingGroups(input).flatMap((plan) => plan.groups);

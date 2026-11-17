@@ -11,7 +11,7 @@ export async function getWorkflowStateMap(students) {
         student: { $in: advisingStudents.map((student) => student._id) },
         finalizedAt: null,
       })
-      .select('student term updatedAt validatedAt validatedFingerprint reviewFingerprint readyForStudentReviewAt readyForStudentReviewBy finalizedAt courses requiredCourses validationIssues')
+      .select('student term updatedAt validatedAt validatedFingerprint reviewFingerprint readyForStudentReviewAt readyForStudentReviewBy finalizedAt courses requiredCourses validationIssues mandatoryCourseSelectionCompleted bachelorProject')
       .sort({ updatedAt: -1, _id: -1 })
       .lean()
     : [];

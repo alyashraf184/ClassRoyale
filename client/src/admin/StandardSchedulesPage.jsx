@@ -29,7 +29,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
   const [editing, setEditing] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState({
-    term: '', major: 'MET', semester: '1', studyGroup: '', courses: [emptyCourse()],
+    term: '', major: 'CSEN', semester: '1', studyGroup: '', courses: [emptyCourse()],
   });
   const [studentSearch, setStudentSearch] = useState('');
   const [assignmentTemplate, setAssignmentTemplate] = useState({});
@@ -93,7 +93,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
     setError('');
     setForm({
       term: termId || terms[0]?._id || '',
-      major: 'MET',
+      major: 'CSEN',
       semester: '1',
       studyGroup: '',
       courses: [emptyCourse()],
@@ -173,7 +173,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
       setMessage(editing ? 'Standard schedule template updated.' : 'Standard schedule template created.');
       setEditing(null);
       setFormOpen(false);
-      setForm({ term: '', major: 'MET', semester: '1', studyGroup: '', courses: [emptyCourse()] });
+      setForm({ term: '', major: 'CSEN', semester: '1', studyGroup: '', courses: [emptyCourse()] });
       setTemplates((current) => {
         const item = result.template;
         const exists = current.some((template) => template._id === item._id);
@@ -256,7 +256,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
             </label>
             <label>Major
               <Dropdown value={form.major} onChange={(e) => setForm({ ...form, major: e.target.value })}>
-                <option value="MET">MET</option>
+                <option value="CSEN">CSEN</option>
                 <option value="DMET">DMET</option>
               </Dropdown>
             </label>
@@ -299,7 +299,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
           <div className="schedule-form-actions">
             <button type="button" className="text-button" onClick={() => setForm((current) => ({ ...current, courses: [...current.courses, emptyCourse()] }))}>+ Add course</button>
             <button type="submit" className="submit-button" disabled={saving}>{saving ? 'Saving…' : editing ? 'Update template' : 'Create template'}</button>
-            <button type="button" className="text-button" onClick={() => { setFormOpen(false); setEditing(null); setForm({ term: '', major: 'MET', semester: '1', studyGroup: '', courses: [emptyCourse()] }); }}>Cancel</button>
+            <button type="button" className="text-button" onClick={() => { setFormOpen(false); setEditing(null); setForm({ term: '', major: 'CSEN', semester: '1', studyGroup: '', courses: [emptyCourse()] }); }}>Cancel</button>
           </div>
         </form>
       )}

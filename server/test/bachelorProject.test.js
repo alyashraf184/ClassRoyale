@@ -30,7 +30,7 @@ test('requirement 60: staff select eligible bachelor-project season and enforce 
       fullName: name, email: `${name.toLowerCase().replaceAll(' ', '.')}@guc.edu.eg`,
       passwordHash: 'private', role, isActive: true, ...extra,
     });
-    const profile = { studentId: '64-86301', major: 'MET', currentSemester: 'Semester 8' };
+    const profile = { studentId: '64-86301', major: 'CSEN', currentSemester: 'Semester 8' };
     const student = await makeUser('Project Eligible Student', 'advising_student', { studentProfile: profile });
     const ineligibleStudent = await makeUser('Project Ineligible Student', 'advising_student', {
       studentProfile: { ...profile, studentId: '64-86302' },
@@ -52,7 +52,7 @@ test('requirement 60: staff select eligible bachelor-project season and enforce 
       advisingDeadline: new Date('2098-09-20'), swapDeadline: new Date('2098-11-01'),
     });
     const makeCourse = (code, name, type, recommendedSemester = 1) => Course.create({
-      code, name, creditHours: 2, type, faculty: 'MET', recommendedSemester, offeringSeasons: ['Winter', 'Spring'],
+      code, name, creditHours: 2, type, faculty: 'CSEN', recommendedSemester, offeringSeasons: ['Winter', 'Spring'],
     });
     const [coreOne, coreTwo, english, rpw, thirdCore, humanities, seminar, projectManagement, electiveOne, electiveTwo, electiveThree] = await Promise.all([
       makeCourse('CSEN 101', 'Computer Science I', 'core'),

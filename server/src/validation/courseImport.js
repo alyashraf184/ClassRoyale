@@ -14,6 +14,8 @@ export const CSV_COLUMNS = [
   { header: 'recommended_semester', field: 'recommendedSemester', required: true },
   { header: 'offering_seasons', field: 'offeringSeasons', required: true },
   { header: 'prerequisites', field: 'prerequisites', required: true },
+  // Optional: the programmes that include the course, e.g. "CSEN;DMET". Defaults to faculty_major.
+  { header: 'majors', field: 'majors', required: false },
 ];
 
 const squash = (value) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -29,6 +31,8 @@ const ALIASES = new Map([
   ['season', CSV_COLUMNS[6]],
   ['offeringseason', CSV_COLUMNS[6]],
   ['seasons', CSV_COLUMNS[6]],
+  ['programmes', CSV_COLUMNS[8]],
+  ['programs', CSV_COLUMNS[8]],
 ]);
 
 const columnByField = Object.fromEntries(CSV_COLUMNS.map((column) => [column.field, column.header]));
@@ -45,6 +49,7 @@ function toCourseBody(fields, columns) {
     if (column.field === 'prerequisites') body.prerequisites = cell ? cell.split(/[;,|]/).map((item) => item.trim()).filter(Boolean) : [];
     else if (column.field === 'type') body.type = cell.toLowerCase();
     else if (column.field === 'faculty') body.faculty = cell.toUpperCase();
+    else if (column.field === 'majors') body.majors = cell.split(/[;,|]/).map((item) => item.trim().toUpperCase()).filter(Boolean);
     else if (column.field === 'offeringSeasons') {
       body.offeringSeasons = cell
         .split(/[;,|]/)

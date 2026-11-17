@@ -2,7 +2,7 @@ import Dropdown from '../components/Dropdown.jsx';
 import { Fragment, useEffect, useState } from 'react';
 import LoadingState from '../components/LoadingState.jsx';
 
-const MAJORS = ['MET', 'DMET'];
+const MAJORS = ['CSEN', 'DMET'];
 
 export default function CourseOfferingsPage() {
   const [offerings, setOfferings] = useState([]);
@@ -27,6 +27,16 @@ export default function CourseOfferingsPage() {
     groups: [{ type: 'Lecture', groupNumber: 'L1', day: 'Sunday', startTime: '08:00', endTime: '10:00', room: 'H1', maxCapacity: 30 }]
   });
   const selectedCourse = courses.find(course => course._id === newOffering.course);
+  // Eligible majors default to the programmes that include the course; an admin may narrow them.
+  const selectOfferingCourse = (courseId) => {
+    const picked = courses.find(course => course._id === courseId);
+    const programmes = picked?.majors?.length ? picked.majors : picked ? [picked.faculty] : [];
+    setNewOffering(current => ({
+      ...current,
+      course: courseId,
+      eligibleMajors: current.eligibleMajors.length ? current.eligibleMajors : [...programmes],
+    }));
+  };
   const weeklySlotTotal = Number(newOffering.lectureSlots) + Number(newOffering.tutorialSlots) + Number(newOffering.labSlots);
   const requiredWeeklySlots = selectedCourse ? selectedCourse.creditHours / 2 : 0;
   const sourceYears = [...new Set(terms.map((term) => term.year))].sort((a, b) => b - a);
@@ -273,7 +283,7 @@ export default function CourseOfferingsPage() {
       <h3>{editingOfferingId ? 'Edit course offering' : 'Create course offering'}</h3>
       <div className="admin-field offering-course-field">
         <label htmlFor="offering-course">Course</label>
-        <Dropdown id="offering-course" value={newOffering.course} onChange={e => setNewOffering({...newOffering, course: e.target.value})} required>
+        <Dropdown id="offering-course" value={newOffering.course} onChange={e => selectOfferingCourse(e.target.value)} required>
           <option value="">Select Course</option>
           {courses.length === 0 && <option disabled>No courses found in database</option>}
           {courses.map(c => <option key={c._id} value={c._id}>{c.code} - {c.name} ({c.creditHours} credits)</option>)}
@@ -466,7 +476,7 @@ export default function CourseOfferingsPage() {
           <h3>{editingOfferingId ? 'Edit course offering' : 'Create course offering'}</h3>
           <div className="admin-field offering-course-field">
             <label htmlFor="offering-course">Course</label>
-            <Dropdown id="offering-course" value={newOffering.course} onChange={e => setNewOffering({...newOffering, course: e.target.value})} required>
+            <Dropdown id="offering-course" value={newOffering.course} onChange={e => selectOfferingCourse(e.target.value)} required>
               <option value="">Select Course</option>
               {courses.length === 0 && <option disabled>No courses found in database</option>}
               {courses.map(c => <option key={c._id} value={c._id}>{c.code} - {c.name} ({c.creditHours} credits)</option>)}

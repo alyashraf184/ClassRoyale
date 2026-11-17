@@ -57,7 +57,7 @@ test('review actions enforce role, completeness, concurrency and approval invali
     const term = await Term.create({ season: 'Winter', year: 2026, name: 'Winter 2026',
       termStart: new Date('2026-10-01'), termEnd: new Date('2027-01-31'), teachingStart: new Date('2026-10-01'), teachingEnd: new Date('2027-01-20'),
       advisingDeadline: new Date('2026-09-30'), swapDeadline: new Date('2026-11-01') });
-    const course = await Course.create({ code: 'CSEN 111', name: 'Computing', creditHours: 6, type: 'core', faculty: 'MET', recommendedSemester: 1, offeringSeasons: ['Winter'] });
+    const course = await Course.create({ code: 'CSEN 111', name: 'Computing', creditHours: 6, type: 'core', faculty: 'CSEN', recommendedSemester: 1, offeringSeasons: ['Winter'] });
     const offering = await CourseOffering.create({ ...source, _id: undefined, course: course._id, term: term._id });
     const courseSnapshot = { ...complete().courses[0], course: course._id, courseCode: course.code, creditHours: 6 };
     const draft = await ScheduleDraft.create({ student: student._id, term: term._id, courses: [courseSnapshot], requiredCourses: [] });

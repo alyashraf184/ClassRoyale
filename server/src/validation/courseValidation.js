@@ -1,4 +1,5 @@
 import Course, { COURSE_FACULTIES, COURSE_TYPES, OFFERING_SEASONS } from '../models/Course.js';
+import { STUDENT_MAJORS } from '../utils/majors.js';
 
 export function normalizeCourseCode(value) {
   if (typeof value !== 'string') return '';
@@ -35,6 +36,16 @@ export function validateCourseFields(body = {}) {
     fieldErrors.faculty = `Faculty/major must be one of: ${COURSE_FACULTIES.join(', ')}.`;
   } else {
     value.faculty = body.faculty;
+  }
+
+  // Programmes that include the course. Omitted or empty means only the owning faculty's programme.
+  const majors = body.majors ?? [];
+  if (!Array.isArray(majors) || majors.some((major) => !STUDENT_MAJORS.includes(major))) {
+    fieldErrors.majors = `Programmes must be chosen from: ${STUDENT_MAJORS.join(', ')}.`;
+  } else if (majors.length) {
+    value.majors = STUDENT_MAJORS.filter((major) => majors.includes(major));
+  } else if (value.faculty) {
+    value.majors = [value.faculty];
   }
 
   const semester = wholeNumber(body.recommendedSemester, { min: 1, max: 10 });

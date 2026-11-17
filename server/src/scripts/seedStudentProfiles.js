@@ -8,7 +8,7 @@ const demoProfiles = [
     studentProfile: {
       studentId: '55-0001',
       studentType: 'Normal Student',
-      major: 'MET',
+      major: 'CSEN',
       currentSemester: 'Semester 5',
       academicStanding: 'Good standing',
     },
@@ -18,7 +18,7 @@ const demoProfiles = [
     studentProfile: {
       studentId: '55-0002',
       studentType: 'Advising Student',
-      major: 'MET',
+      major: 'CSEN',
       currentSemester: 'Semester 5',
       academicStanding: 'Good standing',
       scheduleStatus: 'Not Started',

@@ -5,15 +5,16 @@ const COLUMNS = [
   ['name', 'Course name', true],
   ['credit_hours', 'Whole number from 2 to 12, including odd values', true],
   ['course_type', 'core, elective or huma', true],
-  ['faculty_major', 'MET or DMET', true],
+  ['faculty_major', 'Owning department: CSEN or DMET', true],
   ['recommended_semester', 'Whole number 1 to 10', true],
   ['offering_seasons', 'Winter, Spring and/or Summer, separated by ; (e.g. Winter;Spring)', true],
   ['prerequisites', 'Course codes separated by ; (can be empty)', true],
+  ['majors', 'Optional. Programmes that include the course: CSEN and/or DMET, separated by ; (defaults to faculty_major)', false],
 ];
 
 const TEMPLATE = `${COLUMNS.map(([name]) => name).join(',')}
-CSEN 102,Introduction to Computer Science,6,core,MET,1,Winter,
-CSEN 202,Introduction to Computer Programming,6,core,MET,2,Winter;Spring;Summer,CSEN 102
+CSEN 102,Introduction to Computer Science,6,core,CSEN,1,Winter,,CSEN;DMET
+CSEN 202,Introduction to Computer Programming,6,core,CSEN,2,Winter;Spring;Summer,CSEN 102,CSEN;DMET
 `;
 
 function downloadTemplate() {
@@ -86,8 +87,9 @@ export default function CourseImport({ onCancel, onImported, onSessionExpired })
         You can upload the MET and DMET Curriculum sheet directly as XLSX, or export it as CSV.
         Split course codes, semester headings, Total Hours and Prerequisite 1–3 are supported;
         X means no prerequisite. Semester headings determine the recommended semester and
-        Winter (odd semester) or Spring (even semester). CSEN sections use MET; DMET sections
-        use DMET; common sections use MET. Courses default to core, with HUMA and language
+        Winter (odd semester) or Spring (even semester). DMET-coded courses belong to the DMET
+        department and all others to CSEN; common sections are included in both programmes, and
+        CSEN or DMET sections only in that major's programme. Courses default to core, with HUMA and language
         courses using huma. Language courses default to semester 1 and all seasons.
         Use the flat template below to specify other values. Placeholder codes, duplicate courses
         and invalid totals must be corrected before importing.

@@ -5,91 +5,13 @@ import CourseOffering from '../models/CourseOffering.js';
 import Term from '../models/Term.js';
 import StandardScheduleTemplate from '../models/StandardScheduleTemplate.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { assertScheduleHasNoClashes } from '../services/timetableDistribution.js';
-import { snapshotGroup, meetingsOf } from '../services/scheduleMeetings.js';
+import { buildProcessedSchedule, normalizeCourses, validateTemplateCourses } from '../services/standardScheduleService.js';
 import { notifyScheduleProcessed } from '../services/studentNotificationService.js';
 
 const router = Router();
 
 const STAFF_ROLES = ['coordinator', 'administrator'];
 const STUDENT_ROLES = ['normal_student', 'advising_student'];
-
-function normalizeCourses(courses) {
-  if (!Array.isArray(courses)) return [];
-  return courses.map((item) => ({
-    courseOffering: item.courseOffering,
-    lectureGroup: item.lectureGroup || null,
-    tutorialGroup: item.tutorialGroup || null,
-    labGroup: item.labGroup || null,
-  }));
-}
-
-async function validateTemplateCourses(courses, termId) {
-  const normalized = normalizeCourses(courses);
-  const seen = new Set();
-  const resolved = [];
-
-  for (const item of normalized) {
-    if (!item.courseOffering) throw new Error('Every template course needs a course offering.');
-
-    const offering = await CourseOffering.findOne({
-      _id: item.courseOffering,
-      term: termId,
-      isPublished: true,
-    }).populate('course', 'code name creditHours');
-
-    if (!offering) {
-      throw new Error('Every selected course offering must belong to the selected term and be published.');
-    }
-
-    const courseId = String(offering.course._id);
-    if (seen.has(courseId)) {
-      throw new Error(`Course ${offering.course.code} appears more than once in the template.`);
-    }
-    seen.add(courseId);
-
-    const pickGroup = (type, groupNumber) => {
-      if (!groupNumber) return null;
-      const group = offering.groups.find(
-        (candidate) => candidate.type === type && candidate.groupNumber === groupNumber,
-      );
-      if (!group) throw new Error(`${type} group ${groupNumber} is not available for ${offering.course.code}.`);
-      return group;
-    };
-
-    const lecture = pickGroup('Lecture', item.lectureGroup);
-    const tutorial = pickGroup('Tutorial', item.tutorialGroup);
-    const lab = pickGroup('Lab', item.labGroup);
-
-    for (const [type, selected] of [['Lecture', lecture], ['Tutorial', tutorial], ['Lab', lab]]) {
-      if (offering.groups.some((g) => g.type === type) && !selected) {
-        throw new Error(`Select a ${type.toLowerCase()} group for ${offering.course.code}.`);
-      }
-      if (selected && meetingsOf(selected).length !== offering[`${type.toLowerCase()}Slots`]) throw new Error(`Every weekly ${type.toLowerCase()} meeting must be assigned for ${offering.course.code}.`);
-    }
-
-    resolved.push({ offering, course: offering.course, lecture, tutorial, lab });
-  }
-
-  assertScheduleHasNoClashes(resolved);
-  return resolved;
-}
-
-function slotSnapshot(group) {
-  return snapshotGroup(group);
-}
-
-function buildProcessedSchedule(template, resolvedCourses) {
-  return resolvedCourses.map(({ offering, course, lecture, tutorial, lab }) => ({
-    course: course._id,
-    courseCode: course.code,
-    courseName: course.name,
-    creditHours: course.creditHours,
-    lecture: slotSnapshot(lecture),
-    tutorial: slotSnapshot(tutorial),
-    lab: slotSnapshot(lab),
-  }));
-}
 
 async function changeAssignedCounts(template, delta) {
   for (const item of template.courses) {

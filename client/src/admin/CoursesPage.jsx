@@ -9,7 +9,8 @@ const TYPES = [
   ['elective', 'Elective'],
   ['huma', 'Humanities'],
 ];
-const FACULTIES = ['MET', 'DMET'];
+const FACULTIES = ['CSEN', 'DMET'];
+const PROGRAMMES = FACULTIES;
 const SEASONS = ['Winter', 'Spring', 'Summer'];
 
 const emptyForm = {
@@ -17,7 +18,8 @@ const emptyForm = {
   name: '',
   creditHours: '2',
   type: 'core',
-  faculty: 'MET',
+  faculty: 'CSEN',
+  majors: ['CSEN'],
   recommendedSemester: '1',
   offeringSeasons: ['Winter', 'Spring'],
   prerequisites: [],
@@ -125,6 +127,7 @@ export default function CoursesPage({ onSessionExpired }) {
         creditHours: String(course.creditHours),
         type: course.type,
         faculty: course.faculty,
+        majors: course.majors?.length ? [...course.majors] : [course.faculty],
         recommendedSemester: String(course.recommendedSemester),
         offeringSeasons: [...course.offeringSeasons],
         prerequisites: [...course.prerequisites],
@@ -240,6 +243,7 @@ export default function CoursesPage({ onSessionExpired }) {
               <div><dt>Credit hours</dt><dd>{course.creditHours}</dd></div>
               <div><dt>Course type</dt><dd>{typeLabel(course.type)}</dd></div>
               <div><dt>Faculty / major</dt><dd>{course.faculty}</dd></div>
+              <div><dt>Programmes</dt><dd>{(course.majors?.length ? course.majors : [course.faculty]).join(', ')}</dd></div>
               <div><dt>Recommended semester</dt><dd>{course.recommendedSemester}</dd></div>
               <div><dt>Offering seasons</dt><dd>{course.offeringSeasons.join(', ')}</dd></div>
             </dl>
@@ -334,6 +338,25 @@ export default function CoursesPage({ onSessionExpired }) {
               </Dropdown>
               {fieldErrors.faculty && <p className="field-error">{fieldErrors.faculty}</p>}
             </div>
+            <fieldset className="admin-field season-field">
+              <legend>Programmes</legend>
+              <div className="season-options">
+                {PROGRAMMES.map((major) => (
+                  <label key={major}>
+                    <input type="checkbox" checked={form.majors.includes(major)}
+                      onChange={() => setField(
+                        'majors',
+                        form.majors.includes(major)
+                          ? form.majors.filter((item) => item !== major)
+                          : [...form.majors, major],
+                      )} />
+                    {major}
+                  </label>
+                ))}
+              </div>
+              <small>Majors whose study plan includes this course. Shared courses list both.</small>
+              {fieldErrors.majors && <p className="field-error">{fieldErrors.majors}</p>}
+            </fieldset>
             <div className="admin-field">
               <label htmlFor="course-semester">Recommended semester</label>
               <input id="course-semester" type="number" min="1" max="10" value={form.recommendedSemester}
@@ -429,6 +452,7 @@ export default function CoursesPage({ onSessionExpired }) {
                 <th>Name</th>
                 <th>Type</th>
                 <th>Faculty</th>
+                <th>Programmes</th>
                 <th>Semester</th>
                 <th>Seasons</th>
                 <th>Credits</th>
@@ -451,6 +475,7 @@ export default function CoursesPage({ onSessionExpired }) {
                   <td>{course.name}</td>
                   <td>{typeLabel(course.type)}</td>
                   <td>{course.faculty}</td>
+                  <td>{(course.majors?.length ? course.majors : [course.faculty]).join(', ')}</td>
                   <td>{course.recommendedSemester}</td>
                   <td>{course.offeringSeasons.join(', ')}</td>
                   <td>{course.creditHours}</td>

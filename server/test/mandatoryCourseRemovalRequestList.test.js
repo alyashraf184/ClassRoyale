@@ -30,11 +30,11 @@ test('requirements 65–66: Coordinator removal-request list and search', async 
     const admin = await createUser('List Admin', 'administrator');
     const course = await Course.create({
       code: 'CSEN 102', name: 'Introduction to Computer Science', creditHours: 6,
-      type: 'core', faculty: 'MET', recommendedSemester: 1, offeringSeasons: ['Winter'],
+      type: 'core', faculty: 'CSEN', recommendedSemester: 1, offeringSeasons: ['Winter'],
     });
     const secondCourse = await Course.create({
       code: 'MATH 101', name: 'Introduction to Mathematics', creditHours: 4,
-      type: 'core', faculty: 'MET', recommendedSemester: 1, offeringSeasons: ['Winter'],
+      type: 'core', faculty: 'CSEN', recommendedSemester: 1, offeringSeasons: ['Winter'],
     });
     const student = await createUser('List Student', 'advising_student', { studentProfile: { studentId: '64-00123' } });
     const secondStudent = await createUser('Second List Student', 'advising_student', { studentProfile: { studentId: '64-00456' } });

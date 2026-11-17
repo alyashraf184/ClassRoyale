@@ -52,14 +52,14 @@ test('XLSX selects the curriculum among unrelated requirements sheets and preser
 test('flat CSV remains supported and odd credits retain existing validation boundaries', () => {
   const header = 'code,name,credit_hours,course_type,faculty_major,recommended_semester,offering_seasons,prerequisites';
   for (const hours of [3, 5, 7, 9, 11]) {
-    assert.deepEqual(planCourseImport(`${header}\nPHYS 101,Physics,${hours},core,MET,1,Winter,`, []).errors, []);
+    assert.deepEqual(planCourseImport(`${header}\nPHYS 101,Physics,${hours},core,CSEN,1,Winter,`, []).errors, []);
   }
   for (const hours of [0, 1, 13, 3.5]) {
-    const result = planCourseImport(`${header}\nPHYS 101,Physics,${hours},core,MET,1,Winter,`, []);
+    const result = planCourseImport(`${header}\nPHYS 101,Physics,${hours},core,CSEN,1,Winter,`, []);
     assert.equal(result.courses.length, 0);
     assert.equal(result.errors[0].column, 'credit_hours');
   }
-  assert.match(planCourseImport(`${header}\nPHYS 101,Physics,5,core,MET,1,Winter,BOGUS 101`, []).errors[0].message, /neither/);
+  assert.match(planCourseImport(`${header}\nPHYS 101,Physics,5,core,CSEN,1,Winter,BOGUS 101`, []).errors[0].message, /neither/);
 });
 
 test('curriculum duplicates and placeholder codes prevent all writes', () => {
@@ -109,4 +109,40 @@ test('HTTP import accepts both content types, upserts odd credits and blocks inv
   const forbidden = await fetch(url, { method: 'POST', headers: { 'Content-Type': xlsxType }, body });
   assert.equal(forbidden.status, 403);
   assert.equal(writes.mock.calls.length, 2);
+});
+
+test('curriculum rows record the owning department and the programmes that include each course', () => {
+  const rows = [
+    ['5th Semester'], header,
+    ['CSEN', '501', 'Data Base I', '2', '2', '2', '6', 'X', 'X', 'X'],
+    ['DMET', '501', 'Introduction to Media Engineering', '2', '2', '0', '4', 'X', 'X', 'X'],
+    ['For DMET Major:'],
+    ['DMET', '502', 'Computer Graphics', '2', '2', '2', '6', 'X', 'X', 'X'],
+    ['7th Semester'], header,
+    ['For CSEN Major:'],
+    ['DMET', '502', 'Computer Graphics', '2', '2', '2', '6', 'X', 'X', 'X'],
+    ['CSEN', '702', 'Microprocessors', '3', '2', '0', '5', 'X', 'X', 'X'],
+  ];
+  const result = planCourseImport(csv(rows), []);
+  assert.deepEqual(result.errors, []);
+  const byCode = Object.fromEntries(result.courses.map((course) => [course.code, course]));
+  assert.deepEqual(Object.keys(byCode), ['CSEN 501', 'DMET 501', 'DMET 502', 'CSEN 702']);
+  assert.deepEqual([byCode['CSEN 501'].faculty, byCode['CSEN 501'].majors], ['CSEN', ['CSEN', 'DMET']]);
+  assert.deepEqual([byCode['DMET 501'].faculty, byCode['DMET 501'].majors], ['DMET', ['CSEN', 'DMET']]);
+  // Listed for DMET in semester 5 and again for CSEN in semester 7: one course, both programmes, first semester.
+  assert.deepEqual([byCode['DMET 502'].faculty, byCode['DMET 502'].majors, byCode['DMET 502'].recommendedSemester], ['DMET', ['CSEN', 'DMET'], 5]);
+  assert.deepEqual([byCode['CSEN 702'].faculty, byCode['CSEN 702'].majors], ['CSEN', ['CSEN']]);
+});
+
+test('flat CSV majors column is optional and defaults to the faculty', () => {
+  const header = 'code,name,credit_hours,course_type,faculty_major,recommended_semester,offering_seasons,prerequisites';
+  const without = planCourseImport(`${header}\nDMET 901,Computer Vision,4,core,DMET,9,Winter,`, []);
+  assert.deepEqual(without.errors, []);
+  assert.deepEqual(without.courses[0].majors, ['DMET']);
+  const withMajors = planCourseImport(`${header},majors\nCSEN 102,Intro,6,core,CSEN,1,Winter,,dmet;CSEN`, []);
+  assert.deepEqual(withMajors.errors, []);
+  assert.deepEqual(withMajors.courses[0].majors, ['CSEN', 'DMET']);
+  const invalid = planCourseImport(`${header},majors\nCSEN 102,Intro,6,core,CSEN,1,Winter,,MET`, []);
+  assert.equal(invalid.courses.length, 0);
+  assert.equal(invalid.errors[0].column, 'majors');
 });

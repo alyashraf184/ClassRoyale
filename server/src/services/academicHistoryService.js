@@ -3,6 +3,7 @@ import User from '../models/User.js';
 import Course from '../models/Course.js';
 import AcademicRecord from '../models/AcademicRecord.js';
 import '../models/Term.js';
+import { STUDENT_MAJORS } from '../utils/majors.js';
 
 // GUC scale: lower is better. An attempt is passed when its grade is at most this value.
 export const PASSING_GRADE_MAX = 4.0;
@@ -11,17 +12,24 @@ export const PASSING_GRADE_MAX = 4.0;
 export const GPA_COUNTS_EVERY_ATTEMPT = true;
 export const GPA_DECIMALS = 2;
 
-// The catalogue groups courses by Course.faculty ('MET' | 'DMET'), while students carry a
-// free-text studentProfile.major. This is the single place that links the two. Keys are
-// compared lower-cased and trimmed; an unlisted major has no program, so no remaining list.
-export const MAJOR_TO_FACULTY = {
-  met: 'MET',
-  dmet: 'DMET',
-};
-
-export function facultyForMajor(major) {
+// Students carry studentProfile.major ('CSEN' | 'DMET'); a catalogue course belongs to a
+// programme when Course.majors lists that major (shared courses list both). This is the single
+// place that links the two. The major is compared case-insensitively and trimmed; an unlisted
+// major has no programme, so no remaining list.
+export function programForMajor(major) {
   if (typeof major !== 'string') return null;
-  return MAJOR_TO_FACULTY[major.trim().toLowerCase()] ?? null;
+  const normalized = major.trim().toUpperCase();
+  return STUDENT_MAJORS.includes(normalized) ? normalized : null;
+}
+
+// Course query for every course in a programme. Courses saved before Course.majors existed
+// fall back to their owning faculty.
+export function programCourseFilter(program) {
+  return { $or: [{ majors: program }, { 'majors.0': { $exists: false }, faculty: program }] };
+}
+
+export function isProgramCourse(course, program) {
+  return course.majors?.length ? course.majors.includes(program) : course.faculty === program;
 }
 
 const SEASON_ORDER = { spring: 1, summer: 2, winter: 3 };
@@ -73,10 +81,10 @@ export async function buildAcademicHistory(studentId) {
     ? Number((gpaRecords.reduce((sum, record) => sum + record.grade * record.creditHours, 0) / gpaHours).toFixed(GPA_DECIMALS))
     : null;
 
-  const programFaculty = facultyForMajor(profile.major);
+  const programMajor = programForMajor(profile.major);
   const currentIds = new Set(currentRecords.map((record) => String(record.course)));
-  const catalogue = programFaculty
-    ? await Course.find({ faculty: programFaculty })
+  const catalogue = programMajor
+    ? await Course.find(programCourseFilter(programMajor))
       .select('code name creditHours prerequisites offeringSeasons recommendedSemester')
       .sort({ recommendedSemester: 1, code: 1 }).lean()
     : [];
@@ -110,7 +118,7 @@ export async function buildAcademicHistory(studentId) {
       } : null,
     },
     summary: { gpa, completedHours },
-    programFaculty,
+    programMajor,
     completed: completedRecords.map((record) => ({
       courseCode: record.courseCode, courseName: record.courseName, creditHours: record.creditHours,
       termName: termName(record), grade: record.grade, passed: passed(record),

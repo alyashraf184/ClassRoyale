@@ -72,7 +72,7 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
       assert.deepEqual(result.body, { count: 0, students: [] });
     });
     const own = await create('Alpha Student', 'advising_student', { studentProfile: {
-      studentId: '64-12345', major: 'MET', currentSemester: 'Semester 5', assignedAdvisor: first._id,
+      studentId: '64-12345', major: 'CSEN', currentSemester: 'Semester 5', assignedAdvisor: first._id,
       scheduleStatus: 'Change Request Pending', blockingStep: 'Advisor review',
       processedSchedule: { courses: [{ courseCode: 'PRIVATE' }] },
     } });
@@ -119,8 +119,8 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
         { code: 'DMET 101', name: 'Digital Media Foundations', creditHours: 4, type: 'core', faculty: 'DMET', recommendedSemester: 1, offeringSeasons: ['Winter'] },
         { code: 'DMET 201', name: 'Digital Design', creditHours: 4, type: 'core', faculty: 'DMET', recommendedSemester: 2, offeringSeasons: ['Spring'] },
         { code: 'DMET 301', name: 'Digital Production', creditHours: 4, type: 'core', faculty: 'DMET', recommendedSemester: 3, offeringSeasons: ['Winter'] },
-        { code: 'AS 102', name: 'English for Academic Purposes', creditHours: 2, type: 'huma', faculty: 'MET', recommendedSemester: 1, offeringSeasons: ['Winter'] },
-        { code: 'RPW 401', name: 'Research Paper Writing', creditHours: 2, type: 'huma', faculty: 'MET', recommendedSemester: 1, offeringSeasons: ['Winter'] },
+        { code: 'AS 102', name: 'English for Academic Purposes', creditHours: 2, type: 'huma', faculty: 'CSEN', recommendedSemester: 1, offeringSeasons: ['Winter'] },
+        { code: 'RPW 401', name: 'Research Paper Writing', creditHours: 2, type: 'huma', faculty: 'CSEN', recommendedSemester: 1, offeringSeasons: ['Winter'] },
       ]);
       await AcademicRecord.create(courses.map((course, index) => ({
         student: other._id,
@@ -191,9 +191,9 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
     ]);
     await t.test('requirement 52: supports every filter and combines all filters with search', async () => {
       for (const values of [
-        { advisor: 'me' }, { advisor: String(first._id) }, { major: 'MET' }, { advisingReason: 'probation' },
+        { advisor: 'me' }, { advisor: String(first._id) }, { major: 'CSEN' }, { advisingReason: 'probation' },
         { advisingReason: 'unattended_courses' }, { workflowStatus: 'Change Request Pending' }, { pendingRequestType: 'slot_change' },
-        { search: '64-12345', advisor: 'me', major: 'MET', advisingReason: 'probation', workflowStatus: 'Change Request Pending', pendingRequestType: 'slot_change' },
+        { search: '64-12345', advisor: 'me', major: 'CSEN', advisingReason: 'probation', workflowStatus: 'Change Request Pending', pendingRequestType: 'slot_change' },
       ]) {
         const result = await filtered(values);
         assert.equal(result.status, 200);
@@ -219,7 +219,7 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
       const ids = (result) => result.body.students.map((row) => row.id);
       const pair = [String(own._id), String(other._id)];
       for (const query of [
-        '?major=MET&major=DMET',
+        '?major=CSEN&major=DMET',
         '?advisingReason=probation&advisingReason=transfer',
         '?pendingRequestType=slot_change&pendingRequestType=extra_credit_hours',
         '?workflowStatus=Change%20Request%20Pending&workflowStatus=Processed',
@@ -232,7 +232,7 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
       assert.deepEqual(ids(await list(cookie, '?blockingStep=Awaiting%20confirmation&blockingStep=Schedule%20processing')), [String(own._id)]);
       assert.deepEqual(ids(await list(cookie, '?advisor=me&advisor=unassigned')), [String(own._id), String(unassigned._id), String(incomplete._id)]);
       assert.equal((await list(cookie, '?accountStatus=active&accountStatus=inactive')).body.count, 5);
-      assert.deepEqual(ids(await list(cookie, '?major=MET&major=DMET&search=Beta&advisingReason=probation&advisingReason=transfer')), [String(other._id)]);
+      assert.deepEqual(ids(await list(cookie, '?major=CSEN&major=DMET&search=Beta&advisingReason=probation&advisingReason=transfer')), [String(other._id)]);
       await User.updateOne({ _id: own._id }, { $set: { 'studentProfile.currentSemester': 'Semester 2' } });
       await User.updateOne({ _id: other._id }, { $set: { 'studentProfile.currentSemester': 'Semester 3' } });
       try {
@@ -251,11 +251,11 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
       assert.equal(options.currentAdvisorId, String(first._id));
       assert.ok(options.advisors.some((advisor) => advisor.id === String(second._id)));
       assert.ok(options.advisors.some((advisor) => advisor.id === String(removed._id)));
-      assert.deepEqual(options.majors, ['DMET', 'MET']);
+      assert.deepEqual(options.majors, ['CSEN', 'DMET']);
       assert.ok(options.workflowStatuses.includes('Processed'));
       assert.equal(options.advisingReasons.length, 5);
       assert.equal(options.pendingRequestTypes.length, 5);
-      for (const query of ['?advisor=bad', '?advisor=me&advisor=bad', '?advisingReason=probation&advisingReason=unknown', '?accountStatus=unknown', '?advisingReason=unknown', '?pendingRequestType=unknown', `?workflowStatus=${'x'.repeat(201)}`, `?${Array.from({ length: 101 }, () => 'major=MET').join('&')}`]) {
+      for (const query of ['?advisor=bad', '?advisor=me&advisor=bad', '?advisingReason=probation&advisingReason=unknown', '?accountStatus=unknown', '?advisingReason=unknown', '?pendingRequestType=unknown', `?workflowStatus=${'x'.repeat(201)}`, `?${Array.from({ length: 101 }, () => 'major=CSEN').join('&')}`]) {
         assert.equal((await list(cookie, query)).status, 400);
       }
       const denied = await fetch(`${base}/api/advising-students/filter-options`, { headers: { Cookie: await cookieFor(normal) } });

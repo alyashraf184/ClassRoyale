@@ -1,7 +1,9 @@
 import mongoose from 'mongoose';
 import Course from '../models/Course.js';
 import AcademicRecord from '../models/AcademicRecord.js';
-import { buildAcademicHistory, facultyForMajor, PASSING_GRADE_MAX } from './academicHistoryService.js';
+import {
+  buildAcademicHistory, isProgramCourse, PASSING_GRADE_MAX, programCourseFilter, programForMajor,
+} from './academicHistoryService.js';
 
 const PROBATION_GPA_MIN = 3.7;
 
@@ -48,10 +50,10 @@ function unavailableEligibility(reason) {
 }
 
 export function calculateBachelorProjectEligibility({ major, courses, records }) {
-  const faculty = facultyForMajor(major);
-  if (!faculty) return unavailableEligibility('A recognized major is required.');
+  const program = programForMajor(major);
+  if (!program) return unavailableEligibility('A recognized major is required.');
 
-  const programCourses = courses.filter((course) => course.faculty === faculty
+  const programCourses = courses.filter((course) => isProgramCourse(course, program)
     && Number.isInteger(course.recommendedSemester)
     && course.recommendedSemester >= 1
     && course.recommendedSemester <= 6);
@@ -104,8 +106,8 @@ export async function buildAdvisingStudentOverview(studentId) {
   if (!mongoose.isValidObjectId(studentId)) return null;
   const history = await buildAcademicHistory(studentId);
   if (!history) return null;
-  const faculty = history.programFaculty;
-  if (!faculty) {
+  const program = history.programMajor;
+  if (!program) {
     return {
       creditHourAllowance: calculateCreditHourAllowance(history.student.currentSemester, history.summary.gpa),
       bachelorProjectEligibility: unavailableEligibility('A recognized major is required.'),
@@ -115,11 +117,11 @@ export async function buildAdvisingStudentOverview(studentId) {
   const [courses, records] = await Promise.all([
     Course.find({
       $or: [
-        { faculty, recommendedSemester: { $gte: 1, $lte: 6 } },
+        { ...programCourseFilter(program), recommendedSemester: { $gte: 1, $lte: 6 } },
         { code: /^(?:AS|RPW)\s/i },
         { name: /\benglish\b|\bresearch paper writing\b/i },
       ],
-    }).select('code name faculty recommendedSemester').lean(),
+    }).select('code name faculty majors recommendedSemester').lean(),
     AcademicRecord.find({ student: studentId }).select('course courseCode status grade').lean(),
   ]);
   return {

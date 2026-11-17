@@ -25,7 +25,7 @@ test('requirements 14–15: assignment, preserved student work and own advisor d
       makeUser('Removed Advisor', 'advisor'), makeUser('Inactive Advisor', 'advisor', { isActive: false }),
       makeUser('Outside Advisor', 'advisor'),
       makeUser('Advising Student', 'advising_student', { studentProfile: {
-        studentId: '64-12345', studentType: 'Advising', major: 'MET', currentSemester: '7', academicStanding: 'Good',
+        studentId: '64-12345', studentType: 'Advising', major: 'CSEN', currentSemester: '7', academicStanding: 'Good',
         assignedAdvisor: null, scheduleStatus: 'Draft', blockingStep: 'Review',
         standardScheduleGroup: new mongoose.Types.ObjectId(),
         processedSchedule: { groupNumber: 'G1', processedAt: new Date(), courses: [{ courseCode: 'CSEN401', creditHours: 6, lecture: { day: 'Sunday', startTime: '08:00' } }] },

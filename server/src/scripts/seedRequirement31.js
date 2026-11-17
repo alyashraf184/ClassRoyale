@@ -74,7 +74,7 @@ async function main() {
           const now = new Date();
           const student = existing ?? (await User.create([{
             fullName, email, passwordHash: source.passwordHash, role: 'advising_student', isActive: true,
-            studentProfile: { studentId: `61-${31001 + index}`, studentType: 'Advising Student', major: 'MET',
+            studentProfile: { studentId: `61-${31001 + index}`, studentType: 'Advising Student', major: 'CSEN',
               currentSemester: 'Semester 7', assignedAdvisor: advisor._id },
           }], { session }))[0];
           if (existing) await ScheduleDraft.deleteMany({ student: student._id, term: term._id }, { session });

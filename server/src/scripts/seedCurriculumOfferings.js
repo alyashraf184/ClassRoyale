@@ -24,14 +24,14 @@ function slotComposition(course) {
 }
 
 function eligibleMajors(course) {
-  if (course.recommendedSemester <= 4) return ['MET', 'DMET'];
+  if (course.recommendedSemester <= 4) return ['CSEN', 'DMET'];
   const common = new Set([
     'MATH 501', 'DMET 501', 'CSEN 501', 'CSEN 503', 'CSEN 605',
     'CSEN 601', 'CSEN 602', 'MNGT 601', 'DMET 602', 'CSEN 701',
     'DMET 901', 'HUMA 1001', 'SEMN 1001',
   ]);
-  if (common.has(course.code)) return ['MET', 'DMET'];
-  return course.code.startsWith('DMET ') ? ['DMET'] : ['MET'];
+  if (common.has(course.code)) return ['CSEN', 'DMET'];
+  return course.code.startsWith('DMET ') ? ['DMET'] : ['CSEN'];
 }
 
 function makeGroups(course, composition) {
