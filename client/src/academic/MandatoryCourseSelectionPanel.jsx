@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import DraftCreditSummary from './DraftCreditSummary.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 
 function sameIds(left, right) {
@@ -160,27 +161,7 @@ export default function MandatoryCourseSelectionPanel({ studentId, draftId, revi
         </div>
       ) : data && (
         <>
-          <div className="schedule-summary" role="status">
-            <div>
-              <span>Selected credit hours</span>
-              <strong>{totalCreditHours}</strong>
-            </div>
-
-            <div>
-              <span>Allowed credit hours</span>
-              <strong>{allowedHours ?? 'Not available'}</strong>
-            </div>
-
-            <div>
-              <span>Extra credit hours</span>
-              <strong>{extraCreditHours ?? 'Not available'}</strong>
-            </div>
-
-            <div>
-              <span>Remaining credit hours</span>
-              <strong>{remainingCreditHours ?? 'Not available'}</strong>
-            </div>
-          </div>
+          <DraftCreditSummary selected={totalCreditHours} allowed={allowedHours} extra={extraCreditHours} remaining={remainingCreditHours} />
 
           <p>
             Selected mandatory courses: {selectedCreditHours} credit hours

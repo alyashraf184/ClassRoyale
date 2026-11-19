@@ -13,6 +13,7 @@ import CourseOffering from '../src/models/CourseOffering.js';
 import ScheduleDraft from '../src/models/ScheduleDraft.js';
 import Term from '../src/models/Term.js';
 import User from '../src/models/User.js';
+import studentScheduleRoutes from '../src/routes/studentScheduleRoutes.js';
 import eligibleOtherCourseRoutes from '../src/routes/eligibleOtherCourseRoutes.js';
 
 test('requirement 70: eligible courses use published offerings, term seasons, progress and passed prerequisites', async (t) => {
@@ -100,6 +101,7 @@ test('requirement 70: eligible courses use published offerings, term seasons, pr
     app.use(express.json());
     app.use(session({ secret: randomUUID(), resave: false, saveUninitialized: false }));
     app.post('/test-session/:id', (request, response) => { request.session.userId = request.params.id; response.sendStatus(204); });
+    app.use('/api/student-schedule', studentScheduleRoutes);
     app.use('/api/eligible-other-courses', eligibleOtherCourseRoutes);
     server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
@@ -165,6 +167,21 @@ test('requirement 70: eligible courses use published offerings, term seasons, pr
       assert.equal(await mutate('DELETE', '/' + encodeURIComponent(failed.code), body), 400);
       assert.equal(await mutate('DELETE', path, body), 200);
       assert.equal((await ScheduleDraft.findById(draft._id)).courses.length, 0);
+    });
+    await t.test('73 draft totals refresh after an addition and removal', async () => {
+      const url = base.replace('/eligible-other-courses/students', '/student-schedule/students') + '/' + student._id + '/current';
+      async function readDraft() {
+        const response = await fetch(url, { headers: { Cookie: advisorCookie } });
+        assert.equal(response.status, 200);
+        return (await response.json()).review;
+      }
+      const before = await readDraft();
+      assert.deepEqual(before.creditHours, { selected: 0, allowed: 26, extra: 0, remaining: 26, exceedsAllowance: false });
+      assert.equal(await mutate('POST', '', { courseCode: prerequisite.code, revision: before.revision }), 201);
+      const after = await readDraft();
+      assert.deepEqual(after.creditHours, { selected: 2, allowed: 26, extra: 0, remaining: 24, exceedsAllowance: false });
+      assert.equal(await mutate('DELETE', '/' + encodeURIComponent(prerequisite.code), { revision: after.revision }), 200);
+      assert.deepEqual((await readDraft()).creditHours, before.creditHours);
     });
     const missingProgress = await get(`${studentWithoutProgress._id}/terms`);
     assert.equal(missingProgress.status, 200);

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
 import './academic.css';
 import Dropdown from '../components/Dropdown.jsx';
+import DraftCreditSummary from './DraftCreditSummary.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 
 export default function EligibleOtherCoursesPanel({
@@ -340,6 +341,10 @@ export default function EligibleOtherCoursesPanel({
         courses with unmet prerequisites are excluded.
       </p>
 
+      {draft?.review?.creditHours && <section aria-label="Draft credit totals">
+        <h2>Credit hours for {draft.schedule.term.name}</h2>
+        <DraftCreditSummary {...draft.review.creditHours} />
+      </section>}
       {actionMessage && <p role="status">{actionMessage}</p>}
       {actionError && <p className="schedule-assignment-error" role="alert">{actionError}</p>}
       {draft?.review?.canEdit && draft.review.removableCourseCodes?.length > 0 && (

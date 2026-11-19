@@ -356,6 +356,7 @@ export async function assessDraft(draft) {
   return {
     offerings,
     reviewerValid,
+    creditHours: credits,
     removableCourseCodes: removableDraftCourses(draft, mandatory?.mandatory ?? []).map((row) => row.courseCode),
     complete: slotsComplete && uniqueIssues.length === 0,
     fingerprint: draftFingerprint(draft, offerings),
