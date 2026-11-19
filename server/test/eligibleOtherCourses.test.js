@@ -122,7 +122,7 @@ test('requirement 70: eligible courses use published offerings, term seasons, pr
 
     const winterCourses = await get(`${student._id}/terms/${winter._id}`);
     assert.equal(winterCourses.status, 200);
-    assert.deepEqual(winterCourses.body.courses.map((item) => item.code), ['AVAILABLE 101', 'FAILED 101', 'PREREQ 101']);
+    assert.deepEqual(winterCourses.body.courses.map((item) => item.code), ['AVAILABLE 101', 'PREREQ 101']);
     assert.equal(winterCourses.body.courses.some((item) => item.code === 'PASSED 101'), false);
     assert.equal(winterCourses.body.courses.some((item) => item.code === 'BLOCKED 101'), false);
     assert.equal(winterCourses.body.courses.some((item) => item.code === 'MISMATCH 101'), false);

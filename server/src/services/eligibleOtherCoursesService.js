@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
 import AcademicRecord from '../models/AcademicRecord.js';
+import { buildMandatoryCandidates } from './mandatoryCandidatesService.js';
+import ScheduleDraft from '../models/ScheduleDraft.js';
 import CourseOffering from '../models/CourseOffering.js';
 import User from '../models/User.js';
 import { PASSING_GRADE_MAX, programForMajor } from './academicHistoryService.js';
@@ -82,14 +84,15 @@ export async function getEligibleOtherCourses(studentId, termId) {
   const term = context.terms.find((candidate) => String(candidate.id) === String(termId));
   if (!term) return { student: context.student, term: null, courses: [] };
 
-  const passedRecords = await AcademicRecord.find({
-    student: context.studentRecordId,
-    status: 'completed',
-    grade: { $lte: PASSING_GRADE_MAX },
-  })
-    .select('course courseCode')
-    .populate({ path: 'course', select: 'code' })
-    .lean();
+  const [mandatory, passedRecords, draft] = await Promise.all([
+    buildMandatoryCandidates(studentId),
+    AcademicRecord.find({ student: context.studentRecordId, status: 'completed', grade: { $lte: PASSING_GRADE_MAX } })
+      .select('course courseCode').populate({ path: 'course', select: 'code' }).lean(),
+    ScheduleDraft.findOne({ student: studentId, term: term.id, finalizedAt: null })
+      .sort({ updatedAt: -1, _id: -1 }).select('requiredCourses').lean(),
+  ]);
+  if (!mandatory) return null;
+  const mandatoryCodes = new Set(mandatory.mandatory.map((course) => course.courseCode.toUpperCase()));
   const passedCourseIds = new Set();
   const passedCourseCodes = new Set();
   for (const record of passedRecords) {
@@ -98,9 +101,15 @@ export async function getEligibleOtherCourses(studentId, termId) {
     if (record.course?.code) passedCourseCodes.add(record.course.code.toUpperCase());
   }
 
-  const selectedOfferings = context.offerings.filter((offering) => String(offering.term._id) === String(term.id));
+  const requiredIds = new Set((draft?.requiredCourses ?? []).map(String));
+  const selectedOfferings = context.offerings.filter((offering) => String(offering.term._id) === String(term.id)
+    && !requiredIds.has(String(offering.course._id)));
+  return { student: context.student, term, courses: eligibleCourseRows(selectedOfferings, mandatoryCodes, passedCourseIds, passedCourseCodes) };
+}
+
+export function eligibleCourseRows(offerings, mandatoryCodes, passedCourseIds, passedCourseCodes) {
   const coursesById = new Map();
-  for (const offering of selectedOfferings) {
+  for (const offering of offerings) {
     const course = offering.course;
     const code = course.code.toUpperCase();
     const isCompleted = passedCourseIds.has(String(course._id)) || passedCourseCodes.has(code);
@@ -108,7 +117,7 @@ export async function getEligibleOtherCourses(studentId, termId) {
       code: prerequisite,
       passed: passedCourseCodes.has(prerequisite.toUpperCase()),
     }));
-    if (isCompleted || prerequisites.some((prerequisite) => !prerequisite.passed)) continue;
+    if (mandatoryCodes.has(code) || isCompleted || prerequisites.some((prerequisite) => !prerequisite.passed)) continue;
     coursesById.set(String(course._id), {
       code: course.code,
       name: course.name,
@@ -118,9 +127,5 @@ export async function getEligibleOtherCourses(studentId, termId) {
     });
   }
 
-  return {
-    student: context.student,
-    term,
-    courses: [...coursesById.values()].sort((left, right) => left.code.localeCompare(right.code)),
-  };
+  return [...coursesById.values()].sort((left, right) => left.code.localeCompare(right.code));
 }
