@@ -60,3 +60,19 @@ test('55 the transcript routes isolate students and select the requested year an
   }
   assert.equal((await get('/me/transcripts/2024-2025', own)).body.transcript.seasons[0].termName, 'Spring 2025');
 });
+
+test('56 students download their own displayed year and both staff roles can download a selected student', async (t) => {
+  const { own, empty, advisor, coordinator, get } = transcriptSamples(t);
+  const staffPath = '/students/' + own._id + '/transcripts/2025-2026/pdf';
+  assert.equal((await get(staffPath, empty)).status, 403);
+  assert.equal((await get('/me/transcripts/2025-2026/pdf', empty)).status, 404);
+  for (const [url, actor, year] of [['/me/transcripts/2024-2025/pdf', own, '2024-2025'],
+    [staffPath, advisor, '2025-2026'], [staffPath, coordinator, '2025-2026']]) {
+    const result = await get(url, actor);
+    assert.equal(result.status, 200);
+    assert.equal(result.headers['Content-Disposition'], 'attachment; filename="transcript-64-00123-' + year + '.pdf"');
+    assert.equal(result.headers['Content-Type'], 'application/pdf');
+    assert.equal(result.body.byteLength, Number(result.headers['Content-Length']));
+    assert.equal(result.body.subarray(0, 5).toString(), '%PDF-');
+  }
+});

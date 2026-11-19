@@ -29,8 +29,12 @@ test('requirement 56: forbidden and missing transcripts show the server error', 
   }
 });
 
+function pdfResponseTruncated() {
+  return new Response('%PDF-1.7\npartial', { headers: { 'Content-Type': 'application/pdf' } });
+}
+
 test('requirement 56: HTML and corrupt responses are not saved as PDFs', async () => {
-  for (const response of [new Response('<html>Error</html>'), new Response('not a PDF', { headers: { 'Content-Type': 'application/pdf' } })]) {
+  for (const response of [new Response('<html>Error</html>'), pdfResponseTruncated(), new Response('not a PDF', { headers: { 'Content-Type': 'application/pdf' } })]) {
     await assert.rejects(fetchTranscriptPdf('/me', '2024-2025', { fetchImpl: async () => response }), /PDF/);
   }
 });
