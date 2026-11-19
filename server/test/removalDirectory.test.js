@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import mongoose from 'mongoose';
+import User from '../src/models/User.js';
+import Request from '../src/models/MandatoryCourseRemovalRequest.js';
+import router from '../src/routes/mandatoryCourseRemovalRequestRoutes.js';
+
+const objectId = () => new mongoose.Types.ObjectId();
+const coordinator = { _id: objectId(), role: 'coordinator' };
+const advisor = { _id: objectId(), role: 'advisor' };
+const example = {
+  _id: objectId(), studentId: '64-00123', studentName: 'Lea Stone', courseCode: 'MATH 203',
+  courseName: 'Mathematics II', requestedBy: { user: advisor._id, fullName: 'Alex Moss', email: 'alex.moss@guc.edu.eg' },
+  status: 'pending', reasonType: 'first_makeup', reason: 'A first makeup is available.', createdAt: new Date('2028-02-29T23:59:59.999Z'),
+};
+
+function directory(t, findRows) {
+  t.mock.method(User.collection, 'findOne', async ({ _id }) => [coordinator, advisor].find((user) => user._id.equals(_id)));
+  t.mock.method(Request.collection, 'find', (filter, options) => ({ toArray: async () => findRows(filter, options) }));
+  t.mock.method(Request.collection, 'aggregate', () => ({ toArray: async () => [{ _id: advisor._id, fullName: 'Alex Moss' }] }));
+}
+
+function get(path = '/', query = {}, actor = coordinator) {
+  return new Promise((resolve, reject) => {
+    const request = { url: path, method: 'GET', query, session: { userId: actor?._id } };
+    const response = { statusCode: 200, status(code) { this.statusCode = code; return this; },
+      json(body) { resolve({ status: this.statusCode, body }); } };
+    router.handle(request, response, (error) => reject(error || new Error('No matching route')));
+  });
+}
+
+test('65 only coordinators can list removal requests, newest first, with summary fields', async (t) => {
+  directory(t, (filter, options) => {
+    assert.deepEqual(filter, {});
+    assert.deepEqual(options.sort, { createdAt: -1, _id: -1 });
+    return [example];
+  });
+  assert.equal((await get('/', {}, null)).status, 401);
+  assert.equal((await get('/', {}, advisor)).status, 403);
+  const { status, body } = await get();
+  assert.equal(status, 200);
+  assert.equal(body.requests[0].id, String(example._id));
+  assert.equal(body.requests[0].studentName, 'Lea Stone');
+  assert.deepEqual(body.requests[0].requestedBy, { fullName: 'Alex Moss' });
+  assert.equal(body.requests[0].reason, undefined);
+});
