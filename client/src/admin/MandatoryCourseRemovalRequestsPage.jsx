@@ -5,7 +5,7 @@ import LoadingState from '../components/LoadingState.jsx';
 function formatDate(value) {
   if (!value) return 'Not recorded';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Not recorded' : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? 'Not recorded' : date.toLocaleString(undefined, { timeZone: 'UTC', timeZoneName: 'short' });
 }
 
 function reasonLabel(reasonType) {
@@ -245,10 +245,10 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
             {REQUEST_STATUSES.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}
           </select>
         </label>
-        <label htmlFor="mandatory-removal-from">Submitted from
+        <label htmlFor="mandatory-removal-from">Submitted from (UTC)
           <input id="mandatory-removal-from" type="date" value={filterInputs.from} onChange={(event) => setFilterInputs((current) => ({ ...current, from: event.target.value }))} />
         </label>
-        <label htmlFor="mandatory-removal-to">Submitted through
+        <label htmlFor="mandatory-removal-to">Submitted through (UTC)
           <input id="mandatory-removal-to" type="date" value={filterInputs.to} onChange={(event) => setFilterInputs((current) => ({ ...current, to: event.target.value }))} />
         </label>
         <button className="text-button" type="submit" disabled={loading}>Apply</button>
@@ -264,7 +264,7 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
         <p>{error}</p>
         <button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
       </div>}
-      {!loading && !error && !requests.length && <p className="admin-empty">{search ? 'No requests match this search.' : 'No mandatory-course removal requests have been submitted.'}</p>}
+      {!loading && !error && !requests.length && <p className="admin-empty">{hasActiveFilters ? 'No requests match your search and filters.' : 'No mandatory-course removal requests have been submitted.'}</p>}
       {!loading && !error && requests.length > 0 && <>
         <p className="mandatory-totals" role="status">{requests.length} {requests.length === 1 ? 'request' : 'requests'} found{search ? ` for “${search}”` : ''}</p>
         <div className="admin-table-wrap">

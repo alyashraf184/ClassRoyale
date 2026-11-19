@@ -60,3 +60,20 @@ test('66 search uses the four supported snapshot fields and treats punctuation l
   }
   assert.equal((await get('/', { search: ['a', 'b'] })).status, 400);
 });
+
+test('67 advisor, status and inclusive dates combine through the end of leap day', async (t) => {
+  directory(t, ({ $and }) => {
+    const [byAdvisor, byStatus, dates] = $and;
+    assert.equal(String(byAdvisor['requestedBy.user']), String(advisor._id));
+    assert.equal(byStatus.status, 'pending');
+    assert.equal(dates.createdAt.$gte.toISOString(), '2028-02-29T00:00:00.000Z');
+    assert.equal(dates.createdAt.$lt.toISOString(), '2028-03-01T00:00:00.000Z');
+    assert.ok(example.createdAt >= dates.createdAt.$gte && example.createdAt < dates.createdAt.$lt);
+    return [example];
+  });
+  const query = { advisorId: String(advisor._id), status: 'pending', from: '2028-02-29', to: '2028-02-29' };
+  assert.equal((await get('/', query)).body.requests.length, 1);
+  for (const bad of [{ from: '2027-02-29' }, { from: '2028-03-01' }, { status: 'invalid' }, { advisorId: 'invalid' }]) {
+    assert.equal((await get('/', { ...query, ...bad })).status, 400);
+  }
+});
