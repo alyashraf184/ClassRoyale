@@ -74,24 +74,22 @@ export default function MandatoryCourseSelectionPanel({ studentId, draftId, revi
   const totalCreditHours = selectedCreditHours + otherDraftCreditHours;
 
   const allowedHours = data?.creditHourAllowance?.allowedHours ?? null;
-  const standardHours = data?.creditHourAllowance?.standardHours ?? null;
-
-  const extraCreditHours = standardHours == null || allowedHours == null
-    ? null
-    : Math.max(0, allowedHours - standardHours);
+  const extraCreditHours = (data?.otherExtraHours ?? 0) + (data?.candidates ?? [])
+    .filter((course) => selectedIds.has(course.courseId))
+    .reduce((sum, course) => sum + course.approvedExtraHours, 0);
 
   const remainingCreditHours = allowedHours == null
     ? null
-    : Math.max(0, allowedHours - totalCreditHours);
+    : Math.max(0, allowedHours + extraCreditHours - totalCreditHours);
 
-  const overAllowance = allowedHours != null && totalCreditHours > allowedHours;
+  const overAllowance = allowedHours != null && totalCreditHours > allowedHours + extraCreditHours;
 
   const unavailableSelection = data?.candidates.some((course) => (
-    course.courseId && selectedIds.has(course.courseId) && !course.available
+    course.courseId && selectedIds.has(course.courseId) && !course.available && !data.selectedCourseIds.includes(course.courseId)
   ));
 
   const hasChanges = data && (
-    !sameIds(selectedCourseIds, data.selectedCourseIds)
+    data.draft.selectionNeedsRepair || !sameIds(selectedCourseIds, data.selectedCourseIds)
     || (data.candidates.length > 0 && !data.draft.mandatoryCourseSelectionCompleted)
   );
 

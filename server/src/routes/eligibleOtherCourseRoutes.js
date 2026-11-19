@@ -9,6 +9,7 @@ import {
 import { buildMandatoryCandidates } from '../services/mandatoryCandidatesService.js';
 import { buildAdvisingStudentOverview } from '../services/advisingStudentOverview.js';
 import ScheduleDraft from '../models/ScheduleDraft.js';
+import { courseApprovals, draftCreditHours } from '../services/draftCreditHours.js';
 import Course from '../models/Course.js';
 import CourseOffering from '../models/CourseOffering.js';
 import { SLOT_TYPES } from '../services/scheduleMeetings.js';
@@ -185,12 +186,10 @@ router.post('/students/:id/terms/:termId/courses', async (request, response) => 
         );
       }
 
-      const selectedHours = draft.courses.reduce(
-        (total, item) => total + Number(item.creditHours || 0),
-        0
-      );
+      const approvals = await courseApprovals(draft, overview.creditHourAllowance, session);
+      const credits = draftCreditHours([...draft.courses, { course: course._id, creditHours: course.creditHours }], allowedHours, approvals);
 
-      if (selectedHours + Number(course.creditHours) > allowedHours) {
+      if (credits.exceedsAllowance) {
         throw Object.assign(
           new Error('Adding this course would exceed the credit-hour allowance.'),
           { status: 400 }

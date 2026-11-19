@@ -1,5 +1,6 @@
 
 import CourseOffering from '../models/CourseOffering.js';
+import { courseApprovals, draftCreditHours } from './draftCreditHours.js';
 import Course from '../models/Course.js';
 import AcademicRecord from '../models/AcademicRecord.js';
 import User from '../models/User.js';
@@ -146,15 +147,15 @@ export async function assessDraft(draft) {
 
   const allowedHours = overview?.creditHourAllowance?.allowedHours;
 
-  const totalHours = draft.courses.reduce((sum, item) => {
-    const course = catalogue.get(id(item.course));
-    return sum + Number(course?.creditHours ?? item.creditHours ?? 0);
-  }, 0);
+  const approvals = await courseApprovals(draft, overview?.creditHourAllowance);
+  const credits = draftCreditHours(draft.courses.map((item) => ({
+    course: id(item.course), creditHours: catalogue.get(id(item.course))?.creditHours ?? item.creditHours ?? 0,
+  })), allowedHours, approvals);
 
   // Do not reject a schedule when allowance is unavailable.
-  if (allowedHours != null && totalHours > allowedHours) {
+  if (credits.exceedsAllowance) {
     issues.push(
-      `Credit-hour limit exceeded: ${totalHours} selected, ${allowedHours} allowed.`
+      `Credit-hour limit exceeded: ${credits.selected} selected, ${allowedHours} allowed plus ${credits.extra} approved extra.`
     );
   }
 
