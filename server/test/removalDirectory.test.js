@@ -44,3 +44,19 @@ test('65 only coordinators can list removal requests, newest first, with summary
   assert.deepEqual(body.requests[0].requestedBy, { fullName: 'Alex Moss' });
   assert.equal(body.requests[0].reason, undefined);
 });
+
+test('66 search uses the four supported snapshot fields and treats punctuation literally', async (t) => {
+  directory(t, ({ $or }) => {
+    const fields = { studentId: example.studentId, courseCode: example.courseCode,
+      'requestedBy.fullName': example.requestedBy.fullName, 'requestedBy.email': example.requestedBy.email };
+    assert.deepEqual($or.map((term) => Object.keys(term)[0]), Object.keys(fields));
+    return $or.some((term) => Object.entries(term).some(([key, pattern]) => pattern.test(fields[key]))) ? [example] : [];
+  });
+  for (const search of [' 64-00123 ', 'math 203', 'LEX mos', 'Alex.Moss@GUC.edu.eg']) {
+    assert.deepEqual((await get('/', { search })).body.requests.map((row) => row.id), [String(example._id)]);
+  }
+  for (const search of ['.*', 'AlexXMoss@GUC.edu.eg', 'missing']) {
+    assert.deepEqual((await get('/', { search })).body.requests, []);
+  }
+  assert.equal((await get('/', { search: ['a', 'b'] })).status, 400);
+});
