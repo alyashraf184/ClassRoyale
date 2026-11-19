@@ -8,6 +8,7 @@ import User from '../models/User.js';
 import { buildMandatoryCandidates } from './mandatoryCandidatesService.js';
 import { buildAdvisingStudentOverview } from './advisingStudentOverview.js';
 import { programForMajor } from './academicHistoryService.js';
+import { releaseCourseSeats } from './releaseCourseSeats.js';
 import { SLOT_TYPES } from './scheduleMeetings.js';
 import { assessBachelorProjectCourseMix, bachelorProjectCourseIssueMessage } from './bachelorProjectRules.js';
 
@@ -169,27 +170,6 @@ export async function getMandatoryCourseSelection(studentId) {
   return context ? responseFor(context) : null;
 }
 
-async function releaseRemovedAssignments(removedCourses, offeringByCourse, session) {
-  for (const course of removedCourses) {
-    const offering = (offeringByCourse.get(id(course.course)) ?? [])[0];
-    if (!offering) continue;
-    for (const [type, label] of SLOT_TYPES) {
-      const groupNumber = course[type]?.groupNumber;
-      if (!groupNumber) continue;
-      const index = offering.groups.findIndex((group) => group.type === label && group.groupNumber === groupNumber);
-      if (index < 0 || Number(offering.groups[index].assignedCount) < 1) continue;
-      const path = `groups.${index}.assignedCount`;
-      const result = await CourseOffering.updateOne({
-        _id: offering._id,
-        [`groups.${index}._id`]: offering.groups[index]._id,
-        [path]: { $gt: 0 },
-      }, { $inc: { [path]: -1 } }, { session });
-      if (!result.matchedCount) fail('An offering group changed while saving. Refresh and try again.', 409);
-      offering.groups[index].assignedCount -= 1;
-    }
-  }
-}
-
 export async function saveMandatoryCourseSelection(studentId, { revision, courseIds }) {
   if (!mongoose.isValidObjectId(studentId)) fail('Open advising draft not found.', 404);
   if (typeof revision !== 'string' || !revision) fail('A draft revision is required.');
@@ -259,7 +239,7 @@ export async function saveMandatoryCourseSelection(studentId, { revision, course
       if (courseIssue) fail(courseIssue, 409);
     }
     const removedCourses = draft.courses.filter((course) => candidateIdSet.has(id(course.course)) && !selectedIds.has(id(course.course)));
-    await releaseRemovedAssignments(removedCourses, context.offeringByCourse, session);
+    for (const course of removedCourses) await releaseCourseSeats(draft.term, course, session);
 
     const wasReadyForReview = Boolean(draft.readyForStudentReviewAt);
     const result = await ScheduleDraft.updateOne({

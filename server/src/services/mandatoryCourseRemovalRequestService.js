@@ -10,7 +10,7 @@ import User from '../models/User.js';
 import AdvisorMembership from '../models/AdvisorMembership.js';
 import { buildAcademicHistory, termOrderOf } from './academicHistoryService.js';
 import { buildMandatoryCandidates } from './mandatoryCandidatesService.js';
-import { SLOT_TYPES } from './scheduleMeetings.js';
+import { releaseCourseSeats } from './releaseCourseSeats.js';
 
 const SOURCE_MODEL = 'MandatoryCourseRemovalRequest';
 const REASONS = [
@@ -209,35 +209,9 @@ async function removeCourseFromOpenDrafts(removalRequest, session) {
       { requiredCourses: removalRequest.course },
     ],
   }).session(session);
-  if (!drafts.length) return 0;
-  const offerings = await CourseOffering.find({
-    course: removalRequest.course,
-    term: { $in: drafts.map((draft) => draft.term) },
-  }).session(session);
-  const offeringByTerm = new Map();
-  for (const offering of offerings) {
-    const key = String(offering.term);
-    if (!offeringByTerm.has(key)) offeringByTerm.set(key, offering);
-  }
-
   for (const draft of drafts) {
-    const offering = offeringByTerm.get(String(draft.term));
-    if (offering) {
-      for (const draftCourse of draft.courses.filter((course) => String(course.course) === String(removalRequest.course))) {
-        for (const [type, label] of SLOT_TYPES) {
-          const groupNumber = draftCourse[type]?.groupNumber;
-          if (!groupNumber) continue;
-          const index = offering.groups.findIndex((group) => group.type === label && group.groupNumber === groupNumber);
-          if (index < 0 || Number(offering.groups[index].assignedCount) < 1) continue;
-          const path = `groups.${index}.assignedCount`;
-          const updated = await CourseOffering.updateOne({
-            _id: offering._id,
-            [`groups.${index}._id`]: offering.groups[index]._id,
-            [path]: { $gt: 0 },
-          }, { $inc: { [path]: -1 } }, { session });
-          if (!updated.matchedCount) fail('An offering group changed while removing the course. Refresh and try again.', 409);
-        }
-      }
+    for (const row of draft.courses.filter((item) => String(item.course) === String(removalRequest.course))) {
+      await releaseCourseSeats(draft.term, row, session);
     }
     const updated = await ScheduleDraft.updateOne({
       _id: draft._id,
@@ -270,11 +244,9 @@ export async function decideMandatoryCourseRemovalRequest(requestId, coordinator
 
   try {
     return await mongoose.connection.transaction(async (session) => {
-      const [removalRequest, coordinator] = await Promise.all([
-        MandatoryCourseRemovalRequest.findById(requestId).session(session),
-        User.findOne({ _id: coordinatorId, role: 'coordinator', isActive: true })
-          .select('fullName role').session(session),
-      ]);
+      const removalRequest = await MandatoryCourseRemovalRequest.findById(requestId).session(session);
+      const coordinator = await User.findOne({ _id: coordinatorId, role: 'coordinator', isActive: true })
+        .select('fullName role').session(session);
       if (!removalRequest) fail('Mandatory-course removal request not found.', 404);
       if (removalRequest.status !== 'pending') fail('This removal request has already been decided.', 409);
       if (!coordinator) fail('An active Coordinator is required.', 403);
