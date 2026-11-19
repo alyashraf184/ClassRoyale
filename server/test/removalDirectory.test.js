@@ -77,3 +77,17 @@ test('67 advisor, status and inclusive dates combine through the end of leap day
     assert.equal((await get('/', { ...query, ...bad })).status, 400);
   }
 });
+
+test('68 opening a filtered row retrieves that request even when another row has the same course code', async (t) => {
+  const other = { ...example, _id: objectId(), studentName: 'Sam Rose' };
+  directory(t, () => [other]);
+  t.mock.method(Request.collection, 'findOne', async ({ _id }) => [example, other].find((row) => row._id.equals(_id)) ?? null);
+  const listed = await get('/', { search: 'math', status: 'pending' });
+  const selected = await get('/' + listed.body.requests[0].id);
+  assert.equal(selected.status, 200);
+  assert.equal(selected.body.request.student.fullName, 'Sam Rose');
+  assert.equal(selected.body.request.reason, example.reason);
+  assert.equal(selected.body.request.requestedBy.email, example.requestedBy.email);
+  assert.equal((await get('/' + objectId())).status, 404);
+  assert.equal((await get('/' + other._id, {}, advisor)).status, 403);
+});

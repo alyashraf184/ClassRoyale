@@ -160,7 +160,7 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
             <h2 id="mandatory-removal-detail-title">Removal request details</h2>
           </div>
           <div className="advising-directory-actions">
-            <button className="text-button" type="button" onClick={() => setSelectedRequestId('')}>Back to results</button>
+            <button className="text-button" type="button" disabled={decisionSaving} onClick={() => setSelectedRequestId('')}>Back to results</button>
             <button className="text-button" type="button" disabled={detailsLoading} onClick={() => setDetailsRefresh((value) => value + 1)}>Refresh details</button>
           </div>
         </div>
@@ -286,7 +286,11 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
               <td>{reasonLabel(request.reasonType)}</td>
               <td>{formatDate(request.submittedAt)}</td>
               <td><span className={statusClass(request.status)}>{statusLabel(request.status)}</span></td>
-              <td><button className="text-button" type="button" aria-label={`Open ${request.courseCode} request for ${request.studentName}`} onClick={() => setSelectedRequestId(request.id)}>Open details</button></td>
+              <td><button className="text-button" type="button" aria-label={`Open ${request.courseCode} request for ${request.studentName}`} onClick={() => {
+                setRequestDetails(null);
+                setDetailsLoading(true);
+                setSelectedRequestId(request.id);
+              }}>Open details</button></td>
             </tr>)}</tbody>
           </table>
         </div>
