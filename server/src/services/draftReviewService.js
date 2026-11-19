@@ -12,6 +12,7 @@ import {
   draftFingerprint,
   validMeeting,
 } from './scheduleVisibility.js';
+import { removableDraftCourses } from './eligibleDraftCourse.js';
 import { SLOT_TYPES, meetingsOf } from './scheduleMeetings.js';
 import { assessBachelorProjectCourseMix } from './bachelorProjectRules.js';
 
@@ -355,6 +356,7 @@ export async function assessDraft(draft) {
   return {
     offerings,
     reviewerValid,
+    removableCourseCodes: removableDraftCourses(draft, mandatory?.mandatory ?? []).map((row) => row.courseCode),
     complete: slotsComplete && uniqueIssues.length === 0,
     fingerprint: draftFingerprint(draft, offerings),
     issues: uniqueIssues,

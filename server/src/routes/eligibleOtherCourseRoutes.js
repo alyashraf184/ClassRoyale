@@ -14,7 +14,7 @@ import { courseApprovals } from '../services/draftCreditHours.js';
 import Course from '../models/Course.js';
 import CourseOffering from '../models/CourseOffering.js';
 import { assessBachelorProjectCourseMix } from '../services/bachelorProjectRules.js';
-import { SLOT_TYPES } from '../services/scheduleMeetings.js';
+import { releaseCourseSeats } from '../services/releaseCourseSeats.js';
 
 const router = Router();
 
@@ -269,64 +269,7 @@ router.delete('/students/:id/terms/:termId/courses/:courseCode', async (request,
         );
       }
 
-      // Return any assigned group seats before removing the course.
-      const hasAssignedGroups = SLOT_TYPES.some(
-        ([type]) => courseToRemove[type]?.groupNumber
-      );
-
-      if (hasAssignedGroups) {
-        const offering = await CourseOffering.findOne({
-          term: termId,
-          course: courseToRemove.course,
-        }).session(session);
-
-        if (!offering) {
-          throw Object.assign(
-            new Error('The course offering could not be found.'),
-            { status: 409 }
-          );
-        }
-
-        for (const [type, label] of SLOT_TYPES) {
-          const groupNumber = courseToRemove[type]?.groupNumber;
-          if (!groupNumber) continue;
-
-          const group = offering.groups.find(
-            (item) => item.type === label
-              && item.groupNumber === groupNumber
-          );
-
-          if (!group) {
-            throw Object.assign(
-              new Error('An assigned course group could not be found.'),
-              { status: 409 }
-            );
-          }
-
-          const update = await CourseOffering.updateOne(
-            {
-              _id: offering._id,
-              groups: {
-                $elemMatch: {
-                  _id: group._id,
-                  assignedCount: { $gt: 0 },
-                },
-              },
-            },
-            {
-              $inc: { 'groups.$.assignedCount': -1 },
-            },
-            { session }
-          );
-
-          if (!update.matchedCount) {
-            throw Object.assign(
-              new Error('A group assignment changed. Refresh and try again.'),
-              { status: 409 }
-            );
-          }
-        }
-      }
+      await releaseCourseSeats(termId, courseToRemove, session);
 
       const nextCourses = draft.courses
         .filter((item) => item.courseCode?.toUpperCase() !== courseCode)

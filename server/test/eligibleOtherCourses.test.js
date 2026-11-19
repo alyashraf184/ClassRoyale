@@ -155,6 +155,17 @@ test('requirement 70: eligible courses use published offerings, term seasons, pr
       assert.deepEqual((await ScheduleDraft.findById(draft._id)).courses.map((row) => row.courseCode), [available.code]);
     });
 
+    await t.test('72 staff can remove a selected non-mandatory course after publication changes', async () => {
+      const saved = await ScheduleDraft.findById(draft._id);
+      const path = '/' + encodeURIComponent(available.code);
+      const body = { revision: saved.updatedAt.toISOString() };
+      await CourseOffering.updateMany({ course: available._id }, { $set: { isPublished: false } });
+      assert.equal(await mutate('DELETE', path, body, await cookieFor(student)), 403);
+      assert.equal(await mutate('DELETE', path, { revision: 'stale' }), 409);
+      assert.equal(await mutate('DELETE', '/' + encodeURIComponent(failed.code), body), 400);
+      assert.equal(await mutate('DELETE', path, body), 200);
+      assert.equal((await ScheduleDraft.findById(draft._id)).courses.length, 0);
+    });
     const missingProgress = await get(`${studentWithoutProgress._id}/terms`);
     assert.equal(missingProgress.status, 200);
     assert.deepEqual(missingProgress.body.terms, []);

@@ -18,3 +18,9 @@ export function planEligibleAddition(draft, revision, course, offering, allowanc
   }
   return next;
 }
+
+export function removableDraftCourses(draft, mandatory) {
+  const required = new Set((draft.requiredCourses ?? []).map(String));
+  const mandatoryCodes = new Set(mandatory.map((row) => row.courseCode.toUpperCase()));
+  return draft.courses.filter((row) => !required.has(String(row.course)) && !mandatoryCodes.has(row.courseCode?.toUpperCase()));
+}
