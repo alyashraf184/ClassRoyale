@@ -187,7 +187,7 @@ export default function EligibleOtherCoursesPanel({
   }
 
   async function addCourse(courseCode) {
-    if (!hasOpenDraft || busyCourse) return;
+    if (!hasOpenDraft || !draft.review.mandatoryCourseSelectionCompleted || busyCourse) return;
 
     setBusyCourse(courseCode);
     setActionError('');
@@ -340,6 +340,7 @@ export default function EligibleOtherCoursesPanel({
         courses with unmet prerequisites are excluded.
       </p>
 
+      {hasOpenDraft && !draft.review.mandatoryCourseSelectionCompleted && <p role="status">Complete mandatory course selection before adding other courses.</p>}
       {!loading && termList?.availabilityMessage && (
         <p role="status">{termList.availabilityMessage}</p>
       )}
@@ -481,7 +482,7 @@ export default function EligibleOtherCoursesPanel({
                             <button
                               className="schedule-action-button"
                               type="button"
-                              disabled={!hasOpenDraft || Boolean(busyCourse)}
+                              disabled={!hasOpenDraft || !draft.review.mandatoryCourseSelectionCompleted || Boolean(busyCourse)}
                               onClick={() => addCourse(course.code)}
                             >
                               {busyCourse === course.code

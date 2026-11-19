@@ -10,11 +10,12 @@ import AcademicRecord from '../src/models/AcademicRecord.js';
 import AdvisorMembership from '../src/models/AdvisorMembership.js';
 import Course from '../src/models/Course.js';
 import CourseOffering from '../src/models/CourseOffering.js';
+import ScheduleDraft from '../src/models/ScheduleDraft.js';
 import Term from '../src/models/Term.js';
 import User from '../src/models/User.js';
 import eligibleOtherCourseRoutes from '../src/routes/eligibleOtherCourseRoutes.js';
 
-test('requirement 70: eligible courses use published offerings, term seasons, progress and passed prerequisites', async () => {
+test('requirement 70: eligible courses use published offerings, term seasons, progress and passed prerequisites', async (t) => {
   const databaseName = `bt_${randomUUID().replaceAll('-', '')}`;
   let server;
   try {
@@ -133,6 +134,26 @@ test('requirement 70: eligible courses use published offerings, term seasons, pr
     const springCourses = await get(`${student._id}/terms/${spring._id}`);
     assert.equal(springCourses.status, 200);
     assert.deepEqual(springCourses.body.courses.map((item) => item.code), ['AVAILABLE 101', 'SPRING 101']);
+
+    const draft = await ScheduleDraft.create({ student: student._id, term: winter._id, courses: [] });
+    async function mutate(method, suffix, payload, cookie = advisorCookie) {
+      const response = await fetch(base + '/' + student._id + '/terms/' + winter._id + '/courses' + suffix, {
+        method, headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      });
+      return response.status;
+    }
+    await t.test('71 add an eligible course only after mandatory selection and reject stale edits', async () => {
+      const body = { revision: draft.updatedAt.toISOString(), courseCode: available.code };
+      assert.equal(await mutate('POST', '', body), 400);
+      await ScheduleDraft.updateOne({ _id: draft._id }, { $set: { mandatoryCourseSelectionCompleted: true } });
+      body.revision = (await ScheduleDraft.findById(draft._id)).updatedAt.toISOString();
+      assert.equal(await mutate('POST', '', { ...body, courseCode: blocked.code }), 400);
+      assert.equal(await mutate('POST', '', { ...body, courseCode: failed.code }), 400);
+      assert.equal(await mutate('POST', '', body, await cookieFor(student)), 403);
+      assert.equal(await mutate('POST', '', body, await cookieFor(coordinator)), 201);
+      assert.equal(await mutate('POST', '', body), 409);
+      assert.deepEqual((await ScheduleDraft.findById(draft._id)).courses.map((row) => row.courseCode), [available.code]);
+    });
 
     const missingProgress = await get(`${studentWithoutProgress._id}/terms`);
     assert.equal(missingProgress.status, 200);

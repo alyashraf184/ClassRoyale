@@ -68,6 +68,7 @@ async function currentSchedule(req, res, staff = false) {
         processing: { revision: schedule.processedAt, canReopen: ['advisor', 'coordinator'].includes(req.authenticatedUserRole) },
       } : {}),
       ...(staff && draft && schedule.status !== 'processed' ? { review: { draftId: draft._id, revision: draft.updatedAt,
+        mandatoryCourseSelectionCompleted: draft.mandatoryCourseSelectionCompleted === true,
         complete: assessment.complete, issues: assessment.issues,
         canEdit: ['advisor', 'coordinator'].includes(req.authenticatedUserRole),
         offerings: assessment.offerings.map((o) => ({ course: o.course._id, code: o.course.code,
