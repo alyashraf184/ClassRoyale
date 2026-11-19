@@ -1,3 +1,4 @@
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
@@ -10,6 +11,7 @@ import Course from '../src/models/Course.js';
 import CourseOffering from '../src/models/CourseOffering.js';
 import Term from '../src/models/Term.js';
 import AdvisorMembership from '../src/models/AdvisorMembership.js';
+import ScheduleActivityHistory from '../src/models/ScheduleActivityHistory.js';
 import router from '../src/routes/studentScheduleRoutes.js';
 import { isCompleteDraft, draftFingerprint, hasCurrentReview, selectVisibleSchedule } from '../src/services/scheduleVisibility.js';
 import { snapshotGroup } from '../src/services/scheduleMeetings.js';
@@ -48,7 +50,12 @@ test('review actions enforce role, completeness, concurrency and approval invali
   try {
     await connectToTestDatabase(database);
     const make = (name, role) => User.create({ fullName: name, email: name + '@guc.edu.eg', passwordHash: 'private', role, isActive: true });
+
+    // Requirement 123: Give the test student a student ID.
     const student = await make('student', 'advising_student');
+    student.set('studentProfile.studentId', 'TEST12345');
+    await student.save();
+
     const normal = await make('normal', 'normal_student');
     const advisor = await make('advisor', 'advisor');
     const coordinator = await make('coordinator', 'coordinator');
@@ -72,6 +79,7 @@ test('review actions enforce role, completeness, concurrency and approval invali
       return { status: response.status, body: (response.headers.get('content-type') || '').includes('json') ? await response.json() : null };
     };
     const staffPath = '/students/' + student._id;
+
     await t.test('complete but unmarked stays hidden; all three staff roles can read', async () => {
       assert.equal((await call(student, '/me/current')).status, 404);
       for (const actor of [advisor, coordinator, admin]) assert.equal((await call(actor, staffPath + '/current')).status, 200);
@@ -87,7 +95,9 @@ test('review actions enforce role, completeness, concurrency and approval invali
         }
       }
     });
+
     let current = (await call(advisor, staffPath + '/current')).body;
+
     await t.test('only Advisors and Coordinators may mark ready, with current revision', async () => {
       for (const actor of [student, normal, admin]) assert.equal((await call(actor, staffPath + '/review-ready', 'POST', { revision: current.review.revision })).status, 403);
       assert.equal((await call(advisor, staffPath + '/review-ready', 'POST', { revision: 'stale' })).status, 409);
@@ -96,6 +106,7 @@ test('review actions enforce role, completeness, concurrency and approval invali
       const workflows = await getWorkflowStateMap([await User.findById(student._id).lean()]);
       assert.equal(workflows.get(String(student._id)).status, 'Ready for Student Review');
     });
+
     await t.test('editing clears review; missing sessions block readiness; restoring allows re-review', async () => {
       current = (await call(advisor, staffPath + '/current')).body;
       assert.equal((await call(admin, staffPath + '/draft-groups', 'PUT', { revision: current.review.revision, courses: [] })).status, 403);
@@ -113,23 +124,69 @@ test('review actions enforce role, completeness, concurrency and approval invali
       assert.equal((await call(advisor, staffPath + '/review-ready', 'POST', { revision: current.review.revision })).status, 200);
       assert.equal((await call(student, '/me/current')).status, 200);
     });
+
     await t.test('processing and reopening enforce authorization, revisions and a recorded reason', async () => {
       current = (await call(advisor, staffPath + '/current')).body;
       for (const actor of [student, normal, admin]) {
         assert.equal((await call(actor, staffPath + '/process', 'POST', { revision: current.review.revision })).status, 403);
         assert.equal((await call(actor, staffPath + '/reopen', 'POST', { reason: 'Correction' })).status, 403);
       }
+
       assert.equal((await call(advisor, staffPath + '/process', 'POST', { revision: 'stale' })).status, 409);
-      assert.equal((await call(coordinator, staffPath + '/process', 'POST', { revision: current.review.revision })).status, 200);
+
+      // Requirement 123: Process and verify history.
+      const processResponse = await call(coordinator, staffPath + '/process', 'POST', { revision: current.review.revision });
+      assert.equal(processResponse.status, 200, JSON.stringify(processResponse.body));
+
+      const processedHistory = await ScheduleActivityHistory.findOne({
+        student: student._id,
+        action: 'Processed',
+      });
+
+      assert.ok(processedHistory);
+      assert.equal(processedHistory.studentId, 'TEST12345');
+      assert.equal(processedHistory.action, 'Processed');
+      assert.equal(processedHistory.scheduleVersion, 1);
+      assert.equal(processedHistory.staffName, coordinator.fullName);
+      assert.equal(processedHistory.staffEmail, coordinator.email);
+      assert.equal(processedHistory.staffRole, 'coordinator');
+      assert.ok(processedHistory.createdAt instanceof Date);
+      assert.equal(processedHistory.reason, null);
+
       assert.equal((await call(student, '/me/current')).body.schedule.status, 'processed');
       const savedStudent = await User.findById(student._id);
       assert.equal(savedStudent.studentProfile.processedSchedule.courses[0].lecture.meetings.length, 2);
       current = (await call(advisor, staffPath + '/current')).body;
       assert.equal(current.review, undefined);
       const revision = current.processing.revision;
+
       assert.equal((await call(advisor, staffPath + '/reopen', 'POST', { revision, reason: '  ' })).status, 400);
       assert.equal((await call(advisor, staffPath + '/reopen', 'POST', { revision: 'stale', reason: 'Correction' })).status, 409);
-      assert.equal((await call(advisor, staffPath + '/reopen', 'POST', { revision, reason: '  Correct selected slots  ' })).status, 200);
+
+      // Requirement 123: Reopen and verify history.
+      const reopenResponse = await call(advisor, staffPath + '/reopen', 'POST', { revision, reason: '  Correct selected slots  ' });
+      assert.equal(reopenResponse.status, 200, JSON.stringify(reopenResponse.body));
+
+      const reopenedHistory = await ScheduleActivityHistory.findOne({
+        student: student._id,
+        action: 'Reopened',
+      });
+
+      assert.ok(reopenedHistory);
+      assert.equal(reopenedHistory.studentId, 'TEST12345');
+      assert.equal(reopenedHistory.action, 'Reopened');
+      assert.equal(reopenedHistory.scheduleVersion, 1);
+      assert.equal(reopenedHistory.staffName, advisor.fullName);
+      assert.equal(reopenedHistory.staffEmail, advisor.email);
+      assert.equal(reopenedHistory.staffRole, 'advisor');
+      assert.equal(reopenedHistory.reason, 'Correct selected slots');
+      assert.ok(reopenedHistory.createdAt instanceof Date);
+
+      assert.equal(
+        await ScheduleActivityHistory.countDocuments({ student: student._id }),
+        2
+      );
+
       const reopened = await ScheduleDraft.findById(draft._id);
       assert.equal(reopened.finalizedAt, null);
       assert.equal(reopened.readyForStudentReviewAt, null);
@@ -141,6 +198,7 @@ test('review actions enforce role, completeness, concurrency and approval invali
       assert.equal(current.schedule.status, 'draft');
       assert.equal((await call(advisor, staffPath + '/review-ready', 'POST', { revision: current.review.revision })).status, 200);
     });
+
     await t.test('raw edits and offering changes cannot reuse an old approval', async () => {
       await ScheduleDraft.collection.updateOne({ _id: draft._id }, { $set: { 'courses.0.lab.meetings.0.room': 'CHANGED' } });
       assert.equal((await call(student, '/me/current')).status, 404);
@@ -150,6 +208,7 @@ test('review actions enforce role, completeness, concurrency and approval invali
       await CourseOffering.updateOne({ _id: offering._id }, { $set: { 'groups.0.meetings.1.room': 'NEW' } });
       assert.equal((await call(student, '/me/current')).status, 404);
     });
+
     await t.test('model saves also clear stale approvals and finalized drafts stay hidden', async () => {
       const doc = await ScheduleDraft.findById(draft._id);
       doc.courses[0].courseName = 'Updated';

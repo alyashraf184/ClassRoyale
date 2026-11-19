@@ -1,3 +1,4 @@
+
 import { Router } from 'express';
 import User from '../models/User.js';
 import mongoose from 'mongoose';
@@ -14,6 +15,13 @@ import { notifyScheduleReviewReady, notifyScheduleReviewReopened, notifySchedule
 import { assignDraftGroups } from '../services/draftAssignmentService.js';
 import { getMandatoryCourseSelection, saveMandatoryCourseSelection } from '../services/mandatoryCourseSelectionService.js';
 import { getBachelorProjectSelection, saveBachelorProjectSelection } from '../services/bachelorProjectService.js';
+
+// Requirement 62
+import Term from '../models/Term.js';
+import AdvisorMembership from '../models/AdvisorMembership.js';
+
+// Requirement 123
+import { recordScheduleActivity } from '../services/scheduleActivityHistoryService.js';
 
 const router = Router();
 const STUDENT_ROLES = ['normal_student', 'advising_student'];
@@ -69,6 +77,114 @@ async function currentSchedule(req, res, staff = false) {
   }
 }
 
+// Requirement 62: Create an open draft schedule for an advising student.
+router.post(
+  '/students/:id/draft',
+  requireAuth,
+  requireRole('advisor', 'coordinator'),
+  async (req, res) => {
+    try {
+      const studentId = req.params.id;
+      const termId = req.body?.termId;
+
+      if (!mongoose.isValidObjectId(studentId)) {
+        return res.status(400).json({
+          error: 'Invalid student ID.'
+        });
+      }
+
+      if (!mongoose.isValidObjectId(termId)) {
+        return res.status(400).json({
+          error: 'Please select a valid term.'
+        });
+      }
+
+      // Advisors must have an active advising membership.
+      if (req.authenticatedUserRole === 'advisor') {
+        const membership = await AdvisorMembership.exists({
+          advisor: req.authenticatedUserId,
+          status: 'active'
+        });
+
+        if (!membership) {
+          return res.status(403).json({
+            error: 'Active advising membership is required.'
+          });
+        }
+      }
+
+      // Only active advising students can receive a new draft.
+      const student = await User.findOne({
+        _id: studentId,
+        role: 'advising_student',
+        isActive: true
+      });
+
+      if (!student) {
+        return res.status(404).json({
+          error: 'Active advising student not found.'
+        });
+      }
+
+      // Verify that the academic term exists.
+      const term = await Term.findById(termId);
+
+      if (!term) {
+        return res.status(404).json({
+          error: 'Term not found.'
+        });
+      }
+
+      // Do not replace an existing open draft.
+      const existingDraft = await ScheduleDraft.findOne({
+        student: studentId,
+        finalizedAt: null
+      });
+
+      if (existingDraft) {
+        return res.status(409).json({
+          error: 'An open draft schedule already exists for this student.',
+          draftId: existingDraft._id
+        });
+      }
+
+      // Student preferences are optional.
+      // The draft starts empty and remains open for editing.
+      const draft = await ScheduleDraft.create({
+        student: studentId,
+        term: termId,
+        courses: [],
+        requiredCourses: [],
+        mandatoryCourseSelectionCompleted: false,
+        bachelorProject: null,
+        finalizedAt: null,
+        validatedAt: null,
+        readyForStudentReviewAt: null,
+        readyForStudentReviewBy: null
+      });
+
+      return res.status(201).json({
+        message: 'Open draft schedule created successfully.',
+        draft: {
+          id: draft._id,
+          student: draft.student,
+          term: draft.term,
+          status: 'open',
+          courses: draft.courses,
+          createdAt: draft.createdAt
+        }
+      });
+
+    } catch (error) {
+      console.error('Unable to create draft schedule:', error.message);
+
+      return res.status(500).json({
+        error: 'Unable to create draft schedule.'
+      });
+    }
+  }
+);
+
 router.get('/me/current', requireAuth, requireRole(...STUDENT_ROLES), (req, res) => currentSchedule(req, res));
 router.get('/students/:id/current', requireAuth, requireRole('advisor', 'coordinator', 'administrator'), (req, res) => currentSchedule(req, res, true));
 
@@ -77,6 +193,7 @@ async function editableDraft(req) {
   const student = await User.exists({ _id: req.params.id, role: 'advising_student' });
   return student ? ScheduleDraft.findOne({ student: req.params.id, finalizedAt: null }).sort({ updatedAt: -1, _id: -1 }) : null;
 }
+
 router.post('/students/:id/review-ready', requireAuth, requireRole('advisor', 'coordinator'), async (req, res) => {
   try {
     const draft = await editableDraft(req);
@@ -93,7 +210,10 @@ router.post('/students/:id/review-ready', requireAuth, requireRole('advisor', 'c
     catch (error) { console.error('Unable to notify student about ready schedule:', error.message); }
     return res.json({ message: 'Ready for Student Review.' });
   } catch { return res.status(500).json({ error: 'Unable to mark the draft ready.' }); }
-});
+}
+
+);
+
 for (const action of ['process', 'reopen']) {
   router.post(`/students/:id/${action}`, requireAuth, requireRole('advisor', 'coordinator'), async (req, res) => {
     let event;
@@ -127,9 +247,37 @@ for (const action of ['process', 'reopen']) {
           draft.validatedAt = null; draft.validatedFingerprint = null;
           draft.readyForStudentReviewAt = null; draft.readyForStudentReviewBy = null; draft.reviewFingerprint = null;
         }
+
+        // Requirement 123: Automatically record schedule processing and reopening.
+        // This runs in the same transaction as the schedule update.
+        const staff = await User.findById(req.authenticatedUserId)
+          .select('fullName email role')
+          .session(session);
+
+        if (!staff) fail(403, 'Staff member not found.');
+
+        const previousProcessedCount = draft.workflowHistory.filter(
+          (entry) => entry.action === 'processed'
+        ).length;
+
+        const scheduleVersion = action === 'process'
+          ? previousProcessedCount + 1
+          : previousProcessedCount;
+
         draft.workflowHistory.push({ action: action === 'process' ? 'processed' : 'reopened', actor: req.authenticatedUserId, at, ...(action === 'reopen' ? { reason } : {}) });
+
+        await recordScheduleActivity({
+          student,
+          staff,
+          action: action === 'process' ? 'Processed' : 'Reopened',
+          scheduleVersion,
+          reason: action === 'reopen' ? reason : null,
+          session,
+        });
+
         await draft.save({ session });
         await student.save({ session });
+
         return { at, draftId: draft._id, revision: draft.updatedAt.toISOString() };
       });
     } catch (error) {
@@ -145,6 +293,7 @@ for (const action of ['process', 'reopen']) {
     return res.json({ message: action === 'process' ? 'Schedule processed.' : 'Schedule reopened as a draft.' });
   });
 }
+
 async function saveDraftAssignments(req, res) {
   let result;
   try {
@@ -164,6 +313,7 @@ async function saveDraftAssignments(req, res) {
   }
   return res.json({ message: 'Draft assignments saved. Review approval was cleared.' });
 }
+
 router.put('/students/:id/draft-groups', requireAuth, requireRole('advisor', 'coordinator'), saveDraftAssignments);
 router.put('/students/:id/courses/:courseId/groups', requireAuth, requireRole('advisor', 'coordinator'), saveDraftAssignments);
 router.put('/students/:id/courses/:courseId/slots/:slotType', requireAuth, requireRole('advisor', 'coordinator'), saveDraftAssignments);
@@ -213,7 +363,7 @@ router.get('/students/:id/mandatory-courses', requireAuth, requireRole('advisor'
     return res.json(result);
   } catch (error) {
     if (!error.status) console.error('Unable to load mandatory course selection:', error.message);
-    return res.status(error.status || 500).json({ error: error.status ? error.message : 'Unable to load mandatory course selection.' });
+    return res.status(error.status || 500).json({ error: 'Unable to save mandatory course selection.' });
   }
 });
 

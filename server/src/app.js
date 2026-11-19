@@ -1,8 +1,10 @@
+
 import cors from 'cors';
 import express from 'express';
 import MongoStore from 'connect-mongo';
 import session from 'express-session';
 import mongoose from 'mongoose';
+
 import authRoutes from './routes/authRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import academicStandingRoutes from './routes/academicStandingRoutes.js';
@@ -29,9 +31,14 @@ import walletRoutes from './routes/walletRoutes.js';
 import swapDestinationRoutes from './routes/swapDestinationRoutes.js';
 import swapRequestRoutes from './routes/swapRequestRoutes.js';
 import slotChangeRoutes from './routes/slotChangeRoutes.js';
+
+// Latest team additions
 import financialRecordRoutes from './routes/financialRecordRoutes.js';
 import activityHistorySearchRoutes from './routes/activityHistorySearchRoutes.js';
 import extraHoursRoutes from './routes/extraHoursRoutes.js';
+
+// Requirement 123
+import scheduleActivityHistoryRoutes from './routes/scheduleActivityHistoryRoutes.js';
 
 const app = express();
 
@@ -47,7 +54,9 @@ app.use(cors({
   origin: process.env.CLIENT_ORIGIN ?? 'http://localhost:5173',
   credentials: true,
 }));
+
 app.use(express.json());
+
 app.use(session({
   name: 'classroyale.sid',
   secret: process.env.SESSION_SECRET,
@@ -98,6 +107,11 @@ app.use('/api/mandatory-course-removal-requests', mandatoryCourseRemovalRequestR
 app.use('/api/exit-exam-requests', exitExamRequestRoutes);
 app.use('/api/graduation-plans', graduationPlanRoutes);
 app.use('/api/wallet', walletRoutes);
+
+// Requirement 123
+app.use('/api/schedule-activity-history', scheduleActivityHistoryRoutes);
+
+// Latest team additions
 app.use('/api/extra-hours-financial-records', financialRecordRoutes);
 app.use('/api/activity-history-search', activityHistorySearchRoutes);
 app.use('/api/extra-hours', extraHoursRoutes);
