@@ -21,7 +21,7 @@ const REASONS = [
   { type: 'completed_hours', label: 'Defer after completing more than 157 hours',
     unavailableReason: 'Requires more than 157 completed credit hours.' },
   { type: 'restricted_course_pair', label: 'Avoid a restricted CS, Math or Physics pair in the same term',
-    unavailableReason: 'Requires this course and another course from the same CS, Math or Physics family in an open draft.' },
+    unavailableReason: 'Requires a course in the same CS, Math or Physics family in the proposed term.' },
 ];
 
 function fail(message, status = 400) {
@@ -36,9 +36,22 @@ function latestAttempt(records) {
 }
 
 function restrictedFamily(courseCode) {
-  const match = /^\s*(CSEN|CS|MATH|PHYS)\s/i.exec(String(courseCode ?? ''));
+  const match = /^\s*(CSEN|CS|MATH|PHYS[PT]?)(?=\s|\d)/i.exec(String(courseCode ?? ''));
   if (!match) return null;
-  return match[1].toUpperCase() === 'CS' ? 'CSEN' : match[1].toUpperCase();
+  const prefix = match[1].toUpperCase();
+  if (prefix.startsWith('PHYS')) return 'PHYS';
+  return prefix === 'CS' ? 'CSEN' : prefix;
+}
+
+export function removalReasons(last, failedCourseCount, completedHours, courseCode, otherCodes, inTerm) {
+  const failed = last?.status === 'completed' && last.grade > 4;
+  const family = restrictedFamily(courseCode);
+  return {
+    first_makeup: Boolean(failed && (last.examPeriod ?? 'regular') === 'regular'),
+    second_makeup: Boolean(failed && last.examPeriod === 'first_makeup' && failedCourseCount >= 1 && failedCourseCount <= 2),
+    completed_hours: completedHours > 157,
+    restricted_course_pair: Boolean(inTerm && family && otherCodes.some((code) => restrictedFamily(code) === family)),
+  };
 }
 
 async function loadOptions(studentId) {
@@ -72,6 +85,9 @@ async function loadOptions(studentId) {
     const draftCatalogue = await Course.find({ _id: { $in: draftCourses.map((course) => course.course) } }).select('code').lean();
     for (const course of draftCatalogue) draftedCourseCodes.set(String(course._id), course.code);
   }
+  const offeredIds = new Set(draft ? (await CourseOffering.distinct('course', {
+    term: draft.term, isPublished: true, course: { $in: courses.map((course) => course._id) },
+  })).map(String) : []);
   const completedHours = history.summary.completedHours;
   const pendingCourseIds = new Set(pendingRequests.map((item) => String(item.course)));
 
@@ -79,18 +95,11 @@ async function loadOptions(studentId) {
     const course = courseByCode.get(candidate.courseCode.toUpperCase());
     const attempts = course ? recordsByCourse.get(String(course._id)) ?? [] : [];
     const last = latestAttempt(attempts.filter((attempt) => attempt.status !== 'current'));
-    const lastFailed = last?.status === 'completed' && last.grade > 4.0;
-    const family = restrictedFamily(candidate.courseCode);
-    const partOfRestrictedPair = Boolean(family && draftCourses.some((draftCourse) => (
-      String(draftCourse.course) !== String(course?._id)
-      && restrictedFamily(draftedCourseCodes.get(String(draftCourse.course)) ?? draftCourse.courseCode) === family
-    )) && draftCourses.some((draftCourse) => String(draftCourse.course) === String(course?._id)));
-    const available = {
-      first_makeup: lastFailed && (last.examPeriod ?? 'regular') === 'regular',
-      second_makeup: lastFailed && last.examPeriod === 'first_makeup' && failedCourseCount >= 1 && failedCourseCount <= 2,
-      completed_hours: completedHours > 157,
-      restricted_course_pair: partOfRestrictedPair,
-    };
+    const courseId = String(course?._id);
+    const inTerm = offeredIds.has(courseId) || draftCourses.some((item) => String(item.course) === courseId);
+    const otherCodes = draftCourses.filter((item) => String(item.course) !== courseId)
+      .map((item) => draftedCourseCodes.get(String(item.course)) ?? item.courseCode);
+    const available = removalReasons(last, failedCourseCount, completedHours, candidate.courseCode, otherCodes, inTerm);
     return {
       courseId: course ? String(course._id) : null,
       courseCode: candidate.courseCode,
