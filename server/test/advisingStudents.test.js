@@ -327,8 +327,8 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
       const saved = await User.findById(own._id);
       const row = (await list()).body.students.find((student) => student.id === String(own._id));
       assert.equal(row.assignedAdvisor.email, second.email);
-      assert.equal(row.workflowStatus, 'Ready to Process');
-      assert.equal(row.blockingStep, 'Schedule processing');
+      assert.equal(row.workflowStatus, 'Change Request Pending');
+      assert.equal(row.blockingStep, 'Awaiting confirmation');
       assert.equal(row.lastUpdated, saved.updatedAt.toISOString());
     });
     await t.test('revokes directory access when membership is removed, including existing sessions', async () => {

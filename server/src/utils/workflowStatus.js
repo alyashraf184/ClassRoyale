@@ -55,9 +55,9 @@ export function isWorkflowStatusAllowed(role, status) {
   return false;
 }
 
-export function deriveWorkflowStatus(student, activeDraft = null) {
+export function deriveWorkflowStatus(student, activeDraft = null, pending = [], settlements = []) {
   const profile = student.studentProfile ?? {};
-  if (isWorkflowStatusAllowed(student.role, profile.scheduleStatus)) {
+  if (student.role === 'normal_student' && isWorkflowStatusAllowed(student.role, profile.scheduleStatus)) {
     return profile.scheduleStatus;
   }
 
@@ -68,17 +68,19 @@ export function deriveWorkflowStatus(student, activeDraft = null) {
     return null;
   }
   if (student.role !== 'advising_student') return null;
-  if (student.role !== 'advising_student') return null;
 
   const processedAt = profile.processedSchedule?.processedAt;
+  if (processedAt && (!activeDraft || new Date(processedAt) >= new Date(activeDraft.updatedAt))) return 'Processed';
+  if (pending.some((item) => item.type === 'slot_change')) return 'Change Request Pending';
+  if (pending.length || settlements.some((item) => item.status === 'Pending')) return 'Pending Approval';
+  if (settlements.some((item) => ['Approved', 'Awaiting Payment Choice'].includes(item.status))) return 'Awaiting Payment Choice';
+  if (settlements.some((item) => item.status === 'Deferred')) return 'Deferred to Next Installment';
   if (activeDraft && !activeDraft.finalizedAt) {
-    if (processedAt && new Date(processedAt) >= new Date(activeDraft.updatedAt)) {
-      return 'Processed';
-    }
+    if (settlements.some((item) => item.status === 'Paid') && activeDraft.readyForStudentReviewAt) return 'Ready to Process';
     if (activeDraft.readyForStudentReviewAt && activeDraft.readyForStudentReviewBy) {
       return 'Ready for Student Review';
     }
-    if (processedAt && new Date(activeDraft.updatedAt) > new Date(processedAt)) {
+    if (activeDraft.workflowHistory?.at(-1)?.action === 'reopened' || (processedAt && new Date(activeDraft.updatedAt) > new Date(processedAt))) {
       return 'Reopened';
     }
     return 'Draft';

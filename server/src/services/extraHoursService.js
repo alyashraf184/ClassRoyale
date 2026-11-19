@@ -1,6 +1,6 @@
 import User from '../models/User.js';
 import Course from '../models/Course.js';
-import Term from '../models/Term.js';
+import { buildAdvisingStudentOverview } from './advisingStudentOverview.js';
 import ScheduleDraft from '../models/ScheduleDraft.js';
 import AcademicRecord from '../models/AcademicRecord.js';
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
@@ -14,7 +14,8 @@ export async function createExtraHoursRequest(advisorId, studentId, termId, requ
   if (!student) throw new Error('Advising student not found.');
 
   // 1. Eligibility Check (Req 84)
-  if (student.studentProfile?.academicStanding === 'Probation') {
+  const overview = await buildAdvisingStudentOverview(studentId);
+  if (overview?.creditHourAllowance.isProbation === true || student.studentProfile?.academicStanding === 'Probation') {
     throw new Error('Probation students cannot receive extra hours.');
   }
 

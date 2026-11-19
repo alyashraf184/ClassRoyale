@@ -15,7 +15,7 @@ function titleCase(value) {
 router.get('/', requireAuth, requireRole('coordinator'), async (_request, response) => {
   try {
     const students = await User.find({ role: { $in: ['normal_student', 'advising_student'] } })
-      .select('fullName email role isActive studentProfile.studentId studentProfile.studentType studentProfile.assignedAdvisor updatedAt')
+      .select('fullName email role isActive studentProfile.studentId studentProfile.studentType studentProfile.assignedAdvisor studentProfile.processedSchedule.processedAt studentProfile.scheduleStatus studentProfile.standardScheduleGroup updatedAt')
       .populate({ path: 'studentProfile.assignedAdvisor', select: 'fullName email isActive' })
       .sort({ fullName: 1, _id: 1 })
       .lean();
