@@ -6,7 +6,7 @@ import { connectDatabase } from '../config/database.js';
 import User from '../models/User.js';
 import AdvisorMembership from '../models/AdvisorMembership.js';
 import Course from '../models/Course.js';
-import AcademicRecord from '../models/AcademicRecord.js';
+import { ensureTranscriptResult } from './testData/transcriptResult.js';
 import { buildTranscript } from '../services/academicHistoryService.js';
 
 // Dedicated accounts only. Re-running preserves existing passwords and records.
@@ -56,10 +56,10 @@ async function seed() {
     let createdRecords = 0;
     for (const [index, termName, examPeriod, grade] of examples) {
       const course = courses[index];
-      const result = await AcademicRecord.updateOne({ student: users.student._id, course: course._id, termName, examPeriod, status: 'completed' },
-        { $setOnInsert: { courseCode: course.code, courseName: course.name, creditHours: course.creditHours, grade } },
-        { upsert: true, runValidators: true });
-      createdRecords += result.upsertedCount;
+      createdRecords += await ensureTranscriptResult(
+        { student: users.student._id, course: course._id, termName, examPeriod, status: 'completed' },
+        { courseCode: course.code, courseName: course.name, creditHours: course.creditHours, grade },
+      );
     }
     console.log(`Created ${createdUsers} accounts and ${createdRecords} results. Existing data was preserved.`);
     if (createdUsers) console.log(`Password for newly created accounts: ${password}`);
