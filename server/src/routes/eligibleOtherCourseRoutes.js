@@ -12,6 +12,7 @@ import ScheduleDraft from '../models/ScheduleDraft.js';
 import { courseApprovals, draftCreditHours } from '../services/draftCreditHours.js';
 import Course from '../models/Course.js';
 import CourseOffering from '../models/CourseOffering.js';
+import { assessBachelorProjectCourseMix } from '../services/bachelorProjectRules.js';
 import { SLOT_TYPES } from '../services/scheduleMeetings.js';
 
 const router = Router();
@@ -210,6 +211,10 @@ router.post('/students/:id/terms/:termId/courses', async (request, response) => 
           requiredSlotTypes,
         },
       ];
+      if (draft.bachelorProject?.season) {
+        const mix = await assessBachelorProjectCourseMix(nextCourses, draft, overview.creditHourAllowance, session);
+        if (mix.issues.length) throw Object.assign(new Error(mix.issues[0]), { status: 409 });
+      }
 
       const update = await ScheduleDraft.updateOne(
         {

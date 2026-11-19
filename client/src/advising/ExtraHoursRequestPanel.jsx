@@ -11,44 +11,49 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const fetchRequests = async () => {
-    try {
-      // Reusing the coordinator endpoint to get all, then filtering by advisor in frontend for now
-      // Ideally, you would create a GET /api/extra-hours/me/advisor endpoint
-      const res = await fetch('/api/extra-hours?status=All', { credentials: 'include' });
-      if (res.ok) {
-        const data = await res.json();
-        // Filter to only show requests created by this logged-in advisor
-        const userStr = localStorage.getItem('user'); 
-        // Note: You should ideally use the authenticated user ID from context/props
-        setRequests(data.requests.filter(r => r.advisor?.email === 'test.advisor@guc.edu.eg')); // Fallback filter
-      }
-    } catch (e) { console.error(e); }
-  };
+  const [termName, setTermName] = useState('');
+
+  async function fetchRequests() {
+    const response = await fetch('/api/extra-hours/staff/mine', { credentials: 'include' });
+    if (response.status === 401) return onSessionExpired();
+    if (!response.ok) throw new Error('Unable to load your extra-hours requests.');
+    setRequests((await response.json()).requests);
+  }
 
   useEffect(() => {
-    async function fetchData() {
-      try {
-        const studentRes = await fetch('/api/advising-students', { credentials: 'include' });
-        if (studentRes.status === 401) return onSessionExpired();
-        const studentData = await studentRes.json();
-        setStudents(studentData.students || []);
-
-        const courseRes = await fetch('/api/courses', { credentials: 'include' });
-        const courseData = await courseRes.json();
-        setCourses(courseData.courses || []);
-
-        const termRes = await fetch('/api/terms', { credentials: 'include' });
-        const termData = await termRes.json();
-        if (termData.terms?.length > 0) setSelectedTerm(termData.terms[0]._id); 
-        
-        await fetchRequests();
-      } catch (err) {
-        setError('Failed to load initial data.');
-      }
+    async function loadStudents() {
+      const response = await fetch('/api/extra-hours/staff/options', { credentials: 'include' });
+      if (response.status === 401) return onSessionExpired();
+      if (!response.ok) throw new Error('Unable to load open advising drafts.');
+      setStudents((await response.json()).students);
+      await fetchRequests();
     }
-    fetchData();
-  }, [onSessionExpired]);
+    loadStudents().catch((failure) => setError(failure.message));
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setSelectedCourses([]);
+    setSelectedTerm('');
+    setTermName('');
+    setCourses([]);
+    if (selectedStudent) {
+      async function loadOptions() {
+        const response = await fetch('/api/extra-hours/staff/options/' + selectedStudent, {
+          signal: controller.signal, credentials: 'include',
+        });
+        if (response.status === 401) return onSessionExpired();
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Unable to load draft courses.');
+        if (controller.signal.aborted) return;
+        setCourses(data.courses);
+        setTermName(data.term.name);
+        setSelectedTerm(data.term._id);
+      }
+      loadOptions().catch((failure) => { if (!controller.signal.aborted) setError(failure.message); });
+    }
+    return () => controller.abort();
+  }, [selectedStudent]);
 
   const handleCourseToggle = (courseId) => {
     if (selectedCourses.includes(courseId)) {
@@ -128,12 +133,13 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
           <select value={selectedStudent} onChange={(e) => setSelectedStudent(e.target.value)} required>
             <option value="">-- Choose Student --</option>
             {students.map(s => (
-              <option key={s._id} value={s._id}>{s.fullName} ({s.studentId})</option>
+              <option key={s.id} value={s.id}>{s.fullName} ({s.studentId})</option>
             ))}
           </select>
         </div>
 
         <div className="form-group">
+          {termName && <p>Draft term: {termName}</p>}
           <label>Select Courses (EGP 1,000 for repeats, EGP 800 for new)</label>
           <div className="course-checkbox-list" style={{ maxHeight: '200px', overflowY: 'auto', border: '1px solid #ccc', padding: '10px' }}>
             {courses.map(c => (
@@ -145,7 +151,7 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
           </div>
         </div>
 
-        <button type="submit" className="submit-button" disabled={loading}>
+        <button type="submit" className="submit-button" disabled={loading || !selectedTerm || !selectedCourses.length}>
           {loading ? 'Submitting...' : 'Submit Request'}
         </button>
       </form>

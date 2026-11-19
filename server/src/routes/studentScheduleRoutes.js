@@ -28,10 +28,10 @@ const STUDENT_ROLES = ['normal_student', 'advising_student'];
 
 async function validProcessedSchedule(student) {
   const processed = student?.studentProfile?.processedSchedule;
-  if (!processed?.processedAt || !processed.courses?.length) return false;
+  if (!processed?.processedAt || (!processed.courses?.length && !processed.bachelorProject?.season)) return false;
   if (student.role === 'normal_student' && !await StandardScheduleTemplate.exists({ _id: processed.templateId, isPublished: true })) return false;
   const sources = await CourseOffering.find({ term: processed.term?._id ?? processed.term, course: { $in: processed.courses.map((c) => c.course) } }).lean();
-  return isCompleteDraft({ courses: processed.courses, term: processed.term, requiredCourses: [] }, sources, { requireValidation: false });
+  return isCompleteDraft({ courses: processed.courses, bachelorProject: processed.bachelorProject, term: processed.term, requiredCourses: [] }, sources, { requireValidation: false });
 }
 
 async function currentSchedule(req, res, staff = false) {

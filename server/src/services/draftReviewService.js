@@ -56,7 +56,6 @@ export async function assessDraft(draft) {
     offerings,
     mandatory,
     overview,
-    projectCourseMix,
     courses,
     records,
   ] = await Promise.all([
@@ -72,10 +71,6 @@ export async function assessDraft(draft) {
     buildMandatoryCandidates(draft.student),
 
     buildAdvisingStudentOverview(draft.student),
-
-    draft.bachelorProject?.season
-      ? assessBachelorProjectCourseMix(draft.courses)
-      : { issues: [] },
 
     Course.find({
       _id: {
@@ -132,7 +127,7 @@ export async function assessDraft(draft) {
     }
   }
 
-  if (!draft.courses.length) {
+  if (!draft.courses.length && !draft.bachelorProject?.season) {
     issues.push('The draft schedule contains no courses.');
   }
 
@@ -318,6 +313,9 @@ export async function assessDraft(draft) {
   }
 
   // Preserve bachelor-project validation.
+  const projectCourseMix = draft.bachelorProject?.season
+    ? await assessBachelorProjectCourseMix(draft.courses, draft, overview?.creditHourAllowance)
+    : { issues: [] };
   const bachelorProjectIssues = draft.bachelorProject?.season
     ? [
         ...(overview?.bachelorProjectEligibility?.eligible === true

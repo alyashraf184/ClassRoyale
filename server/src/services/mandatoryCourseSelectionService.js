@@ -254,7 +254,7 @@ export async function saveMandatoryCourseSelection(studentId, { revision, course
     const otherCourses = draft.courses.filter((course) => !candidateIdSet.has(id(course.course))).map((course) => course.toObject());
     const nextCourses = [...selectedCourses, ...otherCourses];
     if (draft.bachelorProject?.season) {
-      const courseMix = await assessBachelorProjectCourseMix(nextCourses);
+      const courseMix = await assessBachelorProjectCourseMix(nextCourses, draft, context.overview.creditHourAllowance, session);
       const courseIssue = bachelorProjectCourseIssueMessage(courseMix);
       if (courseIssue) fail(courseIssue, 409);
     }

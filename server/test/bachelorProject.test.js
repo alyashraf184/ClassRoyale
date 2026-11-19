@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import express from 'express';
 import test from 'node:test';
+import extraHoursRoutes from '../src/routes/extraHoursRoutes.js';
+import { postWalletTransaction, getWalletSummary } from '../src/services/walletService.js';
 import { connectToTestDatabase, dropTestDatabase } from './mongoTestDatabase.js';
 import AcademicRecord from '../src/models/AcademicRecord.js';
 import AdvisorMembership from '../src/models/AdvisorMembership.js';
@@ -80,12 +82,14 @@ test('requirement 60: staff select eligible bachelor-project season and enforce 
       request.session = { userId: request.headers['x-user'] };
       next();
     });
+    app.use('/api/extra-hours', extraHoursRoutes);
     app.use('/api/student-schedule', studentScheduleRoutes);
     server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const base = `http://127.0.0.1:${server.address().port}/api/student-schedule`;
     async function call(actor, path, method = 'GET', body) {
-      const response = await fetch(`${base}${path}`, {
+      const url = path.startsWith('/api/') ? new URL(path, base) : base + path;
+      const response = await fetch(url, {
         method,
         headers: { ...(actor ? { 'x-user': String(actor._id) } : {}), 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -189,6 +193,33 @@ test('requirement 60: staff select eligible bachelor-project season and enforce 
     });
     assert.equal(ineligibleSelection.status, 409);
     assert.equal((await ScheduleDraft.findById(ineligibleDraft._id)).bachelorProject, null);
+
+    // Exercise both supported settlements through the same routes used by the three roles.
+    for (const [payment, courses] of [['Wallet', [coreOne, coreTwo]], ['Installment', [humanities]]]) {
+      const created = await call(advisor, '/api/extra-hours', 'POST', {
+        studentId: student._id, termId: winter._id, courses: courses.map((course) => ({ courseId: course._id })),
+      });
+      assert.equal(created.status, 201);
+      const request = created.body.request;
+      const requestPath = '/api/extra-hours/' + request._id;
+      assert.equal((await call(coordinator, requestPath + '/decision', 'PATCH', { decision: 'Approved' })).status, 200);
+      assert.equal((await call(student, path)).status, 403);
+      assert.ok((await call(advisor, path)).body.courseLimits.issues.some((issue) => issue.includes('extra hours')));
+      if (payment === 'Wallet') {
+        assert.equal((await call(student, requestPath + '/settle', 'PATCH', { settlementOption: payment })).status, 400);
+        await postWalletTransaction({ studentId: student._id, direction: 'credit', kind: 'refund', amountMinor: request.totalCostMinor,
+          related: { type: 'request', sourceModel: 'TestDeposit', sourceId: student._id, label: 'Test account credit' } });
+      }
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const settled = await call(student, requestPath + '/settle', 'PATCH', { settlementOption: payment });
+        assert.equal(settled.status, 200);
+        assert.equal(settled.body.request.status, payment === 'Wallet' ? 'Paid' : 'Deferred');
+      }
+    }
+    assert.equal((await getWalletSummary(student._id)).transactionCount, 2);
+    const settledDraft = await call(coordinator, path);
+    assert.deepEqual(settledDraft.body.courseLimits.issues, []);
+    assert.equal((await call(coordinator, path, 'PUT', { revision: settledDraft.body.draft.revision, season: 'Winter' })).status, 200);
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
     await dropTestDatabase(database);
