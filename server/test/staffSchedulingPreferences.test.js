@@ -36,7 +36,7 @@ test('requirement 58: Advisors and Coordinators view an advising student\'s sche
       { advisor: advisor._id, status: 'active' }, { advisor: otherAdvisor._id, status: 'active' }, { advisor: removed._id, status: 'removed' },
     ]);
     const own = await create('Alpha Student', 'advising_student', { studentProfile: {
-      studentId: '64-12345', major: 'MET', assignedAdvisor: advisor._id, scheduleStatus: 'Draft', academicStanding: 'PRIVATE-STANDING',
+      studentId: '64-12345', major: 'CSEN', assignedAdvisor: advisor._id, scheduleStatus: 'Draft', academicStanding: 'PRIVATE-STANDING',
     } });
     const second = await create('Beta Student', 'advising_student', { studentProfile: { studentId: '64-23456', major: 'DMET', assignedAdvisor: otherAdvisor._id } });
     const unassigned = await create('Gamma Student', 'advising_student', { studentProfile: { studentId: '64-34567' } });
@@ -51,7 +51,7 @@ test('requirement 58: Advisors and Coordinators view an advising student\'s sche
     const winter = await term('Winter 2026', 'Winter', 2026, '2026-10-01', '2027-01-31', '2026-10-20');
     const spring = await term('Spring 2027', 'Spring', 2027, '2027-02-15', '2027-06-30', '2027-03-01');
 
-    const databases = await Course.create({ code: 'CSEN 501', name: 'Databases I', creditHours: 6, type: 'core', faculty: 'MET', recommendedSemester: 5, offeringSeasons: ['Winter'] });
+    const databases = await Course.create({ code: 'CSEN 501', name: 'Databases I', creditHours: 6, type: 'core', faculty: 'CSEN', recommendedSemester: 5, offeringSeasons: ['Winter'] });
     const group = (type, groupNumber, dayName) => ({ type, groupNumber, day: dayName, startTime: '08:15', endTime: '09:45', room: 'SECRET-ROOM', maxCapacity: 30, assignedCount: 4 });
     const offering = await CourseOffering.create({ course: databases._id, term: winter._id, isPublished: true, lectureSlots: 2, tutorialSlots: 1, groups: [group('Lecture', 'L1', 'Sunday'), group('Tutorial', 'T1', 'Monday')] });
 
@@ -139,7 +139,7 @@ test('requirement 58: Advisors and Coordinators view an advising student\'s sche
     await t.test('preferences come back in priority order with the note and both timestamps, without the version', async () => {
       const stored = await SchedulingPreference.findOne({ student: own._id, term: winter._id }).lean();
       const result = await view(own);
-      assert.deepEqual(result.body.student, { fullName: 'Alpha Student', studentId: '64-12345', major: 'MET' });
+      assert.deepEqual(result.body.student, { fullName: 'Alpha Student', studentId: '64-12345', major: 'CSEN' });
       assert.deepEqual(result.body.term, { id: String(winter._id), name: 'Winter 2026', season: 'Winter', year: 2026, advisingDeadline: '2026-10-20T00:00:00.000Z' });
       assert.equal(result.body.isOpen, true);
       const { preferences } = result.body;

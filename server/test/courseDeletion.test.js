@@ -34,14 +34,14 @@ test('deleting a course removes it from offerings and student schedules but pres
         email: 'student@student.guc.edu.eg',
         passwordHash: 'test',
         role: 'normal_student',
-        studentProfile: { major: 'MET', scheduleStatus: 'Schedule Assigned' },
+        studentProfile: { major: 'CSEN', scheduleStatus: 'Schedule Assigned' },
       },
     ]);
     const [deletedCourse, retainedCourse, removedOfferingCourse, dependentCourse] = await Course.create([
-      { code: 'TEST 101', name: 'Deleted Course', creditHours: 2, type: 'core', faculty: 'MET', recommendedSemester: 1, offeringSeasons: ['Winter'] },
-      { code: 'TEST 102', name: 'Retained Course', creditHours: 2, type: 'core', faculty: 'MET', recommendedSemester: 1, offeringSeasons: ['Winter'] },
-      { code: 'TEST 103', name: 'Removed Offering Course', creditHours: 2, type: 'core', faculty: 'MET', recommendedSemester: 1, offeringSeasons: ['Winter'] },
-      { code: 'TEST 201', name: 'Dependent Course', creditHours: 4, type: 'core', faculty: 'MET', recommendedSemester: 2, offeringSeasons: ['Winter'], prerequisites: ['TEST 101'] },
+      { code: 'TEST 101', name: 'Deleted Course', creditHours: 2, type: 'core', faculty: 'CSEN', recommendedSemester: 1, offeringSeasons: ['Winter'] },
+      { code: 'TEST 102', name: 'Retained Course', creditHours: 2, type: 'core', faculty: 'CSEN', recommendedSemester: 1, offeringSeasons: ['Winter'] },
+      { code: 'TEST 103', name: 'Removed Offering Course', creditHours: 2, type: 'core', faculty: 'CSEN', recommendedSemester: 1, offeringSeasons: ['Winter'] },
+      { code: 'TEST 201', name: 'Dependent Course', creditHours: 4, type: 'core', faculty: 'CSEN', recommendedSemester: 2, offeringSeasons: ['Winter'], prerequisites: ['TEST 101'] },
     ]);
     const term = await Term.create({
       name: 'Winter 2098', season: 'Winter', year: 2098,
@@ -52,16 +52,16 @@ test('deleting a course removes it from offerings and student schedules but pres
     const [deletedOffering, retainedOffering, removedOffering] = await CourseOffering.create([
       {
         course: deletedCourse._id, term: term._id, lectureSlots: 1,
-        instructors: ['ta@guc.edu.eg'], eligibleMajors: ['MET'], eligibleSemesters: [1],
+        instructors: ['ta@guc.edu.eg'], eligibleMajors: ['CSEN'], eligibleSemesters: [1],
         groups: [{
           type: 'Lecture', groupNumber: 'L1', day: 'Sunday', startTime: '08:00', endTime: '10:00',
           room: 'H1', maxCapacity: 30, assignedCount: 1,
         }],
       },
-      { course: retainedCourse._id, term: term._id, lectureSlots: 1, instructors: ['ta@guc.edu.eg'], eligibleMajors: ['MET'], eligibleSemesters: [1] },
+      { course: retainedCourse._id, term: term._id, lectureSlots: 1, instructors: ['ta@guc.edu.eg'], eligibleMajors: ['CSEN'], eligibleSemesters: [1] },
       {
         course: removedOfferingCourse._id, term: term._id, lectureSlots: 1,
-        instructors: ['ta@guc.edu.eg'], eligibleMajors: ['MET'], eligibleSemesters: [1],
+        instructors: ['ta@guc.edu.eg'], eligibleMajors: ['CSEN'], eligibleSemesters: [1],
         groups: [{
           type: 'Lecture', groupNumber: 'L2', day: 'Monday', startTime: '08:00', endTime: '10:00',
           room: 'H2', maxCapacity: 30, assignedCount: 1,
@@ -69,7 +69,7 @@ test('deleting a course removes it from offerings and student schedules but pres
       },
     ]);
     const template = await StandardScheduleTemplate.create({
-      term: term._id, major: 'MET', semester: 1, studyGroup: 'A', isPublished: true,
+      term: term._id, major: 'CSEN', semester: 1, studyGroup: 'A', isPublished: true,
       courses: [
         { courseOffering: deletedOffering._id, lectureGroup: 'L1' },
         { courseOffering: retainedOffering._id },

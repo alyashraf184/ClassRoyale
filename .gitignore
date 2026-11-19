@@ -141,3 +141,6 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Test-data seed backups (server/src/scripts/seedTestData.js)
+server/seed-backups/

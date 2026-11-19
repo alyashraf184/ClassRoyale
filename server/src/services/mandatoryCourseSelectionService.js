@@ -6,7 +6,7 @@ import Term from '../models/Term.js';
 import User from '../models/User.js';
 import { buildMandatoryCandidates } from './mandatoryCandidatesService.js';
 import { buildAdvisingStudentOverview } from './advisingStudentOverview.js';
-import { facultyForMajor } from './academicHistoryService.js';
+import { programForMajor } from './academicHistoryService.js';
 import { SLOT_TYPES } from './scheduleMeetings.js';
 import { assessBachelorProjectCourseMix, bachelorProjectCourseIssueMessage } from './bachelorProjectRules.js';
 
@@ -58,7 +58,7 @@ async function loadContext(studentId, session = null) {
   }
 
   const profile = student.studentProfile ?? {};
-  const major = facultyForMajor(profile.major);
+  const major = programForMajor(profile.major);
   const semester = semesterNumber(profile.currentSemester);
   const draftCourseIds = new Set(draft.courses.map((course) => id(course.course)));
   const requiredCourseIds = new Set((draft.requiredCourses ?? []).map(id));

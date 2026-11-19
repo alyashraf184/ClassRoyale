@@ -31,7 +31,7 @@ test('requirement 63: staff select mandatory courses within the allowance before
       passwordHash: 'private', role, isActive: true, ...extra,
     });
     const student = await makeUser('Selection Student', 'advising_student', { studentProfile: {
-      studentId: '64-86301', major: 'MET', currentSemester: 'Semester 3',
+      studentId: '64-86301', major: 'CSEN', currentSemester: 'Semester 3',
     } });
     const noDraftStudent = await makeUser('No Draft Student', 'advising_student');
     const advisor = await makeUser('Selection Advisor', 'advisor');
@@ -51,7 +51,7 @@ test('requirement 63: staff select mandatory courses within the allowance before
       advisingDeadline: new Date('2098-09-20'), swapDeadline: new Date('2098-11-01'),
     });
     const course = (code, creditHours = 12) => Course.create({
-      code, name: `${code} Course`, creditHours, type: 'core', faculty: 'MET',
+      code, name: `${code} Course`, creditHours, type: 'core', faculty: 'CSEN',
       recommendedSemester: 2, offeringSeasons: ['Winter'],
     });
     const [gpaCourse, first, second, third, unavailableCourse, unmetPrerequisite, retired] = await Promise.all([
@@ -61,7 +61,7 @@ test('requirement 63: staff select mandatory courses within the allowance before
     ]);
     const offering = (source) => CourseOffering.create({
       course: source._id, term: term._id, isPublished: true,
-      eligibleMajors: ['MET'], eligibleSemesters: [3], lectureSlots: source.creditHours / 2,
+      eligibleMajors: ['CSEN'], eligibleSemesters: [3], lectureSlots: source.creditHours / 2,
       groups: [{
         type: 'Lecture', groupNumber: 'L1', day: 'Sunday', startTime: '08:00', endTime: '10:00',
         room: 'H1', maxCapacity: 30, assignedCount: 0,

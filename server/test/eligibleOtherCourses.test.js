@@ -36,9 +36,9 @@ test('requirement 70: eligible courses use published offerings, term seasons, pr
     const administrator = await createUser('Administrator', 'administrator');
     const normalStudent = await createUser('Normal Student', 'normal_student');
     const student = await createUser('Advising Student', 'advising_student', { studentProfile: {
-      studentId: '64-12345', major: 'MET', currentSemester: 'Semester 3',
+      studentId: '64-12345', major: 'CSEN', currentSemester: 'Semester 3',
     } });
-    const studentWithoutProgress = await createUser('Student Without Progress', 'advising_student', { studentProfile: { major: 'MET' } });
+    const studentWithoutProgress = await createUser('Student Without Progress', 'advising_student', { studentProfile: { major: 'CSEN' } });
     await AdvisorMembership.create([
       { advisor: advisor._id, status: 'active' },
       { advisor: inactiveAdvisor._id, status: 'removed' },
@@ -53,7 +53,7 @@ test('requirement 70: eligible courses use published offerings, term seasons, pr
     const winter = await term('Winter 2098', 'Winter', 2098, '2098-10-01', '2099-01-31');
     const spring = await term('Spring 2099', 'Spring', 2099, '2099-02-01', '2099-05-31');
     const course = (code, extra = {}) => Course.create({
-      code, name: `${code} Course`, creditHours: 2, type: 'core', faculty: 'MET',
+      code, name: `${code} Course`, creditHours: 2, type: 'core', faculty: 'CSEN',
       recommendedSemester: 3, offeringSeasons: ['Winter'], ...extra,
     });
     const [available, passed, failed, blocked, prerequisite, springOnly, seasonMismatch, unpublished, wrongMajor, wrongSemester] = await Promise.all([
@@ -74,7 +74,7 @@ test('requirement 70: eligible courses use published offerings, term seasons, pr
       term: targetTerm._id,
       lectureSlots: 1,
       isPublished: options.isPublished ?? true,
-      eligibleMajors: options.eligibleMajors ?? ['MET'],
+      eligibleMajors: options.eligibleMajors ?? ['CSEN'],
       eligibleSemesters: options.eligibleSemesters ?? [3],
     });
     await Promise.all([
@@ -117,7 +117,7 @@ test('requirement 70: eligible courses use published offerings, term seasons, pr
     assert.equal(terms.status, 200);
     assert.deepEqual(terms.body.terms.map((item) => item.name), ['Spring 2099', 'Winter 2098']);
     assert.deepEqual(terms.body.student, {
-      fullName: 'Advising Student', studentId: '64-12345', major: 'MET', currentSemester: 3,
+      fullName: 'Advising Student', studentId: '64-12345', major: 'CSEN', currentSemester: 3,
     });
 
     const winterCourses = await get(`${student._id}/terms/${winter._id}`);

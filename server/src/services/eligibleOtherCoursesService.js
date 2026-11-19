@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import AcademicRecord from '../models/AcademicRecord.js';
 import CourseOffering from '../models/CourseOffering.js';
 import User from '../models/User.js';
-import { PASSING_GRADE_MAX, facultyForMajor } from './academicHistoryService.js';
+import { PASSING_GRADE_MAX, programForMajor } from './academicHistoryService.js';
 
 function semesterNumber(value) {
   const match = /^\s*(?:semester\s*)?(\d+)\s*$/i.exec(String(value ?? ''));
@@ -31,19 +31,19 @@ async function loadContext(studentId) {
   if (!student) return null;
 
   const profile = student.studentProfile ?? {};
-  const programFaculty = facultyForMajor(profile.major);
+  const programMajor = programForMajor(profile.major);
   const semester = semesterNumber(profile.currentSemester);
   let availabilityMessage = null;
-  if (!programFaculty) availabilityMessage = 'A recognized major is required to determine course eligibility.';
+  if (!programMajor) availabilityMessage = 'A recognized major is required to determine course eligibility.';
   else if (!semester) availabilityMessage = 'A current semester from 1 to 10 is required to determine course eligibility.';
 
-  if (!programFaculty || !semester) {
+  if (!programMajor || !semester) {
     return { student: studentSummary(student), studentRecordId: student._id, terms: [], offerings: [], availabilityMessage };
   }
 
   const offerings = await CourseOffering.find({
     isPublished: true,
-    eligibleMajors: programFaculty,
+    eligibleMajors: programMajor,
     eligibleSemesters: semester,
   })
     .select('course term')

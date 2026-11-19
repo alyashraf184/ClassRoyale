@@ -16,7 +16,7 @@ router.use(requireAuth, requireRole('administrator'));
 
 router.get('/', async (_request, response) => {
   const courses = await Course.find()
-    .select('code name creditHours type faculty recommendedSemester offeringSeasons prerequisites')
+    .select('code name creditHours type faculty majors recommendedSemester offeringSeasons prerequisites')
     .sort({ recommendedSemester: 1, code: 1 }).lean();
   return response.json({ courses });
 });
@@ -79,7 +79,7 @@ router.get('/:courseId', async (request, response) => {
   }
 
   const course = await Course.findById(request.params.courseId)
-    .select('code name creditHours type faculty recommendedSemester offeringSeasons prerequisites')
+    .select('code name creditHours type faculty majors recommendedSemester offeringSeasons prerequisites')
     .lean();
   if (!course) return response.status(404).json({ error: 'Course not found.' });
 

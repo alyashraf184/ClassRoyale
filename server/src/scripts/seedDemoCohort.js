@@ -61,7 +61,7 @@ async function ensureDemoCourses() {
     .lean();
 
   if (courses.length < 3) {
-    throw new Error('Seed the MET course catalogue before preparing demo academic history.');
+    throw new Error('Seed the CSEN and DMET course catalogue before preparing demo academic history.');
   }
 
   return courses;
@@ -175,7 +175,7 @@ async function seedDemoCohort() {
       const studentProfile = {
         studentId,
         studentType: type === 'normal' ? 'Normal Student' : 'Advising Student',
-        major: 'MET',
+        major: 'CSEN',
         currentSemester: `Semester ${semester}`,
         academicStanding: 'Good standing',
         ...(type === 'advising' ? { scheduleStatus: 'Not Started' } : {}),

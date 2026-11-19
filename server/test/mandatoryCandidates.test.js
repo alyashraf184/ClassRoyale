@@ -51,7 +51,7 @@ test('requirement 61: failed and unattended courses as mandatory-course candidat
       { advisor: advisor._id, status: 'active' }, { advisor: otherAdvisor._id, status: 'active' }, { advisor: removed._id, status: 'removed' },
     ]);
     const own = await create('Alpha Student', 'advising_student', { studentProfile: {
-      studentId: '64-12345', major: 'MET', assignedAdvisor: advisor._id, scheduleStatus: 'Draft', academicStanding: 'PRIVATE-STANDING',
+      studentId: '64-12345', major: 'CSEN', assignedAdvisor: advisor._id, scheduleStatus: 'Draft', academicStanding: 'PRIVATE-STANDING',
     } });
     const second = await create('Beta Student', 'advising_student', { studentProfile: { studentId: '64-23456', major: 'DMET', assignedAdvisor: otherAdvisor._id } });
     const clean = await create('Missing Profile Student', 'advising_student');
@@ -59,7 +59,7 @@ test('requirement 61: failed and unattended courses as mandatory-course candidat
 
     const course = (code, name, creditHours, recommendedSemester, extra = {}) => Course.create({
       code, name, creditHours,
-      type: 'core', faculty: 'MET', recommendedSemester, offeringSeasons: ['Winter'], ...extra,
+      type: 'core', faculty: 'CSEN', recommendedSemester, offeringSeasons: ['Winter'], ...extra,
     });
     const programming = await course('CSEN 102', 'Introduction to Computer Science', 6, 1);
     const maths = await course('MATH 103', 'Mathematics I', 4, 1, { offeringSeasons: ['Winter', 'Summer'] });
@@ -178,7 +178,7 @@ test('requirement 61: failed and unattended courses as mandatory-course candidat
 
     await t.test('failed or unattended courses without a later pass are mandatory, ordered by semester then code', async () => {
       const { body } = await candidates(own);
-      assert.deepEqual(body.student, { fullName: 'Alpha Student', studentId: '64-12345', major: 'MET' });
+      assert.deepEqual(body.student, { fullName: 'Alpha Student', studentId: '64-12345', major: 'CSEN' });
       // Not candidates: CSEN 102 (failed then passed), CSEN 202 (unattended then passed),
       // HUMA 101 (cleared by an undated pass), CSEN 403 (passed in the second makeup).
       assert.deepEqual(codes(body.mandatory), ['CHEM 102', 'MATH 103', 'PHYS 101', 'CSEN 301', 'ELCT 201', 'CSEN 401', 'OLDC 100']);

@@ -25,7 +25,7 @@ const pageCount = (buffer) => buffer.toString('latin1').match(/\/Type \/Page(?!s
 test('requirement 56: renderTranscriptPdf turns a requirement 55 transcript into a PDF', async (t) => {
   const row = (courseCode, grade, passed) => ({ courseCode, courseName: 'Mathematics I', creditHours: 4, grade, passed });
   const withMakeups = {
-    student: { fullName: 'Alpha Student', studentId: '64-12345', major: 'MET' },
+    student: { fullName: 'Alpha Student', studentId: '64-12345', major: 'CSEN' },
     academicYear: '2025-2026',
     seasons: [
       { season: 'Winter', termName: 'Winter 2025', regular: [row('MATH 103', 5, false)], firstMakeup: [row('MATH 103', 4.3, false)],
@@ -82,14 +82,14 @@ test('requirement 56: download the displayed transcript as a PDF', async (t) => 
     const removed = await create('Removed Advisor', 'advisor');
     const coordinator = await create('Coordinator', 'coordinator');
     const admin = await create('Admin', 'administrator');
-    const normal = await create('Normal Student', 'normal_student', { studentProfile: { studentId: '64-99999', major: 'MET' } });
+    const normal = await create('Normal Student', 'normal_student', { studentProfile: { studentId: '64-99999', major: 'CSEN' } });
     await AdvisorMembership.create([{ advisor: advisor._id, status: 'active' }, { advisor: removed._id, status: 'removed' }]);
-    const own = await create('Alpha Student', 'advising_student', { studentProfile: { studentId: '64-12345', major: 'MET', assignedAdvisor: advisor._id } });
+    const own = await create('Alpha Student', 'advising_student', { studentProfile: { studentId: '64-12345', major: 'CSEN', assignedAdvisor: advisor._id } });
     const oddId = await create('Beta Student', 'advising_student', { studentProfile: { studentId: '07-0001', major: 'DMET' } });
     const incomplete = await create('Missing Profile Student', 'advising_student');
     const inactiveStudent = await create('Inactive Student', 'advising_student', { isActive: false, studentProfile: { studentId: '64-55555' } });
 
-    const maths = await Course.create({ code: 'MATH 103', name: 'Mathematics I', creditHours: 4, type: 'core', faculty: 'MET', recommendedSemester: 1, offeringSeasons: ['Winter'] });
+    const maths = await Course.create({ code: 'MATH 103', name: 'Mathematics I', creditHours: 4, type: 'core', faculty: 'CSEN', recommendedSemester: 1, offeringSeasons: ['Winter'] });
     const record = (student, extra = {}) => ({
       student: student._id, course: maths._id, courseCode: maths.code, courseName: maths.name, creditHours: maths.creditHours, status: 'completed', ...extra,
     });

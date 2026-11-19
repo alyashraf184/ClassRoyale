@@ -32,7 +32,7 @@ async function seed() {
       if (user && user.role !== role) throw new Error(`Existing fixture account has a different role: ${email}`);
       if (!user) {
         user = await User.create({ fullName: `Requirement 55 ${key}`, email, role, passwordHash,
-          ...(studentId ? { studentProfile: { studentId, major: 'MET', currentSemester: 'Semester 5', assignedAdvisor: users.advisor._id } } : {}),
+          ...(studentId ? { studentProfile: { studentId, major: 'CSEN', currentSemester: 'Semester 5', assignedAdvisor: users.advisor._id } } : {}),
         });
         createdUsers += 1;
       }

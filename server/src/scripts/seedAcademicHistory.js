@@ -70,7 +70,7 @@ async function seedAcademicHistory() {
     for (const course of demoCourses) {
       const result = await Course.updateOne(
         { code: course.code },
-        { $setOnInsert: { ...course, type: 'core', faculty: course.code.startsWith('DMET') ? 'DMET' : 'MET' } },
+        { $setOnInsert: { ...course, type: 'core', faculty: course.code.startsWith('DMET') ? 'DMET' : 'CSEN' } },
         { upsert: true, runValidators: true },
       );
       courseCount += result.upsertedCount;

@@ -39,7 +39,7 @@ test('requirement 64: Advisors submit eligible mandatory-course removal requests
     const coordinator = await createUser('Removal Coordinator', 'coordinator');
     const admin = await createUser('Removal Admin', 'administrator');
     const normalStudent = await createUser('Normal Viewer', 'normal_student', { studentProfile: { studentId: '64-99001' } });
-    const student = await createUser('Request Student', 'advising_student', { studentProfile: { studentId: '64-99002', major: 'MET' } });
+    const student = await createUser('Request Student', 'advising_student', { studentProfile: { studentId: '64-99002', major: 'CSEN' } });
     const student156Hours = await createUser('156 Hour Student', 'advising_student', { studentProfile: { studentId: '64-99003' } });
     const student157Hours = await createUser('157 Hour Student', 'advising_student', { studentProfile: { studentId: '64-99005' } });
     const student168Hours = await createUser('168 Hour Student', 'advising_student', { studentProfile: { studentId: '64-99004' } });
@@ -48,7 +48,7 @@ test('requirement 64: Advisors submit eligible mandatory-course removal requests
     await AdvisorMembership.create({ advisor: inactiveMemberAdvisor._id, status: 'removed' });
 
     const createCourse = (code, creditHours = 4) => Course.create({
-      code, name: `${code} Course`, creditHours, type: 'core', faculty: 'MET',
+      code, name: `${code} Course`, creditHours, type: 'core', faculty: 'CSEN',
       recommendedSemester: 1, offeringSeasons: ['Winter'],
     });
     const regularFail = await createCourse('CSEN 102');

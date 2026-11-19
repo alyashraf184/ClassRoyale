@@ -9,7 +9,7 @@ const baseCourse = {
   code: 'CSEN 102',
   name: 'Introduction to Computer Science',
   type: 'core',
-  faculty: 'MET',
+  faculty: 'CSEN',
   recommendedSemester: 1,
   offeringSeasons: ['Winter'],
   prerequisites: [],
@@ -47,7 +47,7 @@ test('catalogue credits and offering weekly slots', async (t) => {
   await t.test('CSV import includes total credits only, not weekly slot allocation', () => {
     const csv = [
       'code,name,credit_hours,course_type,faculty_major,recommended_semester,offering_seasons,prerequisites',
-      'AS 102,English,2,core,MET,1,Winter,',
+      'AS 102,English,2,core,CSEN,1,Winter,',
     ].join('\n');
     const valid = planCourseImport(csv, []);
     assert.deepEqual(valid.errors, []);

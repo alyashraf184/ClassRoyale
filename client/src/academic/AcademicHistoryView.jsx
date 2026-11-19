@@ -100,7 +100,7 @@ export default function AcademicHistoryView({ endpoint, onBack, backLabel, onSes
         </section>
         <section className="advising-detail-section" aria-labelledby="academic-remaining-heading">
           <h2 id="academic-remaining-heading">Remaining courses</h2>
-          {!history.programFaculty ? <p>Remaining courses cannot be determined until a recognised major is recorded for this student.</p>
+          {!history.programMajor ? <p>Remaining courses cannot be determined until a recognised major is recorded for this student.</p>
             : history.remaining.length ? <CourseTable label="Remaining courses" caption="Remaining courses with credit hours, prerequisites and offering seasons"
               columns={['Course code', 'Course name', 'Credit hours', 'Prerequisites', 'Offering seasons', 'Recommended semester']}
               rows={history.remaining.map((course) => <tr key={course.code}>
@@ -109,7 +109,7 @@ export default function AcademicHistoryView({ endpoint, onBack, backLabel, onSes
                   className={`academic-prerequisite ${prerequisite.passed ? 'is-passed' : ''}`}>{prerequisite.code} ({prerequisite.passed ? 'passed' : 'not passed'})</span>) : 'None'}</td>
                 <td>{course.offeringSeasons.length ? course.offeringSeasons.join(', ') : 'Not recorded'}</td>
                 <td>{course.recommendedSemester ?? 'Not recorded'}</td>
-              </tr>)} /> : <p>No remaining courses: every course in the {history.programFaculty} catalogue is passed or in progress.</p>}
+              </tr>)} /> : <p>No remaining courses: every course in the {history.programMajor} catalogue is passed or in progress.</p>}
         </section>
       </>}
     </section>

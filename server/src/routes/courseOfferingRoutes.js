@@ -191,7 +191,7 @@ router.post('/', async (req, res) => {
         const { course, term, eligibleMajors, eligibleSemesters, groups } = req.body;
 
         if (!hasValidEligibleMajors(eligibleMajors)) {
-            return res.status(400).json({ error: 'Eligible majors must include MET, DMET, or both.' });
+            return res.status(400).json({ error: 'Eligible majors must include CSEN, DMET, or both.' });
         }
         
         // Validate that the course and term exist
@@ -262,7 +262,7 @@ router.put('/:id', async (req, res) => {
             return res.status(400).json({ error: 'Select a valid course and academic term.' });
         }
         if (!hasValidEligibleMajors(eligibleMajors)) {
-            return res.status(400).json({ error: 'Eligible majors must include MET, DMET, or both.' });
+            return res.status(400).json({ error: 'Eligible majors must include CSEN, DMET, or both.' });
         }
         const [courseExists, termExists] = await Promise.all([
             Course.findById(course),

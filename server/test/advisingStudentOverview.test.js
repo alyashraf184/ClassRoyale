@@ -6,9 +6,9 @@ import {
 } from '../src/services/advisingStudentOverview.js';
 
 const courses = [
-  { _id: 'c1', code: 'CSEN 102', name: 'Introduction to Computer Science', faculty: 'MET', recommendedSemester: 1 },
-  { _id: 'c2', code: 'MATH 203', name: 'Mathematics I', faculty: 'MET', recommendedSemester: 2 },
-  { _id: 'c3', code: 'CSEN 301', name: 'Data Structures', faculty: 'MET', recommendedSemester: 3 },
+  { _id: 'c1', code: 'CSEN 102', name: 'Introduction to Computer Science', faculty: 'CSEN', recommendedSemester: 1 },
+  { _id: 'c2', code: 'MATH 203', name: 'Mathematics I', faculty: 'CSEN', recommendedSemester: 2 },
+  { _id: 'c3', code: 'CSEN 301', name: 'Data Structures', faculty: 'CSEN', recommendedSemester: 3 },
   { _id: 'as', code: 'AS 102', name: 'English for Academic Purposes', faculty: 'DMET', recommendedSemester: 1 },
   { _id: 'rpw', code: 'RPW 401', name: 'Research Paper Writing', faculty: 'DMET', recommendedSemester: 1 },
 ];
@@ -37,7 +37,7 @@ test('requirement 59 credit-hour allowances use semester bands and the probation
 
 test('requirement 59 bachelor-project eligibility allows at most two failed lower-semester courses', () => {
   const result = calculateBachelorProjectEligibility({
-    major: 'MET',
+    major: 'CSEN',
     courses,
     records: allPassed.map((record, index) => index < 2 ? { ...record, grade: 5 } : record),
   });
@@ -46,7 +46,7 @@ test('requirement 59 bachelor-project eligibility allows at most two failed lowe
   assert.deepEqual(result.missingEnglishCourseCodes, []);
 
   const threeFailures = calculateBachelorProjectEligibility({
-    major: 'MET',
+    major: 'CSEN',
     courses,
     records: allPassed.map((record, index) => index < 3 ? { ...record, grade: 5 } : record),
   });
@@ -56,7 +56,7 @@ test('requirement 59 bachelor-project eligibility allows at most two failed lowe
 
 test('requirement 59 requires English and RPW passes and does not treat unattempted courses as failures', () => {
   const failedRpw = calculateBachelorProjectEligibility({
-    major: 'MET',
+    major: 'CSEN',
     courses,
     records: allPassed.map((record) => record.course === 'rpw' ? { ...record, grade: 5 } : record),
   });
@@ -64,7 +64,7 @@ test('requirement 59 requires English and RPW passes and does not treat unattemp
   assert.deepEqual(failedRpw.missingEnglishCourseCodes, ['RPW 401']);
 
   const missingCourse = calculateBachelorProjectEligibility({
-    major: 'MET',
+    major: 'CSEN',
     courses,
     records: allPassed.filter((record) => record.course !== 'c2'),
   });
@@ -72,7 +72,7 @@ test('requirement 59 requires English and RPW passes and does not treat unattemp
   assert.deepEqual(missingCourse.incompleteCourseCodes, ['MATH 203']);
 
   const unattendedCourse = calculateBachelorProjectEligibility({
-    major: 'MET',
+    major: 'CSEN',
     courses,
     records: [...allPassed.filter((record) => record.course !== 'c2'), {
       course: 'c2', courseCode: 'MATH 203', status: 'unattended',
@@ -85,9 +85,32 @@ test('requirement 59 requires English and RPW passes and does not treat unattemp
 test('requirement 59 reports eligibility as unavailable without a major or required curriculum', () => {
   assert.equal(calculateBachelorProjectEligibility({ major: null, courses, records: allPassed }).eligible, null);
   const noProjectCurriculum = calculateBachelorProjectEligibility({
-    major: 'MET',
+    major: 'CSEN',
     courses: courses.filter((course) => course.code !== 'RPW 401'),
     records: allPassed,
   });
   assert.equal(noProjectCurriculum.eligible, null);
+});
+
+test('requirement 59 bachelor eligibility counts shared courses in every programme that lists them', () => {
+  const programmeCourses = [
+    { _id: 's1', code: 'CSEN 102', name: 'Introduction to Computer Science', faculty: 'CSEN', majors: ['CSEN', 'DMET'], recommendedSemester: 1 },
+    { _id: 'd1', code: 'DMET 501', name: 'Introduction to Media Engineering', faculty: 'DMET', majors: ['CSEN', 'DMET'], recommendedSemester: 5 },
+    { _id: 'c1', code: 'CSEN 502', name: 'Theory of Computation', faculty: 'CSEN', majors: ['CSEN'], recommendedSemester: 5 },
+    { _id: 'as', code: 'AS 102', name: 'English for Academic Purposes', faculty: 'CSEN', majors: ['CSEN', 'DMET'], recommendedSemester: 1 },
+    { _id: 'rpw', code: 'RPW 401', name: 'Research Paper Writing', faculty: 'CSEN', majors: ['CSEN', 'DMET'], recommendedSemester: 1 },
+  ];
+  const passed = (...ids) => ids.map((id) => ({ course: id, courseCode: programmeCourses.find((course) => course._id === id).code, status: 'completed', grade: 2 }));
+
+  // The shared CSEN-faculty course is part of the DMET programme, so a DMET student without it is incomplete.
+  const dmetMissingShared = calculateBachelorProjectEligibility({ major: 'DMET', courses: programmeCourses, records: passed('d1', 'as', 'rpw') });
+  assert.equal(dmetMissingShared.eligible, false);
+  assert.deepEqual(dmetMissingShared.incompleteCourseCodes, ['CSEN 102']);
+
+  // A CSEN-only course is not part of the DMET programme.
+  const dmet = calculateBachelorProjectEligibility({ major: 'DMET', courses: programmeCourses, records: passed('s1', 'd1', 'as', 'rpw') });
+  assert.equal(dmet.eligible, true);
+
+  const csen = calculateBachelorProjectEligibility({ major: 'csen', courses: programmeCourses, records: passed('s1', 'd1', 'as', 'rpw') });
+  assert.deepEqual(csen.incompleteCourseCodes, ['CSEN 502']);
 });

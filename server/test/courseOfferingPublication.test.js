@@ -39,7 +39,7 @@ test('administrators can publish offerings and unpublish only when no active sch
         name: `${code} course`,
         creditHours: 2,
         type: 'core',
-        faculty: 'MET',
+        faculty: 'CSEN',
         recommendedSemester: index + 1,
         offeringSeasons: ['Winter'],
       })),
@@ -73,7 +73,7 @@ test('administrators can publish offerings and unpublish only when no active sch
     };
     await normalStudent.save();
     await StandardScheduleTemplate.create({
-      term: term._id, major: 'MET', semester: 4, studyGroup: 'A', isPublished: true,
+      term: term._id, major: 'CSEN', semester: 4, studyGroup: 'A', isPublished: true,
       courses: [{ courseOffering: templateOffering._id, lectureGroup: 'L1' }],
     });
     await ScheduleDraft.create({

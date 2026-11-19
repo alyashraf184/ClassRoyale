@@ -37,15 +37,15 @@ test('requirement 69: Coordinator decisions update requests, mandatory status an
     const coordinator = await createUser('Decision Coordinator', 'coordinator');
     const advisor = await createUser('Decision Advisor', 'advisor');
     const administrator = await createUser('Decision Admin', 'administrator');
-    const approvingStudent = await createUser('Approve Student', 'advising_student', { studentProfile: { studentId: '64-77101', major: 'MET' } });
-    const rejectingStudent = await createUser('Reject Student', 'advising_student', { studentProfile: { studentId: '64-77102', major: 'MET' } });
+    const approvingStudent = await createUser('Approve Student', 'advising_student', { studentProfile: { studentId: '64-77101', major: 'CSEN' } });
+    const rejectingStudent = await createUser('Reject Student', 'advising_student', { studentProfile: { studentId: '64-77102', major: 'CSEN' } });
     const courseToApprove = await Course.create({
       code: 'CSEN 102', name: 'Introduction to Computer Science', creditHours: 2,
-      type: 'core', faculty: 'MET', recommendedSemester: 1, offeringSeasons: ['Winter'],
+      type: 'core', faculty: 'CSEN', recommendedSemester: 1, offeringSeasons: ['Winter'],
     });
     const courseToReject = await Course.create({
       code: 'MATH 101', name: 'Introduction to Mathematics', creditHours: 2,
-      type: 'core', faculty: 'MET', recommendedSemester: 1, offeringSeasons: ['Winter'],
+      type: 'core', faculty: 'CSEN', recommendedSemester: 1, offeringSeasons: ['Winter'],
     });
     const term = await Term.create({
       name: 'Winter 2026', season: 'Winter', year: 2026,
