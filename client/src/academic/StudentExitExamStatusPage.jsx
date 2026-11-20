@@ -56,7 +56,6 @@ export default function StudentExitExamStatusPage({ onBack, onSessionExpired }) 
     <section className="advising-students-page academic-history-page" aria-labelledby="student-exit-exam-title">
       <div className="advising-directory-heading">
         <div>
-          <p className="eyebrow">EXIT-EXAM REQUESTS</p>
           <h1 id="student-exit-exam-title">My exit-exam requests</h1>
         </div>
         <div className="advising-directory-actions">

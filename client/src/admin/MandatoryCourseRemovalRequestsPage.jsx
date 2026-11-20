@@ -156,7 +156,6 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
       <section className="mandatory-removal-requests" aria-labelledby="mandatory-removal-detail-title">
         <div className="admin-panel-heading">
           <div>
-            <p className="eyebrow">COORDINATOR REVIEW</p>
             <h2 id="mandatory-removal-detail-title">Removal request details</h2>
           </div>
           <div className="advising-directory-actions">
@@ -213,7 +212,6 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
     <section className="mandatory-removal-requests" aria-labelledby="mandatory-removal-requests-title">
       <div className="admin-panel-heading">
         <div>
-          <p className="eyebrow">COORDINATOR REVIEW</p>
           <h2 id="mandatory-removal-requests-title">Mandatory-course removal requests</h2>
         </div>
         <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>

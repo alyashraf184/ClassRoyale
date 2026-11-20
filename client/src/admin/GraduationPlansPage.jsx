@@ -131,7 +131,6 @@ export default function GraduationPlansPage({ onSessionExpired }) {
       <section className="mandatory-removal-requests" aria-labelledby="graduation-plan-detail-title">
         <div className="admin-panel-heading">
           <div>
-            <p className="eyebrow">COORDINATOR REVIEW</p>
             <h2 id="graduation-plan-detail-title">Graduation plan details</h2>
           </div>
           <div className="advising-directory-actions">
@@ -178,7 +177,6 @@ export default function GraduationPlansPage({ onSessionExpired }) {
     <section className="mandatory-removal-requests" aria-labelledby="graduation-plans-title">
       <div className="admin-panel-heading">
         <div>
-          <p className="eyebrow">COORDINATOR REVIEW</p>
           <h2 id="graduation-plans-title">Graduation plans</h2>
         </div>
         <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>

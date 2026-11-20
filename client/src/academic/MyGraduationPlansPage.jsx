@@ -82,7 +82,6 @@ export default function MyGraduationPlansPage({ onSessionExpired, onBack, backLa
       <section className="mandatory-removal-requests" aria-labelledby="my-graduation-plan-detail-title">
         <div className="admin-panel-heading">
           <div>
-            <p className="eyebrow">MY GRADUATION PLANS</p>
             <h2 id="my-graduation-plan-detail-title">Submitted plan details</h2>
           </div>
           <button className="text-button" type="button" onClick={() => setSelectedId('')}>Back to results</button>
@@ -101,7 +100,6 @@ export default function MyGraduationPlansPage({ onSessionExpired, onBack, backLa
     <section className="advising-students-page academic-history-page" aria-labelledby="my-graduation-plans-title">
       <div className="advising-directory-heading">
         <div>
-          <p className="eyebrow">MY GRADUATION PLANS</p>
           <h1 id="my-graduation-plans-title">Submitted graduation plans</h1>
         </div>
         <div className="advising-directory-actions">

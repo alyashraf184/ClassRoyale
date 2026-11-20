@@ -182,7 +182,6 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
     <section className="advising-students-page scheduling-preferences-page" aria-labelledby="scheduling-preferences-title">
       <div className="advising-directory-heading">
         <div>
-          <p className="eyebrow">ADVISING</p>
           <h1 id="scheduling-preferences-title" tabIndex={-1} ref={heading}>Scheduling preferences</h1>
         </div>
         <div className="advising-directory-actions">

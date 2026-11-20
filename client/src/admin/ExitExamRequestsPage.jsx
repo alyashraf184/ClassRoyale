@@ -131,7 +131,6 @@ export default function ExitExamRequestsPage({ onSessionExpired }) {
       <section className="mandatory-removal-requests" aria-labelledby="exit-exam-detail-title">
         <div className="admin-panel-heading">
           <div>
-            <p className="eyebrow">COORDINATOR REVIEW</p>
             <h2 id="exit-exam-detail-title">Exit-exam request details</h2>
           </div>
           <div className="advising-directory-actions">
@@ -191,7 +190,6 @@ export default function ExitExamRequestsPage({ onSessionExpired }) {
     <section className="mandatory-removal-requests" aria-labelledby="exit-exam-requests-title">
       <div className="admin-panel-heading">
         <div>
-          <p className="eyebrow">COORDINATOR REVIEW</p>
           <h2 id="exit-exam-requests-title">Exit-exam requests</h2>
         </div>
         <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>

@@ -287,8 +287,6 @@ export default function EligibleOtherCoursesPanel({
     >
       <div className="advising-directory-heading">
         <div>
-          <p className="eyebrow">OTHER ELIGIBLE COURSES</p>
-
           <h1
             id="eligible-other-courses-title"
             tabIndex={-1}

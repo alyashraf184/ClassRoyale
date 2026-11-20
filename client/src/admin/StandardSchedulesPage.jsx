@@ -235,7 +235,6 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
     <div className="schedule-admin">
       <div className="admin-subheading">
         <div>
-          <p className="eyebrow">SCHEDULE TEMPLATES</p>
           <h2>Standard schedule groups</h2>
           <p>Create or update a published template, then assign normal students to it.</p>
         </div>
@@ -329,7 +328,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
 
       <section className="student-assignment-section">
         <div className="admin-subheading">
-          <div><p className="eyebrow">STUDENT ASSIGNMENTS</p><h2>Assign normal students</h2></div>
+          <div><h2>Assign normal students</h2></div>
           <input className="schedule-search" placeholder="Search student…" value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} />
         </div>
         <div className="schedule-table-wrap">

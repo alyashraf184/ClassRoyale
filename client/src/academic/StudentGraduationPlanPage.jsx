@@ -38,7 +38,6 @@ export default function StudentGraduationPlanPage({ onBack, onSessionExpired }) 
     <section className="advising-students-page academic-history-page" aria-labelledby="student-graduation-plan-title">
       <div className="advising-directory-heading">
         <div>
-          <p className="eyebrow">GRADUATION PLAN</p>
           <h1 id="student-graduation-plan-title">My graduation plan</h1>
         </div>
         <div className="advising-directory-actions">

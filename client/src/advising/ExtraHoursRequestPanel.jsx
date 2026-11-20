@@ -1,3 +1,4 @@
+import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
 
 export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
@@ -120,30 +121,30 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
   return (
     <section className="page-content">
       <div className="page-heading">
-        <h1>Request Extra Credit Hours</h1>
+        <h1>Request extra credit hours</h1>
         <button className="text-button" onClick={onBack}>Back to Overview</button>
       </div>
 
-      {error && <p className="form-error">{error}</p>}
-      {message && <p className="form-success" style={{color:'green'}}>{message}</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {message && <p className="form-success" role="status">{message}</p>}
 
-      <form onSubmit={handleSubmit} className="preference-form" style={{ marginBottom: '40px' }}>
+      <form onSubmit={handleSubmit} className="request-form">
         <div className="form-group">
-          <label>Select Advising Student</label>
-          <select value={selectedStudent} onChange={(e) => setSelectedStudent(e.target.value)} required>
-            <option value="">-- Choose Student --</option>
+          <label htmlFor="extra-hours-student">Advising student</label>
+          <Dropdown id="extra-hours-student" value={selectedStudent} onChange={(e) => setSelectedStudent(e.target.value)} required>
+            <option value="">Choose a student</option>
             {students.map(s => (
               <option key={s.id} value={s.id}>{s.fullName} ({s.studentId})</option>
             ))}
-          </select>
+          </Dropdown>
         </div>
 
         <div className="form-group">
           {termName && <p>Draft term: {termName}</p>}
-          <label>Select Courses (EGP 1,000 for repeats, EGP 800 for new)</label>
-          <div className="course-checkbox-list" style={{ maxHeight: '200px', overflowY: 'auto', border: '1px solid #ccc', padding: '10px' }}>
+          <p id="extra-course-label">Courses · EGP 1,000 for repeats, EGP 800 for new courses</p>
+          <div className="course-checkbox-list" role="group" aria-labelledby="extra-course-label">
             {courses.map(c => (
-              <label key={c._id} style={{ display: 'block', margin: '5px 0' }}>
+              <label key={c._id}>
                 <input type="checkbox" checked={selectedCourses.includes(c._id)} onChange={() => handleCourseToggle(c._id)} />
                 {c.code} - {c.name} ({c.creditHours} credits)
               </label>
@@ -158,10 +159,10 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
 
       {/* Req 96 & 97: Advisor's Request List */}
       <div className="page-heading">
-        <h2>My Extra Hours Requests</h2>
+        <h2>My extra-hours requests</h2>
       </div>
       {requests.length === 0 ? <p>No requests found.</p> : (
-        <table className="schedule-table">
+        <div className="schedule-table-wrap"><table className="schedule-table">
           <thead>
             <tr>
               <th>Student</th>
@@ -177,20 +178,20 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
                 <td>{req.student?.fullName}</td>
                 <td>{req.courses.length} courses ({req.totalCreditHours} hrs)</td>
                 <td>{req.totalCostMinor / 100} EGP</td>
-                <td style={{ fontWeight: 'bold' }}>{req.status}</td>
+                <td><strong>{req.status}</strong></td>
                 <td>
                   {req.status === 'Pending' ? (
-                    <button className="text-button" style={{ color: 'red' }} onClick={() => handleWithdraw(req._id)}>
+                    <button className="table-action table-action-danger" onClick={() => handleWithdraw(req._id)}>
                       Withdraw
                     </button>
                   ) : (
-                    <span style={{ color: '#888', fontSize: '0.9em' }}>No actions available</span>
+                    <span className="record-meta">No actions available</span>
                   )}
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
     </section>
   );

@@ -339,7 +339,6 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
     <section className="advising-students-page" aria-labelledby="advising-detail-title">
       <div className="advising-directory-heading">
         <div>
-          <p className="eyebrow">ADVISING DETAILS</p>
           <h1 id="advising-detail-title" tabIndex={-1} ref={heading}>
             {student?.fullName || 'Advising student'}
           </h1>

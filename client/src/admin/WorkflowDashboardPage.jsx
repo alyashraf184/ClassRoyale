@@ -77,7 +77,6 @@ export default function WorkflowDashboardPage({ onSessionExpired }) {
     <section className="workflow-dashboard" aria-labelledby="workflow-dashboard-title">
       <div className="admin-panel-heading">
         <div>
-          <p className="eyebrow">PENDING WORK</p>
           <h2 id="workflow-dashboard-title">Workflow dashboard</h2>
         </div>
         <label className="workflow-dashboard-toggle">

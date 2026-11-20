@@ -81,7 +81,7 @@ export default function SlotChangeRequestPage({ onBack, onSessionExpired }) {
   return (
     <section className="advising-students-page slot-change-page">
       <div className="page-heading-row">
-        <div><p className="eyebrow">ADVISING</p><h1>Slot-change requests</h1></div>
+        <div><h1>Slot-change requests</h1></div>
         <button className="text-button" type="button" onClick={onBack}>Back to overview</button>
       </div>
       <p>Submit a request for your assigned Advisor to review. You can withdraw it while it is pending.</p>

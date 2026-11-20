@@ -89,7 +89,6 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
     <section className="student-directory advising-students-page" aria-labelledby="advising-students-title">
       <div className="admin-panel-heading">
         <div>
-          <p className="eyebrow">ADVISING</p>
           <h2 id="advising-students-title">Student directory</h2>
         </div>
         <div className="advising-directory-actions">

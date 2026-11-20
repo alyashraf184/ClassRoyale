@@ -1,6 +1,6 @@
 import Dropdown from './components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
-const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+import ScheduleGrid from './swaps/ScheduleGrid.jsx';
 export default function SwapDestinationsPage({ onBack, onSessionExpired }) {
   const [data, setData] = useState(null), [error, setError] = useState(''), [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState(''), [refresh, setRefresh] = useState(0);
@@ -21,7 +21,6 @@ export default function SwapDestinationsPage({ onBack, onSessionExpired }) {
     void load(); return () => controller.abort();
   }, [refresh]);
   const selected = data?.destinations.find((group) => String(group.id) === selectedId) || data?.destinations[0];
-  const slots = selected?.courses.flatMap((course) => ['lecture', 'tutorial', 'lab'].filter((type) => course[type]).flatMap((type) => (course[type].meetings?.length ? course[type].meetings : [course[type]]).map((m) => ({ ...m, groupNumber: course[type].groupNumber, type, courseCode: course.courseCode, courseName: course.courseName })))) || [];
   return <section className="student-schedule-page">
     <div className="page-heading-row"><h1>Eligible swap destination groups</h1><button type="button" onClick={onBack}>Back to overview</button></div>
     <p>Groups in your term with exactly the same registered subjects.</p>

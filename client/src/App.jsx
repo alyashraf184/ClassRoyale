@@ -925,10 +925,6 @@ export default function App() {
         >
           <div className="profile-page-heading">
             <div>
-              <p className="eyebrow">
-                ACCOUNT DETAILS
-              </p>
-
               <h1 id="profile-title">
                 My profile
               </h1>
@@ -1134,10 +1130,6 @@ export default function App() {
         >
           <div className="notifications-page-heading">
             <div>
-              <p className="eyebrow">
-                YOUR UPDATES
-              </p>
-
               <h1 id="notifications-title">
                 Notifications
               </h1>

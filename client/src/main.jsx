@@ -5,6 +5,7 @@ import './style.css';
 import './theme.css';
 import './components/controls.css';
 import './workspace.css';
+import './records.css';
 import './motion.css';
 
 createRoot(document.getElementById('root')).render(

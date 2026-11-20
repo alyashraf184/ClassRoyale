@@ -1,0 +1,122 @@
+/* Page headings and reading surfaces shared by academic, financial and staff records. */
+.portal-view :is(.page-heading, .page-heading-row, .admin-heading, .advising-directory-heading,
+  .profile-page-heading, .notifications-page-heading) {
+  display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap;
+  gap: 12px 22px; margin: 0 0 24px; padding-bottom: 20px; border-bottom: 1px solid var(--line);
+}
+.portal-view :is(.page-heading, .page-heading-row, .admin-heading, .advising-directory-heading,
+  .profile-page-heading, .notifications-page-heading) h1 {
+  margin: 0; font: 400 clamp(32px, 3.45vw, 54px)/1.06 var(--font-display); color: var(--ink);
+  letter-spacing: -.04em; overflow-wrap: anywhere;
+}
+.portal-view :is(.page-content, .admin-area, .advising-students-page, .student-schedule-page,
+  .profile-page, .notifications-page) { width: 100%; min-width: 0; margin: 0; padding: clamp(26px, 3.6vw, 52px) 0 40px; }
+.portal-view :is(.admin-section, .advising-student-detail-row, .student-directory) :is(.student-schedule-page, .advising-students-page) { padding-top: 0; }
+.portal-view .page-heading > button { margin: 0; }
+.page-shell .eyebrow { color: var(--muted); letter-spacing: .08em; }
+.portal-view :is(.profile-section, .advising-detail-section) {
+  border: 0; border-top: 1px solid var(--line); padding: 22px 0 4px;
+  background: transparent; box-shadow: none; border-radius: 0;
+}
+.portal-view :is(.profile-section, .advising-detail-section, .admin-panel-heading, .section-heading, .page-heading) h2 {
+  font: 600 clamp(19px, 1.7vw, 25px)/1.24 var(--font-ui); letter-spacing: -.025em;
+}
+.portal-view :is(.profile-section, .advising-detail-section) > p { line-height: 1.55; }
+.portal-view :is(.schedule-table-wrap, .admin-table-wrap, .advising-directory-table-wrap, .sc-table-wrap) {
+  max-width: 100%; overflow: auto; border: 1px solid var(--line); background: var(--surface);
+  border-radius: var(--radius-card); scrollbar-width: thin; scrollbar-color: #aba1a8 var(--surface-soft);
+}
+.portal-view :is(.admin-table, .advising-directory-table, .schedule-table, .sc-table) {
+  font-size: .875rem; line-height: 1.45; font-variant-numeric: tabular-nums; background: var(--surface);
+}
+.portal-view :is(.admin-table, .advising-directory-table, .schedule-table, .sc-table) thead th {
+  padding-block: 11px; color: #494149; background: var(--surface-soft);
+  font-size: .78rem; font-weight: 650; letter-spacing: .015em; text-transform: none;
+}
+.portal-view :is(.admin-table, .advising-directory-table, .schedule-table, .sc-table) tbody tr:hover { background: #f7f3ed; }
+.portal-view :is(.academic-summary, .staff-metrics, .schedule-summary, .mandatory-removal-detail-grid) {
+  gap: 0; border-block: 1px solid var(--line); background: var(--surface-soft);
+}
+.portal-view :is(.academic-summary, .staff-metrics, .schedule-summary, .mandatory-removal-detail-grid) > div {
+  background: transparent; border: 0; border-radius: 0; padding: 15px 18px; box-shadow: none;
+}
+.portal-view :is(.academic-summary dt, .staff-metrics span, .schedule-summary span, .mandatory-removal-detail-grid dt) {
+  color: var(--muted); opacity: 1; font: 600 12px/1.4 var(--font-ui); text-transform: none; letter-spacing: 0;
+}
+.portal-view :is(.academic-summary dd, .staff-metrics strong, .schedule-summary strong) { font-variant-numeric: tabular-nums; }
+.portal-view .staff-metrics .staff-metric-attention { background: #f8eccf; }
+.portal-view .schedule-summary { grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); }
+.portal-view .section-switcher { display: flex; align-items: center; gap: 18px; margin-bottom: 28px; }
+.section-switcher label { color: var(--muted); font-size: 14px; font-weight: 600; }
+.section-switcher .ui-dropdown { max-width: 360px; }
+.portal-view :is(.preferences-list, .slot-change-history ul) { gap: 0; border-block: 1px solid var(--line); }
+.portal-view :is(.preferences-list, .slot-change-history ul) li { padding: 14px 8px; border: 0; border-radius: 0; background: transparent; }
+.portal-view :is(.preferences-list, .slot-change-history ul) li + li { border-top: 1px solid var(--line); }
+.portal-view .preferences-list li.has-error { background: #fbebe7; }
+.preferences-rank { border-radius: 5px; font-variant-numeric: tabular-nums; }
+.portal-view .wallet-balance-card { max-width: 490px; background: var(--accent); border: 0; padding: 22px 26px; }
+.wallet-balance-card .wallet-balance-label { color: #f1e4ed; text-transform: none; font-size: 14px; letter-spacing: 0; }
+.wallet-balance-card .wallet-balance-amount { color: #fbfbeb; font: 400 clamp(34px, 4vw, 53px)/1.15 var(--font-display); }
+.wallet-balance-card .wallet-balance-meta { color: #ebdce6; }
+.portal-view :is(.wallet-credit, .status-badge.is-passed, .status-badge.is-published, .status-badge.paid, .status-badge.deferred) { color: var(--positive); background: #e8f0e5; }
+.portal-view :is(.status-badge.rejected, .status-badge.withdrawn) { color: var(--negative); background: #faeae7; }
+.portal-view :is(.status-badge.pending, .status-badge.awaiting-payment-choice) { color: var(--warning); background: #fbefd6; }
+.portal-view .wallet-amount-credit { color: var(--positive); }
+.portal-view .weekly-schedule-primary { margin: 25px 0 32px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.portal-view .weekly-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); overflow: hidden; }
+.portal-view .weekly-grid .weekly-day { min-width: 0; min-height: 172px; padding: 0 6px 8px; border: 0; border-radius: 0; background: transparent; }
+.portal-view .weekly-day + .weekly-day { border-left: 1px solid var(--line); }
+.portal-view .weekly-day h3 { margin: 0 -6px 8px; padding: 10px 7px; background: var(--surface-soft); border-bottom: 1px solid var(--line); font: 650 .8rem/1.4 var(--font-ui); }
+.portal-view .weekly-grid .weekly-slot { gap: 3px; padding: 8px 6px; margin: 6px 0 0; border-radius: 3px; border-left: 3px solid #825275; background: #eee4eb; color: var(--ink); font: 400 .77rem/1.4 var(--font-ui); overflow-wrap: anywhere; }
+.portal-view .weekly-grid .slot-tutorial { background: #edf0d6; border-color: #7d8547; }
+.portal-view .weekly-grid .slot-lab { background: #f6e8d9; border-color: #ae7e4c; }
+.slot-time { font-variant-numeric: tabular-nums; font-weight: 650; }
+.slot-group { text-transform: capitalize; }
+.day-off { margin-inline: 3px; color: var(--muted); }
+.portal-view .schedule-status-note { display: block; width: fit-content; border: 0; border-left: 3px solid var(--accent); border-radius: 0; background: var(--surface-selected); color: var(--ink); }
+.portal-view .swap-tabs button[aria-selected='true'] { --button-bg: var(--accent); --button-ink: white; --button-hover: var(--accent-hover); text-decoration: none; }
+
+.record-filters, .record-filters form, .record-actions, .record-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.record-filters { align-items: end; margin-bottom: 20px; }
+.record-filters form { flex: 1 1 300px; }
+.record-filters form input { flex: 1 1 175px; }
+.record-filters .ui-dropdown { flex: 0 1 220px; }
+.record-filters .submit-button, .record-actions .submit-button { margin: 0; }
+.record-list { display: grid; gap: 15px; }
+.record-card, .request-form { padding: clamp(16px, 2.1vw, 28px); border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); line-height: 1.5; }
+.record-heading { align-items: baseline; justify-content: space-between; gap: 8px 20px; }
+.record-heading h3, .payment-receipt h4, .payment-choice h4 { margin: 0 0 8px; }
+.record-card ul { padding-inline-start: 20px; }
+.record-meta, .decision-history small { color: var(--muted); font-size: 13px; }
+.request-form { display: grid; gap: 18px; max-width: 700px; margin-bottom: 28px; }
+.request-form .form-group { display: grid; gap: 8px; }
+.request-form .form-group > label { font-weight: 600; }
+.request-form button[type='submit'] { justify-self: start; }
+.course-checkbox-list { display: grid; gap: 4px; max-height: 250px; overflow: auto; }
+.course-checkbox-list label { display: flex; align-items: baseline; gap: 8px; padding-block: 4px; }
+.form-success { color: var(--positive); }
+.payment-choice, .payment-receipt { margin: 18px 0 10px; padding: 16px; background: var(--surface-soft); border-left: 3px solid var(--accent); }
+.payment-receipt { border-color: var(--positive); }
+.payment-receipt p, .decision-history p { margin: 4px 0; }
+.decision-history { margin-top: 10px; border-left: 2px solid var(--line); padding-left: 14px; }
+.decision-history > div + div { margin-top: 12px; }
+@media (max-width: 1120px) {
+  .portal-view .weekly-grid { grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 1px; background: var(--line); }
+  .portal-view .weekly-grid .weekly-day { background: var(--surface); border: 0; min-height: 80px; }
+}
+@media (max-width: 680px) {
+  .portal-view .section-switcher { display: grid; gap: 6px; }
+  .portal-view .weekly-grid { display: flex; flex-direction: column; }
+  .portal-view .weekly-grid .weekly-day { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 6px 10px; min-height: 0; padding: 9px; }
+  .portal-view .weekly-day h3 { grid-column: 1; margin: 0; padding: 4px 0; border: 0; background: none; }
+  .portal-view .weekly-grid .weekly-slot, .portal-view .weekly-day .day-off { grid-column: 2; margin: 0; }
+  .advising-students-page > .advising-directory-table-wrap .advising-directory-table { min-width: 640px; table-layout: auto; }
+  .portal-view :is(.admin-panel-heading, .section-heading) { flex-wrap: wrap; }
+  .record-filters .ui-dropdown { flex: 1 1 200px; }
+}
+@media print {
+  .portal-view .weekly-grid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 0; }
+  .portal-view .weekly-grid .weekly-day { display: block; min-height: 0; border: 1px solid #bbb; }
+  .portal-view .wallet-balance-card { background: white; border: 1px solid #bbb; }
+  .wallet-balance-card :is(.wallet-balance-label, .wallet-balance-amount, .wallet-balance-meta) { color: black; }
+}

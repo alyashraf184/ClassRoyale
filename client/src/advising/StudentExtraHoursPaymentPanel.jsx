@@ -1,3 +1,4 @@
+import LoadingState from '../components/LoadingState.jsx';
 import { useEffect, useState } from 'react';
 
 export default function StudentExtraHoursPaymentPanel({ onBack, onSessionExpired }) {
@@ -63,38 +64,38 @@ export default function StudentExtraHoursPaymentPanel({ onBack, onSessionExpired
         setExpandedHistory(id);
       }
     } catch (err) {
-      console.error(err);
+      setError('Unable to load decision history.');
     }
   };
 
-  if (loading) return <p>Loading your extra hours requests...</p>;
+  if (loading) return <LoadingState label="Loading extra-hours requests" />;
 
   return (
     <section className="page-content">
       <div className="page-heading">
-        <h1>Extra Credit Hours</h1>
+        <h1>Extra credit hours</h1>
         <button className="text-button" onClick={onBack}>Back to Overview</button>
       </div>
 
-      {error && <p className="form-error">{error}</p>}
-      {successMessage && <p className="form-success" style={{ color: 'green' }}>{successMessage}</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {successMessage && <p className="form-success" role="status">{successMessage}</p>}
 
       {requests.length === 0 ? (
         <p>You have no extra hours requests at this time.</p>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div className="record-list">
           {requests.map(req => (
-            <div key={req._id} style={{ border: '1px solid #ccc', padding: '20px', borderRadius: '8px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <div key={req._id} className="record-card">
+              <div className="record-heading">
                 <h3>Request for {req.term?.name || 'Term'}</h3>
-                <span style={{ fontWeight: 'bold', color: req.status === 'Paid' || req.status === 'Deferred' ? 'green' : req.status === 'Rejected' || req.status === 'Withdrawn' ? 'red' : 'orange' }}>
+                <span className={`status-badge ${req.status.toLowerCase().replaceAll(' ', '-')}`}>
                   Status: {req.status}
                 </span>
               </div>
               
               <p><strong>Total Cost:</strong> {req.totalCostMinor / 100} EGP</p>
               
-              <div style={{ marginBottom: '15px' }}>
+              <div>
                 <strong>Courses:</strong>
                 <ul>
                   {req.courses.map(c => (
@@ -108,40 +109,40 @@ export default function StudentExtraHoursPaymentPanel({ onBack, onSessionExpired
               )}
 
               {req.status === 'Awaiting Payment Choice' && (
-                <div style={{ marginTop: '15px', padding: '15px', background: '#f9f9f9', borderRadius: '5px' }}>
+                <div className="payment-choice">
                   <h4>Choose Payment Method</h4>
-                  <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
+                  <div className="record-actions">
                     <button className="submit-button" onClick={() => handleSettle(req._id, 'Wallet')} disabled={processingId === req._id}>Pay from Wallet</button>
-                    <button className="submit-button" style={{ background: '#555' }} onClick={() => handleSettle(req._id, 'Installment')} disabled={processingId === req._id}>Add to Next Installment</button>
+                    <button className="admin-secondary-button" onClick={() => handleSettle(req._id, 'Installment')} disabled={processingId === req._id}>Add to Next Installment</button>
                   </div>
                 </div>
               )}
 
               {/* Req 95: Receipt */}
               {(req.status === 'Paid' || req.status === 'Deferred') && (
-                <div style={{ marginTop: '10px', padding: '15px', border: '1px dashed green', borderRadius: '5px', background: '#f0fff0' }}>
-                  <h4 style={{ margin: '0 0 10px 0', color: 'green' }}>Payment Receipt</h4>
-                  <p style={{ margin: '0 0 5px 0' }}><strong>Status:</strong> {req.status === 'Paid' ? 'Paid in Full' : 'Deferred to Next Installment'}</p>
-                  <p style={{ margin: '0 0 5px 0' }}><strong>Amount:</strong> {req.totalCostMinor / 100} EGP</p>
-                  <p style={{ margin: '0 0 10px 0' }}><strong>Date:</strong> {new Date(req.updatedAt).toLocaleString()}</p>
+                <div className="payment-receipt">
+                  <h4>Payment Receipt</h4>
+                  <p><strong>Status:</strong> {req.status === 'Paid' ? 'Paid in Full' : 'Deferred to Next Installment'}</p>
+                  <p><strong>Amount:</strong> {req.totalCostMinor / 100} EGP</p>
+                  <p><strong>Date:</strong> {new Date(req.updatedAt).toLocaleString()}</p>
                   <button className="text-button" onClick={() => window.print()}>Print / Download Receipt</button>
                 </div>
               )}
 
               {/* Req 96: History Timeline */}
-              <div style={{ marginTop: '15px' }}>
+              <div>
                 <button className="text-button" onClick={() => loadHistory(req._id)}>
                   {expandedHistory === req._id ? 'Hide History' : 'View Decision History'}
                 </button>
                 
                 {expandedHistory === req._id && historyData[req._id] && (
-                  <div style={{ marginTop: '10px', paddingLeft: '15px', borderLeft: '2px solid #ccc' }}>
+                  <div className="decision-history">
                     {historyData[req._id].map((step, idx) => (
-                      <div key={idx} style={{ marginBottom: '10px' }}>
+                      <div key={idx}>
                         <strong>{step.action}</strong>
                         <br />
                         <small>{new Date(step.date).toLocaleString()}</small>
-                        {step.note && <p style={{ margin: '5px 0', fontSize: '0.9em', color: '#555' }}>{step.note}</p>}
+                        {step.note && <p>{step.note}</p>}
                       </div>
                     ))}
                   </div>

@@ -287,7 +287,6 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
       <section className="mandatory-removal-requests" aria-labelledby="financial-record-detail-title">
         <div className="admin-panel-heading">
           <div>
-            <p className="eyebrow">FINANCE</p>
             <h2 id="financial-record-detail-title">Financial record details</h2>
           </div>
           <div className="advising-directory-actions">
@@ -347,7 +346,6 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
     <section className="mandatory-removal-requests" aria-labelledby="financial-records-title">
       <div className="admin-panel-heading">
         <div>
-          <p className="eyebrow">FINANCE</p>
           <h2 id="financial-records-title">Extra-Hours Financial Records</h2>
         </div>
         <div className="advising-directory-actions">

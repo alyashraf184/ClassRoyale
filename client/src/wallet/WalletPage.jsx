@@ -87,7 +87,6 @@ export default function WalletPage({ onBack, onSessionExpired }) {
     <section className="advising-students-page wallet-page" aria-labelledby="wallet-title">
       <div className="advising-directory-heading">
         <div>
-          <p className="eyebrow">MY WALLET</p>
           <h1 id="wallet-title" tabIndex={-1} ref={heading}>Wallet</h1>
         </div>
         <div className="advising-directory-actions">
