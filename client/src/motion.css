@@ -31,3 +31,7 @@
 @media print {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .record-tools details[open] .record-tool-links { animation: content-in 150ms ease-out; }
+  .record-tools summary svg { transition: rotate 150ms ease; }
+}

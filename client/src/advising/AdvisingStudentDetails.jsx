@@ -1,3 +1,4 @@
+import RecordTools from '../components/RecordTools.jsx';
 import Button from '../components/Button.jsx';
 
 import useNavigationState from '../hooks/useNavigationState.js';
@@ -347,17 +348,9 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
 
         <div className="advising-directory-actions">
           <Button variant="primary" type="button" onClick={() => setShowCreateDraft(true)}>
-            Create Open Draft Schedule
+            Create open draft schedule
           </Button>
-          <Button variant="quiet" type="button" onClick={() => setShowSchedule(true)}>View weekly schedule</Button>
-          <Button variant="quiet" type="button" onClick={() => setShowSlotRequests(true)}>Review slot-change requests</Button>
-          <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh details</Button>
-          <Button variant="quiet" type="button" onClick={() => setShowHistory(true)}>View academic history</Button>
-          <Button variant="quiet" type="button" onClick={() => setShowPreferences(true)}>View scheduling preferences</Button>
-          <Button variant="quiet" type="button" onClick={() => setShowCandidates(true)}>View mandatory-course candidates</Button>
-          <Button variant="quiet" type="button" onClick={() => setShowEligibleCourses(true)}>View other eligible courses</Button>
-          <Button variant="quiet" type="button" onClick={() => setShowExitExam(true)}>Request exit exam</Button>
-          <Button variant="quiet" type="button" onClick={() => setShowGraduationPlan(true)}>Graduation plan</Button>
+          <Button variant="quiet" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh details</Button>
           <Button variant="quiet" type="button" onClick={onBack}>Back to results</Button>
         </div>
       </div>
@@ -369,6 +362,20 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
         </div>
       ) : student && (
         <>
+          <RecordTools groups={[
+            ['Schedule tools', [
+              ['Weekly schedule', () => setShowSchedule(true)],
+              ['Slot-change requests', () => setShowSlotRequests(true)],
+              ['Scheduling preferences', () => setShowPreferences(true)],
+              ['Mandatory-course candidates', () => setShowCandidates(true)],
+              ['Other eligible courses', () => setShowEligibleCourses(true)],
+            ]],
+            ['Academic record', [
+              ['Academic history', () => setShowHistory(true)],
+              ['Request exit exam', () => setShowExitExam(true)],
+              ['Graduation plan', () => setShowGraduationPlan(true)],
+            ]],
+          ]} />
           <section className="advising-detail-section" aria-labelledby="advising-academic-heading">
             <h2 id="advising-academic-heading">Student information</h2>
             <dl className="profile-grid">

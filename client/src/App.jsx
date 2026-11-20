@@ -1192,34 +1192,6 @@ export default function App() {
               >
                 <LoadingState label="Checking your session" />
               </div>
-            ) : user &&
-              authView === 'login' ? (
-              <div
-                className="signed-in-state"
-                role="status"
-              >
-
-                <h2 id="login-title">
-                  Welcome, {user.fullName}.
-                </h2>
-
-                <p className="signed-in-email">
-                  {user.email}
-                </p>
-
-                <span className="role-label">
-                  {roleLabel(user.role)}
-                </span>
-
-                {errorMessage && (
-                  <p
-                    className="form-error"
-                    role="alert"
-                  >
-                    {errorMessage}
-                  </p>
-                )}
-              </div>
             ) : authView ===
               'request-reset' ? (
               <>
@@ -1300,10 +1272,6 @@ export default function App() {
             ) : authView ===
               'confirm-reset' ? (
               <>
-                <p className="section-label">
-                  VERIFY YOUR EMAIL
-                </p>
-
                 <h2 id="login-title">
                   Choose a new password
                 </h2>
@@ -1508,6 +1476,7 @@ export default function App() {
                     {isSubmitting
                       ? 'Signing in…'
                       : 'Sign in'}
+                    <ArrowRight size={18} aria-hidden="true" />
                   </Button>
                 </form>
 

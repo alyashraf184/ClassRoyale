@@ -4,6 +4,7 @@ import Button from '../components/Button.jsx';
 import useNavigationState from '../hooks/useNavigationState.js';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useRef, useState } from 'react';
+import RecordTools from '../components/RecordTools.jsx';
 import { Filter } from 'lucide-react';
 import StudentSchedulePage from '../StudentSchedulePage.jsx';
 import SlotChangeReviewPanel from '../advising/SlotChangeReviewPanel.jsx';
@@ -15,21 +16,12 @@ import StudentPreferencesPanel from '../preferences/StudentPreferencesPanel.jsx'
 import MandatoryCandidatesPanel from '../academic/MandatoryCandidatesPanel.jsx';
 import EligibleOtherCoursesPanel from '../academic/EligibleOtherCoursesPanel.jsx';
 import LoadingState from '../components/LoadingState.jsx';
-import { displayBlockingStep, displayWorkflowStatus } from '../utils/workflowDisplay.js';
+import StudentRegister from '../components/StudentRegister.jsx';
 
 function formatLastUpdated(value) {
   if (!value) return '-';
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '-' : date.toLocaleString();
-}
-
-function statusTone(value) {
-  const status = String(value || '').toLowerCase();
-  if (status.includes('processed') || status.includes('completed') || status.includes('assigned')) return 'positive';
-  if (status.includes('pending') || status.includes('review') || status.includes('approval')) return 'attention';
-  if (status.includes('change') || status.includes('reopen') || status.includes('swap')) return 'info';
-  if (status.includes('not started') || status.includes('draft')) return 'neutral';
-  return 'default';
 }
 
 export default function StudentsPage({ onSessionExpired, userRole }) {
@@ -337,6 +329,20 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   );
 
   if (selectedStudent) {
+    const isAdvisingStudent = selectedStudent.role === 'advising_student';
+    const canAdvise = userRole === 'coordinator' && isAdvisingStudent;
+    const scheduleLinks = [['Weekly schedule', () => setScheduleStudentId(selectedStudent.id)]];
+    if (isAdvisingStudent) scheduleLinks.push(['Schedule activity history', () => setScheduleHistoryStudentId(selectedStudent.id)]);
+    const groups = [['Schedule tools', scheduleLinks]];
+    if (canAdvise) {
+      scheduleLinks.push(
+        ['Slot-change requests', () => setSlotRequestStudentId(selectedStudent.id)],
+        ['Scheduling preferences', () => setPreferencesStudentId(selectedStudent.id)],
+        ['Mandatory-course candidates', () => setCandidatesStudentId(selectedStudent.id)],
+        ['Other eligible courses', () => setEligibleCoursesStudentId(selectedStudent.id)],
+      );
+      groups.push(['Academic record', [['Academic history', () => setHistoryStudentId(selectedStudent.id)]]]);
+    }
     return (
       <section className="student-directory">
         {deactivationDialog}
@@ -353,6 +359,8 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
         {error && <p className="form-error" role="alert">{error}</p>}
         {accountStatusMessage && <p className="profile-status" role="status">{accountStatusMessage}</p>}
 
+        <RecordTools groups={groups} />
+        {canAdvise && <Button variant="primary" onClick={() => setDraftStudentId(selectedStudent.id)}>Create open draft schedule</Button>}
         <section className="student-directory-detail" aria-label={`${selectedStudent.fullName} profile`}>
           <dl className="profile-grid">
             <div><dt>Full name</dt><dd>{selectedStudent.fullName}</dd></div>
@@ -444,35 +452,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
             />
           )}
 
-          {selectedStudent.role === 'advising_student' && (
-            <div className="student-directory-profile-actions">
-              <Button type="button" onClick={() => setScheduleHistoryStudentId(selectedStudent.id)}>
-                View schedule activity history
-              </Button>
-              {userRole === 'coordinator' && (
-                <>
-                  <Button type="button" onClick={() => setDraftStudentId(selectedStudent.id)}>
-                    Create Open Draft Schedule
-                  </Button>
-                  <Button type="button" onClick={() => setSlotRequestStudentId(selectedStudent.id)}>
-                    Review slot-change requests
-                  </Button>
-                  <Button type="button" onClick={() => setHistoryStudentId(selectedStudent.id)}>
-                    View academic history
-                  </Button>
-                  <Button type="button" onClick={() => setPreferencesStudentId(selectedStudent.id)}>
-                    View scheduling preferences
-                  </Button>
-                  <Button type="button" onClick={() => setCandidatesStudentId(selectedStudent.id)}>
-                    View mandatory-course candidates
-                  </Button>
-                  <Button type="button" onClick={() => setEligibleCoursesStudentId(selectedStudent.id)}>
-                    View other eligible courses
-                  </Button>
-                </>
-              )}
-            </div>
-          )}
+
         </section>
       </section>
     );
@@ -480,14 +460,13 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
 
   return (
     <section className="student-directory">
-      {deactivationDialog}
       <div className="admin-panel-heading">
         <h2>Student directory</h2>
         <Button
           type="button"
           onClick={() => setShowAllScheduleHistory(true)}
         >
-          View All Schedule Activity History
+          Schedule activity history
         </Button>
       </div>
 
@@ -603,102 +582,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
         <LoadingState label="Loading students" />
       ) : (
         <div className="admin-table-wrap student-directory-table-wrap">
-          <table className="admin-table student-directory-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Type</th>
-                <th>Major</th>
-                <th>Semester</th>
-                <th>Advisor</th>
-                <th>Workflow status</th>
-                <th>Blocking step</th>
-                <th>Last updated</th>
-                <th>Account</th>
-                <th className="student-directory-actions-header">
-                  <span className="visually-hidden">Actions</span>
-                </th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {students.map((student) => (
-                <tr key={student.id}>
-                  <td>
-                    <strong>{student.fullName}</strong>
-                    <span className="student-directory-subtext">{student.studentId || 'No student ID'}</span>
-                    <span className="student-directory-subtext">{student.email}</span>
-                  </td>
-                  <td>{student.studentType || '-'}</td>
-                  <td>{student.major || '-'}</td>
-                  <td>{student.currentSemester || '-'}</td>
-                  <td>
-                    {student.role === 'advising_student'
-                      ? student.assignedAdvisor?.fullName || 'Not assigned'
-                      : 'Not applicable'}
-                  </td>
-                  <td>
-                    <span className={`staff-status staff-status-${statusTone(student.workflowStatus)}`}>
-                      {displayWorkflowStatus(student.workflowStatus)}
-                    </span>
-                  </td>
-                  <td>
-                    <span className={student.blockingStep && !['Processed', 'Done', 'Not Started'].includes(student.workflowStatus) ? 'staff-blocker' : 'staff-status staff-status-positive'}>
-                      {displayBlockingStep(student.blockingStep, student.workflowStatus)}
-                    </span>
-                  </td>
-                  <td>{formatLastUpdated(student.lastUpdated)}</td>
-                  <td>{student.isActive ? 'Active' : 'Inactive'}</td>
-                  <td className="student-directory-actions-cell">
-                    <Button
-                      compact
-                      type="button"
-                      onClick={() => openStudent(student.id)}
-                      disabled={openingStudentId === student.id}
-                    >
-                      {openingStudentId === student.id ? 'Loading…' : 'View'}
-                    </Button>
-                    <Button
-                      compact
-                      type="button"
-                      onClick={() => setScheduleStudentId(student.id)}
-                    >
-                      Weekly schedule
-                    </Button>
-                    {userRole === 'coordinator' && student.role === 'advising_student' && (
-                      <Button
-                        compact
-                        type="button"
-                        onClick={() => setSlotRequestStudentId(student.id)}
-                      >
-                        Slot-change requests
-                      </Button>
-                    )}
-                    {userRole === 'administrator' && (
-                      <Button
-                        compact
-                        type="button"
-                        variant={student.isActive ? 'danger-outline' : 'secondary'}
-                        onClick={() => chooseAccountAction(student)}
-                        disabled={updatingAccountStudentId === student.id}
-                      >
-                        {updatingAccountStudentId === student.id
-                          ? 'Updating…'
-                          : student.isActive ? 'Deactivate' : 'Activate'}
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {students.length === 0 && (
-                <tr>
-                  <td colSpan="10" className="admin-empty">
-                    No students match these filters.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+          <StudentRegister students={students} openingStudentId={openingStudentId} onOpen={openStudent} />
         </div>
       )}
     </section>

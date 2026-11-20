@@ -43,7 +43,7 @@ export default function StudentSlotChangePage({ onBack, onSessionExpired }) {
     {error && <p role="alert">{error}</p>}{message && <p role="status">{message}</p>}
     {!loaded ? <p className="page-loading-state" role="status">Loading…</p> : <>
       <h2>Request a change</h2>
-      {!ready ? <p>You can request a slot change while your schedule is Ready for Student Review and before the advising deadline.</p> : <form onSubmit={(event) => { event.preventDefault(); if (!chosen) return; void send('/api/slot-change-requests', { course: chosen.course.course, componentType: chosen.type, currentGroupNumber: chosen.course[chosen.type].groupNumber, preferenceNote: note }, 'Slot-change request submitted.'); }}>
+      {!ready ? <p>You can request a slot change while your schedule is Ready for Student Review and before the advising deadline.</p> : <form className="slot-request-form" onSubmit={(event) => { event.preventDefault(); if (!chosen) return; void send('/api/slot-change-requests', { course: chosen.course.course, componentType: chosen.type, currentGroupNumber: chosen.course[chosen.type].groupNumber, preferenceNote: note }, 'Slot-change request submitted.'); }}>
         <label>Course component <Dropdown value={selection} onChange={(event) => setSelection(event.target.value)} required>
           <option value="">Select…</option>{options.map((option) => <option key={option.key} value={option.key}>{option.course.courseCode} — {option.type} — {slotText(option.course[option.type])}</option>)}</Dropdown></label>
         <label>Preference or reason (optional) <textarea maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} /></label>

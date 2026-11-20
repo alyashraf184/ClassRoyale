@@ -193,7 +193,6 @@ export default function StudentSchedulePage({
     >
       <div className="page-heading-row no-print">
         <div>
-          <p className="eyebrow">MY SCHEDULE</p>
           <h1 id="schedule-title">{statusLabel}</h1>
 
           <p>
@@ -240,11 +239,7 @@ export default function StudentSchedulePage({
         </p>
       </div>
 
-      <p className="schedule-status-note">
-        {schedule.status !== 'processed'
-          ? 'This draft is not final.'
-          : 'Final processed schedule.'}
-      </p>
+      {schedule.status !== 'processed' && <p className="schedule-status-note">This draft is provisional.</p>}
 
       {data.processing?.canReopen && (
         <form

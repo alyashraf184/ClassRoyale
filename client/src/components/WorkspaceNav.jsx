@@ -18,6 +18,7 @@ const workspaces = {
     ['Academic record', [['academic-history', 'Academic history', History], ['graduation-plan', 'Graduation plan', GraduationCap], ['exit-exam-status', 'Exit-exam requests', FileClock]]],
     ['Finance', [['wallet', 'My wallet', CreditCard], ['student-extra-hours', 'Extra-hours payments', FileClock]]],
   ],
+  teaching_assistant: [['Teaching', [overview]]],
   advisor: [
     ['Advising', [overview, ['advising-students', 'Student directory', Users], ['my-graduation-plans', 'Graduation plans', GraduationCap]]],
     ['Requests', [staffChanges, extraHours]],

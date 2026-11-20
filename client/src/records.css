@@ -118,3 +118,32 @@
   .portal-view .wallet-balance-card { background: white; border: 1px solid #bbb; }
   .wallet-balance-card :is(.wallet-balance-label, .wallet-balance-amount, .wallet-balance-meta) { color: black; }
 }
+
+.record-tools { display: flex; align-items: start; flex-wrap: wrap; gap: 12px; margin: 0 0 20px; }
+.record-tools details { flex: 1 1 240px; max-width: 440px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); }
+.record-tools summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 46px; padding: 10px 15px; color: var(--ink); font-weight: 600; cursor: pointer; list-style: none; }
+.record-tools summary::-webkit-details-marker { display: none; }
+.record-tools summary:hover { background: var(--surface-soft); }
+.record-tools details[open] summary { border-bottom: 1px solid var(--line); }
+.record-tools details[open] summary svg { rotate: 180deg; }
+.record-tool-links { padding: 4px 9px; }
+.record-tool-links button.action { display: flex; justify-content: space-between; width: 100%; padding: 10px 6px; text-align: start; text-decoration: none; }
+.portal-view .directory-register { width: 100%; table-layout: auto; }
+.portal-view .directory-register :is(th, td) { white-space: normal; vertical-align: top; text-align: left; }
+.directory-register .student-directory-subtext { margin-top: 4px; line-height: 1.5; }
+.directory-register .register-identity { max-width: 29ch; overflow-wrap: anywhere; }
+.register-identity button.action { min-height: 26px; padding: 0; justify-content: start; text-align: start; font-size: .94rem; }
+.register-identity button svg { flex-shrink: 0; }
+.directory-register .staff-status { max-width: 100%; border: 0; border-radius: 4px; }
+@media (max-width: 1000px) {
+  .portal-view .directory-register, .directory-register tbody { display: block; }
+  .directory-register thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .directory-register tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 15px; }
+  .directory-register tbody tr + tr { border-top: 1px solid var(--line); }
+  .portal-view .directory-register tbody :is(th, td) { border: 0; padding: 0; }
+  .directory-register .register-identity, .directory-register .admin-empty { grid-column: 1 / -1; max-width: none; }
+  .directory-register .register-identity .student-directory-subtext { display: inline-block; margin: 0 10px 0 0; }
+  .directory-register .register-identity button.action { display: flex; min-height: 32px; }
+  .directory-register td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 3px; font-size: .75rem; color: var(--muted); font-weight: 600; }
+}
+@media print { .record-tools { display: none; } }

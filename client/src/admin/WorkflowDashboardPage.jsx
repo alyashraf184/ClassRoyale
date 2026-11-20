@@ -1,20 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import LoadingState from '../components/LoadingState.jsx';
-import { displayBlockingStep, displayWorkflowStatus } from '../utils/workflowDisplay.js';
+import { displayBlockingStep, displayWorkflowStatus, statusTone } from '../utils/workflowDisplay.js';
 
 function formatDate(value) {
   if (!value) return '-';
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '-' : date.toLocaleString();
-}
-
-function statusTone(value) {
-  const status = String(value || '').toLowerCase();
-  if (status.includes('processed') || status.includes('completed') || status.includes('assigned')) return 'positive';
-  if (status.includes('pending') || status.includes('review') || status.includes('approval')) return 'attention';
-  if (status.includes('change') || status.includes('reopen') || status.includes('swap')) return 'info';
-  if (status.includes('not started') || status.includes('draft')) return 'neutral';
-  return 'default';
 }
 
 export default function WorkflowDashboardPage({ onSessionExpired }) {

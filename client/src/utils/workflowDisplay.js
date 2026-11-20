@@ -16,3 +16,12 @@ export function displayBlockingStep(step, status) {
   if (!step || ['Processed', 'Done', 'Not Started'].includes(status)) return 'None';
   return BLOCKING_STEP_LABELS.get(step) || step;
 }
+
+export function statusTone(value) {
+  const status = String(value || '').toLowerCase();
+  if (status.includes('processed') || status.includes('completed') || status.includes('assigned')) return 'positive';
+  if (status.includes('pending') || status.includes('review') || status.includes('approval')) return 'attention';
+  if (status.includes('change') || status.includes('reopen') || status.includes('swap')) return 'info';
+  if (status.includes('not started') || status.includes('draft')) return 'neutral';
+  return 'default';
+}
