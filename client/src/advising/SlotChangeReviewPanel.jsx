@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import { useEffect, useState } from 'react';
 import LoadingState from '../components/LoadingState.jsx';
 import '../slotChangeRequests.css';
@@ -50,12 +51,12 @@ export default function SlotChangeReviewPanel({ studentId, onBack, onSessionExpi
 
   return <section className="slot-change-page" aria-label="Review slot-change requests">
     <div className="page-heading-row"><h2>Slot-change requests</h2>
-      <button className="text-button" type="button" disabled={saving} onClick={onBack}>Back to student details</button>
+      <Button variant="quiet" type="button" disabled={saving} onClick={onBack}>Back to student details</Button>
     </div>
     <p>Review the student's request. Approval records your decision; use the weekly schedule editor to apply any slot changes.</p>
     {error && <p className="slot-change-review-error" role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
-    <button className="text-button" type="button" disabled={saving || loading} onClick={() => { setError(''); void load(); }}>Refresh requests</button>
+    <Button variant="quiet" type="button" disabled={saving || loading} onClick={() => { setError(''); void load(); }}>Refresh requests</Button>
     {loading ? <LoadingState label="Loading slot-change requests" /> : data && <>
       {!data.canReview && <p>Only the assigned Advisor or a Coordinator can decide requests for an active advising student.</p>}
       {data.requests.length ? data.requests.map((request) => <article className="slot-change-review-card" key={request._id}>
@@ -69,8 +70,8 @@ export default function SlotChangeReviewPanel({ studentId, onBack, onSessionExpi
           <textarea id={`response-${request._id}`} maxLength={1000} disabled={saving} value={notes[request._id] || ''}
             onChange={(event) => setNotes((current) => ({ ...current, [request._id]: event.target.value }))} />
           <div className="slot-change-review-actions">
-            <button className="slot-change-review-button" type="button" disabled={saving} onClick={() => decide(request, 'approved')}>Approve request</button>
-            <button className="slot-change-review-button slot-change-review-reject" type="button" disabled={saving} onClick={() => decide(request, 'rejected')}>Reject request</button>
+            <Button variant="primary" type="button" disabled={saving} onClick={() => decide(request, 'approved')}>Approve request</Button>
+            <Button variant="danger-outline" type="button" disabled={saving} onClick={() => decide(request, 'rejected')}>Reject request</Button>
           </div>
         </>}
       </article>) : <p>No slot-change requests submitted by this student.</p>}

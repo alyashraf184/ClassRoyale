@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import useNavigationState from '../hooks/useNavigationState.js';
 import { useEffect, useState } from 'react';
 import Dropdown from '../components/Dropdown.jsx';
@@ -287,19 +288,18 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
       <section className="mandatory-removal-requests" aria-labelledby="financial-record-detail-title">
         <div className="admin-panel-heading">
           <div>
-            <p className="eyebrow">FINANCE</p>
             <h2 id="financial-record-detail-title">Financial record details</h2>
           </div>
           <div className="advising-directory-actions">
-            <button className="text-button" type="button" onClick={() => setSelectedRecordId('')}>Back to results</button>
-            <button className="text-button" type="button" disabled={detailsLoading} onClick={() => setDetailsRefresh((value) => value + 1)}>Refresh details</button>
+            <Button variant="quiet" type="button" onClick={() => setSelectedRecordId('')}>Back to results</Button>
+            <Button variant="quiet" type="button" disabled={detailsLoading} onClick={() => setDetailsRefresh((value) => value + 1)}>Refresh details</Button>
           </div>
         </div>
         {detailsLoading && <LoadingState label="Loading financial record details" />}
         {!detailsLoading && !detailsError && detailsSourcesMissing.length > 0 && <SourcesMissingNotice names={detailsSourcesMissing} />}
         {detailsError && <div className="form-error" role="alert">
           <p>{detailsError}</p>
-          <button className="text-button" type="button" onClick={() => setDetailsRefresh((value) => value + 1)}>Try again</button>
+          <Button type="button" onClick={() => setDetailsRefresh((value) => value + 1)}>Try again</Button>
         </div>}
         {details && <>
           <h3>Record</h3>
@@ -347,18 +347,16 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
     <section className="mandatory-removal-requests" aria-labelledby="financial-records-title">
       <div className="admin-panel-heading">
         <div>
-          <p className="eyebrow">FINANCE</p>
           <h2 id="financial-records-title">Extra-Hours Financial Records</h2>
         </div>
         <div className="advising-directory-actions">
-          <button
-            className="text-button"
+          <Button
             type="button"
             disabled={exporting || loading || !!error || pagination.total === 0 || sourcesMissing.length > 0}
             title={sourcesMissing.length > 0 ? 'Export is unavailable until the extra-hours data source exists' : (search.q || filtersActive) ? `Export all ${pagination.total} records matching the current search and filters` : `Export all ${pagination.total} records`}
             onClick={exportRecords}
-          >{exporting ? 'Exporting…' : 'Export CSV'}</button>
-          <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
+          >{exporting ? 'Exporting…' : 'Export CSV'}</Button>
+          <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
         </div>
       </div>
       <p className="workflow-dashboard-intro">Paid and deferred extra-hours charges, newest first.</p>
@@ -381,7 +379,7 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
             {SEARCH_FIELDS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </Dropdown>
         </label>
-        {(searchText || searchField !== 'any') && <button className="text-button" type="button" onClick={clearSearch}>Clear search</button>}
+        {(searchText || searchField !== 'any') && <Button variant="quiet" type="button" onClick={clearSearch}>Clear search</Button>}
       </form>
 
       <form className="mandatory-removal-search" aria-label="Filter financial records" onSubmit={(event) => event.preventDefault()}>
@@ -415,23 +413,23 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
             {STATUS_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </Dropdown>
         </label>
-        {filtersActive && <button className="text-button" type="button" onClick={clearFilters}>Clear filters</button>}
+        {filtersActive && <Button variant="quiet" type="button" onClick={clearFilters}>Clear filters</Button>}
       </form>
 
       {loading && <LoadingState label="Loading extra-hours financial records" />}
       {error && <div className="form-error" role="alert">
         <p>{error}</p>
-        <button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+        <Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div>}
       {!loading && !error && sourcesMissing.length > 0 && <SourcesMissingNotice names={sourcesMissing} />}
       {!loading && !error && !sourcesMissing.length && !records.length && (search.q ? <div className="admin-empty" role="status">
         <p>No extra-hours financial records match “{search.q}”{search.field !== 'any' && ` in ${SEARCH_FIELDS.find(([value]) => value === search.field)[1].toLowerCase()}`}{filtersActive && ' with the current filters'}.</p>
         {search.field === 'requestId' && <p>Request IDs are matched exactly and are 24 characters long (letters a–f and digits).</p>}
-        <button className="text-button" type="button" onClick={clearSearch}>Clear search</button>
-        {filtersActive && <button className="text-button" type="button" onClick={clearFilters}>Clear filters</button>}
+        <Button variant="quiet" type="button" onClick={clearSearch}>Clear search</Button>
+        {filtersActive && <Button variant="quiet" type="button" onClick={clearFilters}>Clear filters</Button>}
       </div> : filtersActive ? <div className="admin-empty" role="status">
         <p>No extra-hours financial records match the current filters.</p>
-        <button className="text-button" type="button" onClick={clearFilters}>Clear filters</button>
+        <Button variant="quiet" type="button" onClick={clearFilters}>Clear filters</Button>
       </div> : <p className="admin-empty">No extra-hours financial records have been recorded yet.</p>)}
       {!loading && !error && records.length > 0 && <>
         <p className="mandatory-totals" role="status">
@@ -465,20 +463,20 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
               <td>{formatDate(record.relevantDate)}</td>
               <td>{record.status || 'Not recorded'}</td>
               <td>
-                <button
-                  className="text-button"
+                <Button
+                  variant="quiet"
                   type="button"
                   aria-label={`Open ${record.reference.value || 'financial record'} for ${record.student.name || 'unknown student'}`}
                   onClick={(event) => { event.stopPropagation(); setSelectedRecordId(record.recordId); }}
-                >Open details</button>
+                >Open details</Button>
               </td>
             </tr>)}</tbody>
           </table>
         </div>
         {pagination.totalPages > 1 && <nav className="advising-directory-actions" aria-label="Financial records pages">
-          <button className="text-button" type="button" disabled={loading || pagination.page <= 1} onClick={() => setPage((value) => value - 1)}>Previous page</button>
+          <Button variant="quiet" type="button" disabled={loading || pagination.page <= 1} onClick={() => setPage((value) => value - 1)}>Previous page</Button>
           <span>Page {pagination.page} of {pagination.totalPages}</span>
-          <button className="text-button" type="button" disabled={loading || pagination.page >= pagination.totalPages} onClick={() => setPage((value) => value + 1)}>Next page</button>
+          <Button variant="quiet" type="button" disabled={loading || pagination.page >= pagination.totalPages} onClick={() => setPage((value) => value + 1)}>Next page</Button>
         </nav>}
       </>}
     </section>

@@ -1,3 +1,4 @@
+import Button from './components/Button.jsx';
 import { useEffect, useState } from 'react';
 
 export default function CalendarConnectionPanel() {
@@ -43,12 +44,12 @@ export default function CalendarConnectionPanel() {
           <p className="profile-status">Connected to Google Calendar ({status.account}).</p>
           {status.lastSyncedAt && <p className="profile-status">Last synchronized: {new Date(status.lastSyncedAt).toLocaleString()}</p>}
           <div className="profile-section-actions">
-            <button className="admin-secondary-button" type="button" disabled={working} onClick={() => runAction(() => fetch('/api/calendar/sync', { method: 'POST', credentials: 'include' }))}>Sync now</button>
-            <button className="text-button" type="button" disabled={working} onClick={() => runAction(() => fetch('/api/calendar', { method: 'DELETE', credentials: 'include' }))}>Disconnect</button>
+            <Button type="button" disabled={working} onClick={() => runAction(() => fetch('/api/calendar/sync', { method: 'POST', credentials: 'include' }))}>Sync now</Button>
+            <Button variant="danger-outline" type="button" disabled={working} onClick={() => runAction(() => fetch('/api/calendar', { method: 'DELETE', credentials: 'include' }))}>Disconnect</Button>
           </div>
         </>
       ) : (
-        <button className="admin-secondary-button" type="button" onClick={() => { window.location.href = '/api/calendar/google/connect'; }}>Connect Google Calendar</button>
+        <Button type="button" onClick={() => { window.location.href = '/api/calendar/google/connect'; }}>Connect Google Calendar</Button>
       )}
     </section>
   );

@@ -1,3 +1,5 @@
+import Dropdown from '../components/Dropdown.jsx';
+import Button from '../components/Button.jsx';
 import useNavigationState from '../hooks/useNavigationState.js';
 import { useEffect, useState } from 'react';
 import LoadingState from '../components/LoadingState.jsx';
@@ -156,18 +158,17 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
       <section className="mandatory-removal-requests" aria-labelledby="mandatory-removal-detail-title">
         <div className="admin-panel-heading">
           <div>
-            <p className="eyebrow">COORDINATOR REVIEW</p>
             <h2 id="mandatory-removal-detail-title">Removal request details</h2>
           </div>
           <div className="advising-directory-actions">
-            <button className="text-button" type="button" disabled={decisionSaving} onClick={() => setSelectedRequestId('')}>Back to results</button>
-            <button className="text-button" type="button" disabled={detailsLoading} onClick={() => setDetailsRefresh((value) => value + 1)}>Refresh details</button>
+            <Button variant="quiet" type="button" disabled={decisionSaving} onClick={() => setSelectedRequestId('')}>Back to results</Button>
+            <Button variant="quiet" type="button" disabled={detailsLoading} onClick={() => setDetailsRefresh((value) => value + 1)}>Refresh details</Button>
           </div>
         </div>
         {detailsLoading && <LoadingState label="Loading removal request details" />}
         {detailsError && <div className="form-error" role="alert">
           <p>{detailsError}</p>
-          <button className="text-button" type="button" onClick={() => setDetailsRefresh((value) => value + 1)}>Try again</button>
+          <Button type="button" onClick={() => setDetailsRefresh((value) => value + 1)}>Try again</Button>
         </div>}
         {decisionError && <p className="form-error" role="alert">{decisionError}</p>}
         {decisionMessage && <p role="status">{decisionMessage}</p>}
@@ -197,12 +198,12 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
             />
           </label>
           <div className="mandatory-removal-decision-actions">
-            <button className="text-button" type="button" disabled={decisionSaving || responseNote.trim().length < 5} onClick={() => decideRequest('approve')}>
+            <Button variant="primary" type="button" disabled={decisionSaving || responseNote.trim().length < 5} onClick={() => decideRequest('approve')}>
               {decisionSaving ? 'Saving…' : 'Approve request'}
-            </button>
-            <button className="text-button" type="button" disabled={decisionSaving || responseNote.trim().length < 5} onClick={() => decideRequest('reject')}>
+            </Button>
+            <Button variant="danger-outline" type="button" disabled={decisionSaving || responseNote.trim().length < 5} onClick={() => decideRequest('reject')}>
               {decisionSaving ? 'Saving…' : 'Reject request'}
-            </button>
+            </Button>
           </div>
         </section>}
       </section>
@@ -213,10 +214,9 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
     <section className="mandatory-removal-requests" aria-labelledby="mandatory-removal-requests-title">
       <div className="admin-panel-heading">
         <div>
-          <p className="eyebrow">COORDINATOR REVIEW</p>
           <h2 id="mandatory-removal-requests-title">Mandatory-course removal requests</h2>
         </div>
-        <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
+        <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
       </div>
       <p className="workflow-dashboard-intro">Search by student ID, course code, Advisor name or Advisor GUC email. Filter by Advisor, status or inclusive submission-date range. Pending requests have not changed the student's mandatory courses.</p>
       <form className="mandatory-removal-search" onSubmit={(event) => {
@@ -234,16 +234,16 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
           />
         </label>
         <label htmlFor="mandatory-removal-advisor">Advisor
-          <select id="mandatory-removal-advisor" value={filterInputs.advisorId} onChange={(event) => setFilterInputs((current) => ({ ...current, advisorId: event.target.value }))}>
+          <Dropdown id="mandatory-removal-advisor" value={filterInputs.advisorId} onChange={(event) => setFilterInputs((current) => ({ ...current, advisorId: event.target.value }))}>
             <option value="">All Advisors</option>
             {advisors.map((advisor) => <option key={advisor.id} value={advisor.id}>{advisor.fullName}</option>)}
-          </select>
+          </Dropdown>
         </label>
         <label htmlFor="mandatory-removal-status">Status
-          <select id="mandatory-removal-status" value={filterInputs.status} onChange={(event) => setFilterInputs((current) => ({ ...current, status: event.target.value }))}>
+          <Dropdown id="mandatory-removal-status" value={filterInputs.status} onChange={(event) => setFilterInputs((current) => ({ ...current, status: event.target.value }))}>
             <option value="">All statuses</option>
             {REQUEST_STATUSES.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}
-          </select>
+          </Dropdown>
         </label>
         <label htmlFor="mandatory-removal-from">Submitted from (UTC)
           <input id="mandatory-removal-from" type="date" value={filterInputs.from} onChange={(event) => setFilterInputs((current) => ({ ...current, from: event.target.value }))} />
@@ -251,18 +251,18 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
         <label htmlFor="mandatory-removal-to">Submitted through (UTC)
           <input id="mandatory-removal-to" type="date" value={filterInputs.to} onChange={(event) => setFilterInputs((current) => ({ ...current, to: event.target.value }))} />
         </label>
-        <button className="text-button" type="submit" disabled={loading}>Apply</button>
-        {hasActiveFilters && <button className="text-button" type="button" disabled={loading} onClick={() => {
+        <Button variant="primary" type="submit" disabled={loading}>Apply</Button>
+        {hasActiveFilters && <Button variant="quiet" type="button" disabled={loading} onClick={() => {
           setSearchInput('');
           setSearch('');
           setFilterInputs(EMPTY_FILTERS);
           setFilters(EMPTY_FILTERS);
-        }}>Clear filters</button>}
+        }}>Clear filters</Button>}
       </form>
       {loading && <LoadingState label="Loading mandatory-course removal requests" />}
       {error && <div className="form-error" role="alert">
         <p>{error}</p>
-        <button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+        <Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div>}
       {!loading && !error && !requests.length && <p className="admin-empty">{hasActiveFilters ? 'No requests match your search and filters.' : 'No mandatory-course removal requests have been submitted.'}</p>}
       {!loading && !error && requests.length > 0 && <>
@@ -286,11 +286,11 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
               <td>{reasonLabel(request.reasonType)}</td>
               <td>{formatDate(request.submittedAt)}</td>
               <td><span className={statusClass(request.status)}>{statusLabel(request.status)}</span></td>
-              <td><button className="text-button" type="button" aria-label={`Open ${request.courseCode} request for ${request.studentName}`} onClick={() => {
+              <td><Button variant="quiet" type="button" aria-label={`Open ${request.courseCode} request for ${request.studentName}`} onClick={() => {
                 setRequestDetails(null);
                 setDetailsLoading(true);
                 setSelectedRequestId(request.id);
-              }}>Open details</button></td>
+              }}>Open details</Button></td>
             </tr>)}</tbody>
           </table>
         </div>

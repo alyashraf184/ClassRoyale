@@ -1,3 +1,5 @@
+import useNavigationState from '../hooks/useNavigationState.js';
+import Button from '../components/Button.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import LoadingState from '../components/LoadingState.jsx';
@@ -27,7 +29,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpen] = useNavigationState(false);
   const [form, setForm] = useState({
     term: '', major: 'CSEN', semester: '1', studyGroup: '', courses: [emptyCourse()],
   });
@@ -235,11 +237,10 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
     <div className="schedule-admin">
       <div className="admin-subheading">
         <div>
-          <p className="eyebrow">SCHEDULE TEMPLATES</p>
           <h2>Standard schedule groups</h2>
           <p>Create or update a published template, then assign normal students to it.</p>
         </div>
-        <button type="button" className="submit-button" onClick={startCreate}>New template</button>
+        <Button type="button" variant="primary" onClick={startCreate}>New template</Button>
       </div>
 
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -292,14 +293,14 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
                     {course[key] && <div>{slotLabel(offering, type, course[key])}</div>}
                   </div>;
                 })}
-                <button type="button" className="text-button" onClick={() => setForm((current) => ({ ...current, courses: current.courses.filter((_, i) => i !== index) }))}>Remove</button>
+                <Button type="button" variant="danger-outline" onClick={() => setForm((current) => ({ ...current, courses: current.courses.filter((_, i) => i !== index) }))}>Remove</Button>
               </div>
             );
           })}
           <div className="schedule-form-actions">
-            <button type="button" className="text-button" onClick={() => setForm((current) => ({ ...current, courses: [...current.courses, emptyCourse()] }))}>+ Add course</button>
-            <button type="submit" className="submit-button" disabled={saving}>{saving ? 'Saving…' : editing ? 'Update template' : 'Create template'}</button>
-            <button type="button" className="text-button" onClick={() => { setFormOpen(false); setEditing(null); setForm({ term: '', major: 'CSEN', semester: '1', studyGroup: '', courses: [emptyCourse()] }); }}>Cancel</button>
+            <Button type="button" variant="quiet" onClick={() => setForm((current) => ({ ...current, courses: [...current.courses, emptyCourse()] }))}>+ Add course</Button>
+            <Button type="submit" variant="primary" disabled={saving}>{saving ? 'Saving…' : editing ? 'Update template' : 'Create template'}</Button>
+            <Button type="button" variant="quiet" onClick={() => { setFormOpen(false); setEditing(null); setForm({ term: '', major: 'CSEN', semester: '1', studyGroup: '', courses: [emptyCourse()] }); }}>Cancel</Button>
           </div>
         </form>
       )}
@@ -317,8 +318,8 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
                 <td>{template.courses?.length || 0}</td>
                 <td>{template.isPublished ? 'Published' : 'Draft'}</td>
                 <td>
-                  <button type="button" onClick={() => startEdit(template)}>Edit</button>
-                  <button type="button" onClick={() => togglePublish(template)}>{template.isPublished ? 'Unpublish' : 'Publish'}</button>
+                  <Button type="button" onClick={() => startEdit(template)}>Edit</Button>
+                  <Button type="button" onClick={() => togglePublish(template)}>{template.isPublished ? 'Unpublish' : 'Publish'}</Button>
                 </td>
               </tr>
             ))}
@@ -329,7 +330,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
 
       <section className="student-assignment-section">
         <div className="admin-subheading">
-          <div><p className="eyebrow">STUDENT ASSIGNMENTS</p><h2>Assign normal students</h2></div>
+          <div><h2>Assign normal students</h2></div>
           <input className="schedule-search" placeholder="Search student…" value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} />
         </div>
         <div className="schedule-table-wrap">
@@ -352,7 +353,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
                         </option>
                       ))}
                     </Dropdown>
-                    <button type="button" onClick={() => assignStudent(student)}>Assign</button>
+                    <Button type="button" onClick={() => assignStudent(student)}>Assign</Button>
                   </td>
                 </tr>
               ))}

@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import { useState } from 'react';
 
 const COLUMNS = [
@@ -74,9 +75,9 @@ export default function CourseImport({ onCancel, onImported, onSessionExpired })
     <div className="admin-panel">
       <div className="admin-panel-heading">
         <h2>Import courses from CSV or Excel</h2>
-        <button className="text-button" type="button" onClick={onCancel}>
+        <Button variant="quiet" type="button" onClick={onCancel}>
           Cancel and go back to courses
-        </button>
+        </Button>
       </div>
 
       <p className="import-intro">
@@ -118,12 +119,12 @@ export default function CourseImport({ onCancel, onImported, onSessionExpired })
           <input id="course-csv" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={chooseFile} />
         </div>
         <div className="admin-form-actions">
-          <button className="submit-button" type="submit" disabled={isImporting}>
+          <Button variant="primary" type="submit" disabled={isImporting}>
             {isImporting ? 'Importing…' : 'Import courses'}
-          </button>
-          <button className="text-button" type="button" onClick={downloadTemplate}>
+          </Button>
+          <Button variant="quiet" type="button" onClick={downloadTemplate}>
             Download a CSV template
-          </button>
+          </Button>
         </div>
       </form>
 

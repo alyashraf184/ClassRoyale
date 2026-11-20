@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import { useEffect, useState } from 'react';
 import '../advising/advising.css';
 import './academic.css';
@@ -56,16 +57,15 @@ export default function StudentExitExamStatusPage({ onBack, onSessionExpired }) 
     <section className="advising-students-page academic-history-page" aria-labelledby="student-exit-exam-title">
       <div className="advising-directory-heading">
         <div>
-          <p className="eyebrow">EXIT-EXAM REQUESTS</p>
           <h1 id="student-exit-exam-title">My exit-exam requests</h1>
         </div>
         <div className="advising-directory-actions">
-          <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
-          {onBack && <button className="text-button" type="button" onClick={onBack}>Back</button>}
+          <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
+          {onBack && <Button variant="quiet" type="button" onClick={onBack}>Back</Button>}
         </div>
       </div>
       {loading ? <LoadingState label="Loading your exit-exam requests" /> : error ? <div role="alert" className="advising-directory-error">
-        <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+        <p>{error}</p><Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div> : requests.length ? (
         <div className="advising-directory-table-wrap" role="region" aria-label="Exit-exam requests" tabIndex={0}>
           <table className="advising-directory-table">

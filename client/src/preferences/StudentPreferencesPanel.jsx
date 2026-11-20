@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
@@ -73,8 +74,8 @@ export default function StudentPreferencesPanel({ studentId, initialTermId, onSe
           {student && <p className="advising-directory-intro">{[student.studentId || 'Student ID not provided', student.major || 'Major not provided'].join(' · ')}</p>}
         </div>
         <div className="advising-directory-actions">
-          <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
-          {onBack && <button className="text-button" type="button" onClick={onBack}>{backLabel}</button>}
+          <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
+          {onBack && <Button variant="quiet" type="button" onClick={onBack}>{backLabel}</Button>}
         </div>
       </div>
       <p className="preferences-notice">Satisfy these preferences only when feasible. Mandatory courses, prerequisites, published offerings, capacity, timetable-clash rules, credit-hour limits and approved extra-hour rules always take priority.</p>
@@ -85,7 +86,7 @@ export default function StudentPreferencesPanel({ studentId, initialTermId, onSe
         </Dropdown>
       </div>}
       {loading ? <LoadingState label="Loading scheduling preferences" /> : error ? <div role="alert" className="advising-directory-error">
-        <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+        <p>{error}</p><Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div> : !detail ? <p>No term is available yet. You can still create this student's schedule.</p> : <>
         <section className="advising-detail-section" aria-labelledby="staff-preferences-term-heading">
           <h2 id="staff-preferences-term-heading">{detail.term.name}</h2>

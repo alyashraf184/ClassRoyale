@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import { useEffect, useState } from 'react';
 import useNavigationState from '../hooks/useNavigationState.js';
 import '../advising/advising.css';
@@ -82,15 +83,14 @@ export default function MyGraduationPlansPage({ onSessionExpired, onBack, backLa
       <section className="mandatory-removal-requests" aria-labelledby="my-graduation-plan-detail-title">
         <div className="admin-panel-heading">
           <div>
-            <p className="eyebrow">MY GRADUATION PLANS</p>
             <h2 id="my-graduation-plan-detail-title">Submitted plan details</h2>
           </div>
-          <button className="text-button" type="button" onClick={() => setSelectedId('')}>Back to results</button>
+          <Button variant="quiet" type="button" onClick={() => setSelectedId('')}>Back to results</Button>
         </div>
         {detailLoading && <LoadingState label="Loading plan details" />}
         {detailError && <div className="form-error" role="alert">
           <p>{detailError}</p>
-          <button className="text-button" type="button" onClick={() => setSelectedId(selectedId)}>Try again</button>
+          <Button type="button" onClick={() => setSelectedId(selectedId)}>Try again</Button>
         </div>}
         {detail && <GraduationPlanDetail plan={detail} />}
       </section>
@@ -101,12 +101,11 @@ export default function MyGraduationPlansPage({ onSessionExpired, onBack, backLa
     <section className="advising-students-page academic-history-page" aria-labelledby="my-graduation-plans-title">
       <div className="advising-directory-heading">
         <div>
-          <p className="eyebrow">MY GRADUATION PLANS</p>
           <h1 id="my-graduation-plans-title">Submitted graduation plans</h1>
         </div>
         <div className="advising-directory-actions">
-          <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
-          {onBack && <button className="text-button" type="button" onClick={onBack}>{backLabel}</button>}
+          <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
+          {onBack && <Button variant="quiet" type="button" onClick={onBack}>{backLabel}</Button>}
         </div>
       </div>
       <p className="mandatory-rule">
@@ -114,7 +113,7 @@ export default function MyGraduationPlansPage({ onSessionExpired, onBack, backLa
         build, edit or submit a draft.
       </p>
       {loading ? <LoadingState label="Loading your graduation plans" /> : error ? <div role="alert" className="advising-directory-error">
-        <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+        <p>{error}</p><Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div> : plans.length ? (
         <div className="admin-table-wrap">
           <table className="admin-table workflow-dashboard-table">
@@ -130,7 +129,7 @@ export default function MyGraduationPlansPage({ onSessionExpired, onBack, backLa
                 <th scope="row">{plan.student.fullName}<span className="student-directory-subtext">{plan.student.studentId || 'Student ID not provided'}</span></th>
                 <td>{formatDate(plan.submittedAt)}</td>
                 <td><span className={statusClass(plan.status)}>{statusLabel(plan.status)}</span></td>
-                <td><button className="text-button" type="button" onClick={() => setSelectedId(plan.id)}>Open details</button></td>
+                <td><Button variant="quiet" type="button" onClick={() => setSelectedId(plan.id)}>Open details</Button></td>
               </tr>
             ))}</tbody>
           </table>

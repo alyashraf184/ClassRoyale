@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
@@ -182,18 +183,17 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
     <section className="advising-students-page scheduling-preferences-page" aria-labelledby="scheduling-preferences-title">
       <div className="advising-directory-heading">
         <div>
-          <p className="eyebrow">ADVISING</p>
           <h1 id="scheduling-preferences-title" tabIndex={-1} ref={heading}>Scheduling preferences</h1>
         </div>
         <div className="advising-directory-actions">
-          <button className="text-button" type="button" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
-          <button className="text-button" type="button" disabled={saving} onClick={onBack}>Back to overview</button>
+          <Button variant="quiet" type="button" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
+          <Button variant="quiet" type="button" disabled={saving} onClick={onBack}>Back to overview</Button>
         </div>
       </div>
       <p className="preferences-notice">Preferences help your advisor but are not guaranteed. They cannot override mandatory courses, prerequisites, published offerings, capacity, timetable-clash rules, credit-hour limits or approved extra-hour rules.</p>
       {terms.length > 0 && <p className="preferences-current-term"><span>Currently enrolled term</span><strong>{terms[0].name}</strong></p>}
       {loading ? <LoadingState label="Loading scheduling preferences" /> : error ? <div role="alert" className="advising-directory-error">
-        <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+        <p>{error}</p><Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div> : !detail ? <p>No current or upcoming term is available for scheduling preferences yet.</p> : <form onSubmit={save} noValidate>
         <p className={`preferences-deadline ${isOpen ? 'is-open' : 'is-closed'}`} role="status">
           {isOpen ? `Open until ${deadlineLabel(detail.term.advisingDeadline)}, 23:59 (Cairo time)` : 'The advising deadline has passed — view only'}
@@ -212,9 +212,9 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
                 {fieldErrors[`items.${index}`] && <span className="advising-directory-error" role="alert">{fieldErrors[`items.${index}`]}</span>}
               </div>
               {isOpen && <div className="preferences-item-actions">
-                <button className="advising-detail-button" type="button" disabled={index === 0 || saving} aria-label={`Move “${summary(item)}” up to priority ${index}`} onClick={() => move(index, -1)}>Move up</button>
-                <button className="advising-detail-button" type="button" disabled={index === items.length - 1 || saving} aria-label={`Move “${summary(item)}” down to priority ${index + 2}`} onClick={() => move(index, 1)}>Move down</button>
-                <button className="advising-detail-button" type="button" disabled={saving} aria-label={`Remove “${summary(item)}”`} onClick={() => { changeItems((current) => current.filter((entry) => entry.key !== item.key)); setMoved(`${summary(item)} removed.`); }}>Remove</button>
+                <Button compact type="button" disabled={index === 0 || saving} aria-label={`Move “${summary(item)}” up to priority ${index}`} onClick={() => move(index, -1)}>Move up</Button>
+                <Button compact type="button" disabled={index === items.length - 1 || saving} aria-label={`Move “${summary(item)}” down to priority ${index + 2}`} onClick={() => move(index, 1)}>Move down</Button>
+                <Button variant="danger-outline" compact type="button" disabled={saving} aria-label={`Remove “${summary(item)}”`} onClick={() => { changeItems((current) => current.filter((entry) => entry.key !== item.key)); setMoved(`${summary(item)} removed.`); }}>Remove</Button>
               </div>}
             </li>)}
           </ol>}
@@ -267,7 +267,7 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
                 </Dropdown>
               </div>
             </>}
-            <button className="advising-search-button" type="button" disabled={!draftReady || items.length >= MAX_ITEMS || saving} onClick={addPreference}>Add preference</button>
+            <Button variant="primary" type="button" disabled={!draftReady || items.length >= MAX_ITEMS || saving} onClick={addPreference}>Add preference</Button>
           </div>
           {TIME_TYPES.includes(draft.type) && draft.startTime && draft.endTime && draft.startTime >= draft.endTime && <p className="advising-directory-error" role="alert">The start time must be before the end time.</p>}
           {items.length >= MAX_ITEMS && <p className="advising-filter-note">You have reached the limit of {MAX_ITEMS} preferences.</p>}
@@ -286,10 +286,10 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
         </section>
 
         <div className="preferences-save">
-          {isOpen && <button className="advising-search-button" type="submit" disabled={saving || conflict}>{saving ? 'Saving…' : 'Save preferences'}</button>}
+          {isOpen && <Button variant="primary" type="submit" disabled={saving || conflict}>{saving ? 'Saving…' : 'Save preferences'}</Button>}
           {saveError && <div role="alert" className="advising-directory-error">
             <p>{saveError}</p>
-            {conflict && <button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Reload preferences</button>}
+            {conflict && <Button variant="quiet" type="button" onClick={() => setRefresh((value) => value + 1)}>Reload preferences</Button>}
           </div>}
           {message && <p className="admin-notice" role="status">{message}</p>}
           <p className="advising-filter-note">{updatedAt ? `Last updated: ${new Date(updatedAt).toLocaleString()}` : 'Not saved yet.'}</p>

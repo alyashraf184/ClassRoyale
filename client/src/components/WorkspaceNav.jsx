@@ -1,0 +1,71 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeftRight, BookOpen, CalendarDays, ClipboardList, CreditCard, FileClock,
+  GraduationCap, History, Inbox, LayoutDashboard, Menu, Settings, Users, X,
+} from 'lucide-react';
+
+const overview = ['home', 'Overview', LayoutDashboard];
+const schedule = ['schedule', 'My schedule', CalendarDays];
+const extraHours = ['request-extra-hours', 'Request extra hours', FileClock];
+const staffChanges = ['staff-slot-changes', 'Slot-change requests', ClipboardList];
+
+const workspaces = {
+  normal_student: [
+    ['Schedule', [overview, schedule, ['swap-destinations', 'Swap groups', Users], ['swap-requests', 'Swap requests', ArrowLeftRight]]],
+  ],
+  advising_student: [
+    ['Schedule', [overview, schedule, ['scheduling-preferences', 'Scheduling preferences', ClipboardList], ['slot-changes', 'Slot-change requests', ArrowLeftRight]]],
+    ['Academic record', [['academic-history', 'Academic history', History], ['graduation-plan', 'Graduation plan', GraduationCap], ['exit-exam-status', 'Exit-exam requests', FileClock]]],
+    ['Finance', [['wallet', 'My wallet', CreditCard], ['student-extra-hours', 'Extra-hours payments', FileClock]]],
+  ],
+  teaching_assistant: [['Teaching', [overview]]],
+  advisor: [
+    ['Advising', [overview, ['advising-students', 'Student directory', Users], ['my-graduation-plans', 'Graduation plans', GraduationCap]]],
+    ['Requests', [staffChanges, extraHours]],
+  ],
+  coordinator: [
+    ['Coordination', [overview, ['admin', 'Operations', Settings]]],
+    ['Requests', [staffChanges, extraHours, ['extra-hours-approvals', 'Extra-hours approvals', Inbox]]],
+  ],
+  administrator: [
+    ['Administration', [overview, ['admin', 'System management', Settings]]],
+  ],
+};
+
+export default function WorkspaceNav({ role, view, onNavigate, onProfile }) {
+  const [expanded, setExpanded] = useState(false);
+  const toggle = useRef(null);
+  useEffect(() => setExpanded(false), [view, role]);
+
+  function go(destination) {
+    setExpanded(false);
+    if (destination === 'profile') onProfile();
+    else onNavigate(destination);
+  }
+
+  function item([id, label, Icon]) {
+    return <button key={id} type="button" className="nav-item" onClick={() => go(id)}
+      aria-current={view === id ? 'page' : undefined}>
+      <Icon size={17} strokeWidth={1.7} aria-hidden="true" />{label}
+    </button>;
+  }
+
+  return <aside className="workspace-nav" onKeyDown={(event) => {
+    if (expanded && event.key === 'Escape') {
+      setExpanded(false);
+      toggle.current?.focus();
+    }
+  }}>
+    <button type="button" ref={toggle} className="workspace-toggle" aria-expanded={expanded}
+      aria-controls="workspace-links" onClick={() => setExpanded(!expanded)}>
+      {expanded ? <X size={18} /> : <Menu size={18} />} Workspace menu
+    </button>
+    <nav id="workspace-links" className={expanded ? 'is-open' : ''} aria-label="Primary navigation">
+      {(workspaces[role] || []).map(([label, items]) => <div className="nav-group" key={label}>
+        <h2>{label}</h2>
+        {items.map(item)}
+      </div>)}
+      <div className="nav-account">{item(['profile', 'My profile', BookOpen])}</div>
+    </nav>
+  </aside>;
+}

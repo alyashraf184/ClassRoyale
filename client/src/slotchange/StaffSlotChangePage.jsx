@@ -1,3 +1,6 @@
+import useNavigationState from '../hooks/useNavigationState.js';
+import Dropdown from '../components/Dropdown.jsx';
+import Button from '../components/Button.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import '../swaps/swaps.css';
 import { meetingsFor } from '../swaps/ScheduleGrid.jsx';
@@ -16,7 +19,7 @@ const emptyFilters = { search: '', status: '', course: '', advisor: '', submitte
 export default function StaffSlotChangePage({ onBack, onSessionExpired, role }) {
   const [filters, setFilters] = useState(emptyFilters), [applied, setApplied] = useState(emptyFilters), [options, setOptions] = useState(null);
   const [data, setData] = useState(null), [page, setPage] = useState(1), [error, setError] = useState(''), [loading, setLoading] = useState(true);
-  const [detail, setDetail] = useState(null), [compare, setCompare] = useState(null);
+  const [detail, setDetail] = useNavigationState(null), [compare, setCompare] = useState(null);
 
   useEffect(() => { call('/api/slot-change-requests/filter-options', onSessionExpired).then(setOptions).catch((failure) => setError(failure.message)); }, [onSessionExpired]);
   const load = useCallback(async () => {
@@ -40,27 +43,27 @@ export default function StaffSlotChangePage({ onBack, onSessionExpired, role }) 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
 
   return <section className="student-schedule-page">
-    <div className="page-heading-row"><h1>Slot-change requests</h1><button type="button" onClick={onBack}>Back to overview</button></div>
+    <div className="page-heading-row"><h1>Slot-change requests</h1><Button variant="quiet" type="button" onClick={onBack}>Back to overview</Button></div>
     <p>{role === 'coordinator' ? 'All advising students.' : 'Your assigned advising students.'}</p>
     <form className="sc-filters" onSubmit={(event) => { event.preventDefault(); setPage(1); setApplied(filters); }}>
       <label>Search student name, ID or course <input value={filters.search} maxLength={200} onChange={set('search')} /></label>
-      <label>Status <select value={filters.status} onChange={set('status')}><option value="">All</option>{(options?.statuses ?? []).map((status) => <option key={status} value={status}>{status}</option>)}</select></label>
-      <label>Course <select value={filters.course} onChange={set('course')}><option value="">All</option>{(options?.courses ?? []).map((code) => <option key={code} value={code}>{code}</option>)}</select></label>
-      <label>Advisor <select value={filters.advisor} onChange={set('advisor')}><option value="">All</option><option value="unassigned">Unassigned</option>{(options?.advisors ?? []).map((advisor) => <option key={String(advisor.id)} value={String(advisor.id)}>{advisor.fullName}</option>)}</select></label>
+      <label>Status <Dropdown value={filters.status} onChange={set('status')}><option value="">All</option>{(options?.statuses ?? []).map((status) => <option key={status} value={status}>{status}</option>)}</Dropdown></label>
+      <label>Course <Dropdown value={filters.course} onChange={set('course')}><option value="">All</option>{(options?.courses ?? []).map((code) => <option key={code} value={code}>{code}</option>)}</Dropdown></label>
+      <label>Advisor <Dropdown value={filters.advisor} onChange={set('advisor')}><option value="">All</option><option value="unassigned">Unassigned</option>{(options?.advisors ?? []).map((advisor) => <option key={String(advisor.id)} value={String(advisor.id)}>{advisor.fullName}</option>)}</Dropdown></label>
       <label>Submitted from <input type="date" value={filters.submittedFrom} onChange={set('submittedFrom')} /></label>
       <label>Submitted to <input type="date" value={filters.submittedTo} onChange={set('submittedTo')} /></label>
-      <div className="swap-actions"><button type="submit">Apply</button><button type="button" onClick={() => { setFilters(emptyFilters); setApplied(emptyFilters); setPage(1); }}>Clear</button></div>
+      <div className="swap-actions"><Button variant="primary" type="submit">Apply</Button><Button type="button" onClick={() => { setFilters(emptyFilters); setApplied(emptyFilters); setPage(1); }}>Clear</Button></div>
     </form>
     {error && <p role="alert">{error}</p>}
     {loading ? <p className="page-loading-state" role="status">Loading requests…</p> : !data?.requests.length ? <p role="status">No slot-change requests match.</p> : <div className="sc-table-wrap"><table className="sc-table">
       <thead><tr><th>Student</th><th>Course</th><th>Component</th><th>Current slot</th><th>Status</th><th>Submitted</th><th /></tr></thead>
       <tbody>{data.requests.map((request) => <tr key={String(request.id)}>
         <td>{request.student.fullName}<br />{request.student.studentId}</td><td>{request.courseCode}</td><td>{request.componentType}</td><td>{slotText(request.currentSlot)}</td>
-        <td>{request.status}</td><td>{new Date(request.submittedAt).toLocaleDateString()}</td><td><button type="button" onClick={() => open(request)}>View</button></td></tr>)}</tbody></table></div>}
-    {data && data.total > data.limit && <div className="swap-actions"><button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page} of {pages}</span><button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button></div>}
+        <td>{request.status}</td><td>{new Date(request.submittedAt).toLocaleDateString()}</td><td><Button type="button" onClick={() => open(request)}>View</Button></td></tr>)}</tbody></table></div>}
+    {data && data.total > data.limit && <div className="swap-actions"><Button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button><span>Page {page} of {pages}</span><Button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</Button></div>}
 
     {detail && <article className="swap-card">
-      <header><h2>{detail.request.student.fullName} — {detail.request.courseCode} {detail.request.componentType}</h2><button type="button" onClick={() => { setDetail(null); setCompare(null); }}>Close</button></header>
+      <header><h2>{detail.request.student.fullName} — {detail.request.courseCode} {detail.request.componentType}</h2><Button type="button" onClick={() => { setDetail(null); setCompare(null); }}>Close</Button></header>
       <p>Student ID {detail.request.student.studentId} · {detail.request.student.major} · Semester {detail.request.student.currentSemester} · Advisor: {detail.request.advisor?.fullName ?? 'Unassigned'}</p>
       <p>Status: {detail.request.status} · Submitted {new Date(detail.request.submittedAt).toLocaleString()}</p>
       <p>Current slot: {slotText(detail.request.currentSlot)}</p>

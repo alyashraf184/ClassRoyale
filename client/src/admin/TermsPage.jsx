@@ -1,3 +1,5 @@
+import useNavigationState from '../hooks/useNavigationState.js';
+import Button from '../components/Button.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
 import LoadingState from '../components/LoadingState.jsx';
@@ -31,7 +33,7 @@ export default function TermsPage({ onSessionExpired }) {
   const [terms, setTerms] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [isCreating, setIsCreating] = useState(false);
+  const [isCreating, setIsCreating] = useNavigationState(false);
   const [editingTerm, setEditingTerm] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -111,9 +113,9 @@ export default function TermsPage({ onSessionExpired }) {
       <div className="admin-panel">
         <div className="admin-panel-heading">
           <h2>{editingTerm ? `Edit ${editingTerm.name}` : 'New academic term'}</h2>
-          <button className="text-button" type="button" onClick={() => setIsCreating(false)}>
+          <Button variant="quiet" type="button" onClick={() => setIsCreating(false)}>
             Cancel and go back to terms
-          </button>
+          </Button>
         </div>
         <form className="admin-form" onSubmit={handleSubmit} noValidate>
           {formError && <p className="form-error" role="alert">{formError}</p>}
@@ -151,12 +153,12 @@ export default function TermsPage({ onSessionExpired }) {
             ))}
           </div>
           <div className="admin-form-actions">
-            <button className="submit-button" type="submit" disabled={isSaving}>
+            <Button variant="primary" type="submit" disabled={isSaving}>
               {isSaving
                 ? (editingTerm ? 'Saving…' : 'Creating…')
                 : (editingTerm ? 'Save changes' : 'Create term')}
-            </button>
-            <button className="text-button" type="button" onClick={() => setIsCreating(false)}>Cancel</button>
+            </Button>
+            <Button variant="quiet" type="button" onClick={() => setIsCreating(false)}>Cancel</Button>
           </div>
         </form>
       </div>
@@ -167,12 +169,12 @@ export default function TermsPage({ onSessionExpired }) {
     <div className="admin-panel">
       <div className="admin-panel-heading">
         <h2>Academic terms</h2>
-        <button className="submit-button admin-add-button" type="button" onClick={() => openForm()}>New term</button>
+        <Button variant="primary" type="button" onClick={() => openForm()}>New term</Button>
       </div>
       {notice && <p className="admin-notice" role="status">{notice}</p>}
       {loadError && (
         <p className="form-error" role="alert">
-          {loadError} <button className="text-button" type="button" onClick={loadTerms}>Try again</button>
+          {loadError} <Button type="button" onClick={loadTerms}>Try again</Button>
         </p>
       )}
       {isLoading ? (
@@ -193,10 +195,10 @@ export default function TermsPage({ onSessionExpired }) {
                   <th scope="row">{term.name}</th>
                   {DATE_FIELDS.map(([field]) => <td key={field}>{formatDay(term[field])}</td>)}
                   <td>
-                    <button className="table-action" type="button" onClick={() => openForm(term)}
+                    <Button compact type="button" onClick={() => openForm(term)}
                       aria-label={`Edit ${term.name}`}>
                       Edit
-                    </button>
+                    </Button>
                   </td>
                 </tr>
               ))}

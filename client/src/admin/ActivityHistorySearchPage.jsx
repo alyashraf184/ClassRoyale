@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import { useEffect, useState } from 'react';
 import Dropdown from '../components/Dropdown.jsx';
 import LoadingState from '../components/LoadingState.jsx';
@@ -127,18 +128,16 @@ export default function ActivityHistorySearchPage({ onSessionExpired }) {
     <section className="mandatory-removal-requests" aria-labelledby="activity-history-search-title">
       <div className="admin-panel-heading">
         <div>
-          <p className="eyebrow">SCHEDULE HISTORY</p>
           <h2 id="activity-history-search-title">Activity History Search</h2>
         </div>
         <div className="advising-directory-actions">
-          <button
-            className="text-button"
+          <Button
             type="button"
             disabled={exporting || loading || !!error || pagination.total === 0}
             title={search.q ? `Export all ${pagination.total} entries matching “${search.q}”` : `Export all ${pagination.total} entries`}
             onClick={exportHistory}
-          >{exporting ? 'Exporting…' : 'Export CSV'}</button>
-          <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
+          >{exporting ? 'Exporting…' : 'Export CSV'}</Button>
+          <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
         </div>
       </div>
       <p className="workflow-dashboard-intro">Schedule processing and reopening activity for advising students, newest first.</p>
@@ -161,18 +160,18 @@ export default function ActivityHistorySearchPage({ onSessionExpired }) {
             {SEARCH_FIELDS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </Dropdown>
         </label>
-        {(searchText || searchField !== 'any') && <button className="text-button" type="button" onClick={clearSearch}>Clear search</button>}
+        {(searchText || searchField !== 'any') && <Button variant="quiet" type="button" onClick={clearSearch}>Clear search</Button>}
       </form>
 
       {loading && <LoadingState label="Loading schedule activity history" />}
       {error && <div className="form-error" role="alert">
         <p>{error}</p>
-        <button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+        <Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div>}
       {!loading && !error && !history.length && (search.q ? <div className="admin-empty" role="status">
         <p>No schedule activity matches “{search.q}”{search.field !== 'any' && ` in ${fieldLabel.toLowerCase()}`}.</p>
         {search.field !== 'staffName' && <p>Student IDs must match exactly; staff emails match from the start of the address.</p>}
-        <button className="text-button" type="button" onClick={clearSearch}>Clear search</button>
+        <Button variant="quiet" type="button" onClick={clearSearch}>Clear search</Button>
       </div> : <p className="admin-empty">No schedule activity has been recorded yet.</p>)}
       {!loading && !error && history.length > 0 && <>
         <p className="mandatory-totals" role="status">
@@ -204,9 +203,9 @@ export default function ActivityHistorySearchPage({ onSessionExpired }) {
           </table>
         </div>
         {pagination.totalPages > 1 && <nav className="advising-directory-actions" aria-label="Activity history pages">
-          <button className="text-button" type="button" disabled={loading || pagination.page <= 1} onClick={() => setPage((value) => value - 1)}>Previous page</button>
+          <Button variant="quiet" type="button" disabled={loading || pagination.page <= 1} onClick={() => setPage((value) => value - 1)}>Previous page</Button>
           <span>Page {pagination.page} of {pagination.totalPages}</span>
-          <button className="text-button" type="button" disabled={loading || pagination.page >= pagination.totalPages} onClick={() => setPage((value) => value + 1)}>Next page</button>
+          <Button variant="quiet" type="button" disabled={loading || pagination.page >= pagination.totalPages} onClick={() => setPage((value) => value + 1)}>Next page</Button>
         </nav>}
       </>}
     </section>

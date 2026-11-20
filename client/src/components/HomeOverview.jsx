@@ -1,0 +1,36 @@
+import { ArrowRight, Bell } from 'lucide-react';
+import PlannerArtwork from './PlannerArtwork.jsx';
+
+const schedule = ['schedule', 'My schedule', 'View your timetable, rooms and course groups.'];
+const destinations = {
+  normal_student: [schedule, ['swap-destinations', 'Swap groups', 'Find available destination groups.'], ['swap-requests', 'Swap requests', 'Follow your current requests.']],
+  advising_student: [schedule, ['scheduling-preferences', 'Scheduling preferences', 'Rank your courses and preferred slots.'], ['academic-history', 'Academic history', 'Review courses, grades and transcripts.']],
+  teaching_assistant: [['profile', 'My profile', 'View your teaching account and university contact details.']],
+  advisor: [['advising-students', 'Student directory', 'Open an advising record or review a draft schedule.'], ['my-graduation-plans', 'Graduation plans', 'Review the plans you advise.'], ['staff-slot-changes', 'Slot-change requests', 'Review requested timetable changes.']],
+  coordinator: [['admin', 'Operations', 'Manage student records, academic plans and requests.'], ['extra-hours-approvals', 'Extra-hours approvals', 'Review requests awaiting a decision.'], ['staff-slot-changes', 'Slot-change requests', 'Review requested timetable changes.']],
+  administrator: [['admin', 'System management', 'Manage student records, academic terms and the course catalogue.'], ['profile', 'My profile', 'View your account and contact details.']],
+};
+
+export default function HomeOverview({ user, unreadCount, onNavigate, onNotifications, onProfile }) {
+  const [primary, ...secondary] = destinations[user.role] || destinations.teaching_assistant;
+  const date = new Date();
+  return <section className="overview" aria-labelledby="overview-title">
+    <header className="overview-heading">
+      <h1 id="overview-title">Hello, {user.fullName?.trim().split(/\s+/)[0] || 'there'}.</h1>
+      <time dateTime={date.toLocaleDateString('en-CA')}>{date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</time>
+    </header>
+    <button type="button" className="overview-feature" onClick={() => primary[0] === 'profile' ? onProfile() : onNavigate(primary[0])}>
+      <span className="feature-copy"><strong>{primary[1]}</strong><span>{primary[2]}</span><ArrowRight size={26} aria-hidden="true" /></span>
+      <PlannerArtwork />
+    </button>
+    <div className="overview-links">
+      {secondary.map(([id, name, description]) => <button key={id} type="button" className="overview-link"
+        onClick={() => id === 'profile' ? onProfile() : onNavigate(id)}>
+        <span><strong>{name}</strong><small>{description}</small></span><ArrowRight size={19} aria-hidden="true" />
+      </button>)}
+      <button className="overview-link notification-link" type="button" onClick={onNotifications}>
+        <span><strong>Notifications</strong><small>{unreadCount ? `${unreadCount} unread` : 'View your notification history.'}</small></span><Bell size={18} aria-hidden="true" />
+      </button>
+    </div>
+  </section>;
+}

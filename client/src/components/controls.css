@@ -1,0 +1,112 @@
+/* One action hierarchy throughout the workspace. */
+button.action {
+  --face: var(--surface);
+  --edge: #b7aeb5;
+  --label: var(--accent);
+  --hover: var(--surface-selected);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 42px;
+  padding: .58rem .98rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-control);
+  background-color: var(--face);
+  color: var(--label);
+  font: 600 .875rem/1.35 var(--font-ui);
+  text-align: center;
+  cursor: pointer;
+}
+.action[data-variant='primary'] {
+  --face: var(--accent);
+  --edge: var(--accent);
+  --label: #fff;
+  --hover: var(--accent-hover);
+}
+.action[data-variant='danger'] {
+  --face: var(--negative);
+  --edge: var(--negative);
+  --label: white;
+  --hover: #782b23;
+}
+.action[data-variant='danger-outline'] {
+  --edge: #c99c96;
+  --label: var(--negative);
+  --hover: #faeae7;
+}
+.action[data-variant='quiet'] {
+  --face: transparent;
+  --edge: transparent;
+  min-height: 36px;
+  padding: .32rem .4rem;
+  text-decoration: underline;
+  text-decoration-color: #beacba;
+  text-underline-offset: .21em;
+}
+.action[data-compact] {
+  min-height: 34px;
+  padding: .32rem .66rem;
+  font-size: .8125rem;
+}
+button.action:hover:enabled, button.action[aria-expanded='true'] {
+  background-color: var(--hover);
+  border-color: var(--label);
+}
+button.action:is([data-variant='primary'], [data-variant='danger']):hover:enabled { border-color: var(--hover); }
+button.action[data-variant='quiet']:hover:enabled { border-color: transparent; text-decoration-color: currentColor; }
+.login-form .action { width: 100%; min-height: 48px; margin-top: 12px; }
+.login-form .action svg { margin-left: auto; }
+.login-form .action:has(svg) { justify-content: space-between; }
+.login-panel > .action { margin-top: 12px; }
+.student-directory-actions-cell .action { width: 100%; }
+.student-directory-actions-cell .action + .action { margin-top: 5px; }
+.offering-group-card > .action { justify-self: end; }
+.action.offering-course-link { padding-inline: 0; }
+.page-shell :is(button, input, select, textarea):disabled { opacity: .56; cursor: not-allowed; }
+.action[aria-busy='true'] { cursor: wait; }
+
+.page-shell :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea),
+.ui-dropdown .ui-dropdown-trigger {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #aaa2a9;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 .9375rem/1.4 var(--font-ui);
+}
+.page-shell textarea { resize: vertical; }
+.page-shell input::placeholder, .page-shell textarea::placeholder { color: #726d74; }
+.password-field { position: relative; min-width: 0; }
+.page-shell .password-field input { width: 100%; padding-right: 88px; }
+.password-visibility {
+  position: absolute; inset: 4px 4px 4px auto; display: inline-flex; align-items: center; gap: 6px;
+  padding: 0 10px; border: 0; border-radius: 3px; background: transparent;
+  color: var(--muted); font: 600 .8125rem var(--font-ui); cursor: pointer;
+}
+.password-visibility:hover { color: var(--accent); background: var(--surface-soft); }
+.page-shell :is(button, a, summary, input, textarea, select):focus-visible, .ui-dropdown-menu:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.page-shell input:is([type='checkbox'], [type='radio']) { accent-color: var(--accent); }
+@media (pointer: coarse) {
+  button.action, .action[data-compact], .action[data-variant='quiet'] { min-height: 44px; }
+}
+
+.decision-dialog {
+  width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 48px); overflow: auto;
+  margin: auto; padding: clamp(22px, 4vw, 32px); border: 1px solid var(--line);
+  border-radius: 12px; color: var(--ink); background: var(--surface); box-shadow: 0 18px 70px #251c2738;
+}
+.decision-dialog::backdrop { background: #29222c69; }
+.decision-dialog h2 { margin: 0; font: 400 clamp(26px, 4vw, 34px)/1.1 var(--font-display); letter-spacing: -.03em; }
+.decision-dialog p { margin: 14px 0 0; max-width: 44ch; font-size: .94rem; line-height: 1.55; color: var(--muted); }
+.decision-dialog label { display: grid; gap: 7px; margin-top: 18px; font-size: .875rem; font-weight: 600; }
+.decision-dialog textarea { width: 100%; }
+.decision-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 24px; }

@@ -1,3 +1,5 @@
+import useNavigationState from '../hooks/useNavigationState.js';
+import Button from '../components/Button.jsx';
 import { useEffect, useState } from 'react';
 import LoadingState from '../components/LoadingState.jsx';
 
@@ -8,8 +10,8 @@ export default function AdvisorsPage({ onSessionExpired }) {
   const [advisors, setAdvisors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState('');
-  const [isAdding, setIsAdding] = useState(false);
-  const [isRemoving, setIsRemoving] = useState(false);
+  const [isAdding, setIsAdding] = useNavigationState(false);
+  const [isRemoving, setIsRemoving] = useNavigationState(false);
   const [email, setEmail] = useState('');
   const [lookup, setLookup] = useState(null);
   const [lookupState, setLookupState] = useState('idle');
@@ -163,17 +165,17 @@ export default function AdvisorsPage({ onSessionExpired }) {
       <div className="admin-panel-heading">
         <h2>{isAdding ? 'Add an advisor' : isRemoving ? 'Remove an advisor' : 'Advisors'}</h2>
         {isManaging ? (
-          <button className="text-button" type="button" disabled={saving}
+          <Button variant="quiet" type="button" disabled={saving}
             onClick={closeForm}>
             Cancel and go back to advisors
-          </button>
+          </Button>
         ) : (
           <div className="admin-heading-actions">
-          <button className="danger-outline-button advisor-remove-button" type="button" onClick={() => openRemove()}>Remove by email</button>
-          <button className="submit-button admin-add-button" type="button"
+          <Button variant="danger-outline" type="button" onClick={() => openRemove()}>Remove by email</Button>
+          <Button variant="primary" type="button"
             onClick={() => { changeEmail(''); setNotice(''); setIsAdding(true); }}>
             Add advisor
-          </button>
+          </Button>
           </div>
         )}
       </div>
@@ -192,9 +194,9 @@ export default function AdvisorsPage({ onSessionExpired }) {
             {email && !validEmail(normalizedEmail) && <p className="field-error">Enter a valid email ending in @guc.edu.eg.</p>}
             {validEmail(normalizedEmail) && ['idle', 'loading'].includes(lookupState) && <p className="admin-empty">Looking up advisor…</p>}
             {lookupError && <p className="field-error">{lookupError}{' '}
-              <button className="text-button" type="button" onClick={() => {
+              <Button type="button" onClick={() => {
                 setLookupError(''); setLookupState('idle'); setLookupAttempt((current) => current + 1);
-              }}>Try again</button>
+              }}>Try again</Button>
             </p>}
             {currentAdvisor && <>
               <dl className="detail-grid">
@@ -214,17 +216,17 @@ export default function AdvisorsPage({ onSessionExpired }) {
           </div>
           {formError && <p className="form-error" role="alert">{formError}</p>}
           <div className="admin-form-actions">
-            <button className={isRemoving ? 'danger-button advisor-remove-button' : 'submit-button'} type="submit" disabled={!(isRemoving ? canRemove : canAdd)}>
+            <Button variant={isRemoving ? 'danger' : 'primary'} type="submit" disabled={!(isRemoving ? canRemove : canAdd)}>
               {saving ? (isRemoving ? 'Removing…' : 'Adding…') : (isRemoving ? 'Confirm removal' : currentAdvisor?.isTeachingAssistant ? 'Promote TA and add as advisor' : currentAdvisor && !currentAdvisor.isActive ? 'Reactivate and restore advisor' : 'Add to advising system')}
-            </button>
-            <button className="text-button" type="button" disabled={saving}
-              onClick={closeForm}>Cancel</button>
+            </Button>
+            <Button variant="quiet" type="button" disabled={saving}
+              onClick={closeForm}>Cancel</Button>
           </div>
         </form>
       ) : <>
         <p className="admin-empty">Advisors added to the advising system.</p>
         {listError && <p className="form-error" role="alert">{listError}{' '}
-          <button className="text-button" type="button" onClick={() => void loadAdvisors()}>Try again</button>
+          <Button type="button" onClick={() => void loadAdvisors()}>Try again</Button>
         </p>}
         {loading ? <LoadingState label="Loading advisors" /> : advisors.length ? (
           <div className="admin-table-wrap">
@@ -234,8 +236,8 @@ export default function AdvisorsPage({ onSessionExpired }) {
                 <th scope="row">{advisor.fullName}</th><td>{advisor.email}</td>
                 <td>{advisor.isActive ? 'Active' : 'Inactive'}</td>
                 <td>{new Date(advisor.addedAt).toLocaleString()}</td>
-                <td><button className="danger-outline-button advisor-remove-button" type="button" onClick={() => openRemove(advisor)}
-                  aria-label={`Remove ${advisor.fullName}`}>Remove</button></td>
+                <td><Button variant="danger-outline" type="button" onClick={() => openRemove(advisor)}
+                  aria-label={`Remove ${advisor.fullName}`}>Remove</Button></td>
               </tr>)}</tbody>
             </table>
           </div>
@@ -245,10 +247,10 @@ export default function AdvisorsPage({ onSessionExpired }) {
         <section className="advisor-email-section" aria-labelledby="advisor-emails-title">
           <div className="admin-panel-heading">
             <h3 id="advisor-emails-title">Membership emails awaiting delivery</h3>
-            <button className="text-button" type="button" onClick={() => { setEmailError(''); void loadEmailNotifications(); }}>Refresh emails</button>
+            <Button variant="quiet" type="button" onClick={() => { setEmailError(''); void loadEmailNotifications(); }}>Refresh emails</Button>
           </div>
           {emailError && <p className="form-error" role="alert">{emailError}{' '}
-            <button className="text-button" type="button" onClick={() => { setEmailError(''); void loadEmailNotifications(); }}>Refresh</button>
+            <Button variant="quiet" type="button" onClick={() => { setEmailError(''); void loadEmailNotifications(); }}>Refresh</Button>
           </p>}
           {emailNotifications.length > 0 && <div className="admin-table-wrap">
             <table className="admin-table">
@@ -258,10 +260,10 @@ export default function AdvisorsPage({ onSessionExpired }) {
                 <td>{notification.action === 'added' ? 'Added' : 'Removed'}</td>
                 <td>{new Date(notification.performedAt).toLocaleString()}</td>
                 <td>{notification.status === 'failed' ? 'Failed' : notification.status === 'sending' ? 'Sending' : 'Pending'}</td>
-                <td><button className="table-action" type="button" disabled={!notification.canRetry || Boolean(retryingEmail)}
+                <td><Button compact type="button" disabled={!notification.canRetry || Boolean(retryingEmail)}
                   onClick={() => void retryMembershipEmail(notification.id)}>
                   {retryingEmail === notification.id ? 'Sending…' : 'Retry email'}
-                </button></td>
+                </Button></td>
               </tr>)}</tbody>
             </table>
           </div>}

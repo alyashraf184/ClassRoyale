@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
 import LoadingState from '../components/LoadingState.jsx';
@@ -69,7 +70,7 @@ export default function StudentAdvisorAssignment({ student, onAssigned, onSessio
       <h4 id="student-advisor-heading">Advisor assignment</h4>
       <p>Current advisor: {student.assignedAdvisor ? `${student.assignedAdvisor.fullName} · ${student.assignedAdvisor.email}` : 'Not assigned'}</p>
       {error && <p className="form-error" role="alert">{error}{' '}
-        <button className="text-button" type="button" disabled={saving} onClick={() => setRefresh((value) => value + 1)}>Reload student details</button>
+        <Button variant="quiet" type="button" disabled={saving} onClick={() => setRefresh((value) => value + 1)}>Reload student details</Button>
       </p>}
       {notice && <p className="admin-notice" role="status">{notice}</p>}
       {loading ? <LoadingState label="Loading advisors and assignment history" /> : (
@@ -86,9 +87,9 @@ export default function StudentAdvisorAssignment({ student, onAssigned, onSessio
             {isCurrentAdvisor && <p role="status">This advisor is already assigned. You can confirm the current assignment or choose another advisor to reassign the student.</p>}
             <p className="admin-empty">Changing the advisor preserves the student's schedule, requests, plans and previous advisor history.</p>
             <div className="admin-form-actions">
-              <button className="submit-button" type="submit" aria-busy={saving} disabled={saving || !advisorId}>
+              <Button variant="primary" type="submit" aria-busy={saving} disabled={saving || !advisorId}>
                 {saving ? 'Saving…' : isCurrentAdvisor ? 'Confirm current advisor' : student.assignedAdvisor ? 'Reassign advisor' : 'Assign advisor'}
-              </button>
+              </Button>
             </div>
           </form>
           <h4>Assignment history</h4>

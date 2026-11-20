@@ -1,23 +1,13 @@
+import Button from './components/Button.jsx';
 
 import useNavigationState from './hooks/useNavigationState.js';
 import Dropdown from './components/Dropdown.jsx';
 import LoadingState from './components/LoadingState.jsx';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import MandatoryCourseSelectionPanel from './academic/MandatoryCourseSelectionPanel.jsx';
 import BachelorProjectPanel from './academic/BachelorProjectPanel.jsx';
 
-const meetingsOf = (slot) =>
-  !slot ? [] : slot.meetings?.length ? slot.meetings : [slot];
-
-const dayOrder = [
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-];
+import ScheduleGrid, { meetingsFor as meetingsOf } from './swaps/ScheduleGrid.jsx';
 
 export default function StudentSchedulePage({
   onBack,
@@ -29,7 +19,7 @@ export default function StudentSchedulePage({
   const [loading, setLoading] = useState(true);
   const [selectedCourseCode, setSelectedCourseCode] =
     useNavigationState('');
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useNavigationState(false);
   const [assignments, setAssignments] = useState([]);
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState('');
@@ -137,24 +127,6 @@ export default function StudentSchedulePage({
     }
   }
 
-  const slots = useMemo(() => {
-    if (!data?.schedule?.courses) return [];
-
-    return data.schedule.courses.flatMap((course) =>
-      ['lecture', 'tutorial', 'lab'].flatMap((type) =>
-        meetingsOf(course[type])
-          .filter((meeting) => meeting.day && meeting.startTime)
-          .map((meeting) => ({
-            ...meeting,
-            groupNumber: course[type].groupNumber,
-            type,
-            courseCode: course.courseCode,
-            courseName: course.courseName,
-          }))
-      )
-    );
-  }, [data]);
-
   const printSchedule = () => window.print();
 
   if (loading) {
@@ -170,28 +142,26 @@ export default function StudentSchedulePage({
       <section className="student-schedule-page">
         <div className="page-heading-row">
           <div>
-            <p className="eyebrow">MY SCHEDULE</p>
             <h1>Weekly schedule</h1>
           </div>
 
-          <button
-            className="text-button"
+          <Button
+            variant="quiet"
             type="button"
             onClick={onBack}
           >
             Back to overview
-          </button>
+          </Button>
         </div>
 
         <div className="profile-error">
           <p>{error}</p>
-          <button
-            className="text-button"
+          <Button
             type="button"
             onClick={load}
           >
             Try again
-          </button>
+          </Button>
         </div>
       </section>
     );
@@ -223,7 +193,6 @@ export default function StudentSchedulePage({
     >
       <div className="page-heading-row no-print">
         <div>
-          <p className="eyebrow">MY SCHEDULE</p>
           <h1 id="schedule-title">{statusLabel}</h1>
 
           <p>
@@ -237,20 +206,20 @@ export default function StudentSchedulePage({
         </div>
 
         <div className="schedule-page-actions">
-          <button
+          <Button
             type="button"
             onClick={printSchedule}
           >
             Download / print
-          </button>
+          </Button>
 
-          <button
-            className="text-button"
+          <Button
+            variant="quiet"
             type="button"
             onClick={onBack}
           >
             Back to overview
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -270,11 +239,7 @@ export default function StudentSchedulePage({
         </p>
       </div>
 
-      <p className="schedule-status-note">
-        {schedule.status !== 'processed'
-          ? 'This draft is not final.'
-          : 'Final processed schedule.'}
-      </p>
+      {schedule.status !== 'processed' && <p className="schedule-status-note">This draft is provisional.</p>}
 
       {data.processing?.canReopen && (
         <form
@@ -301,13 +266,13 @@ export default function StudentSchedulePage({
             />
           </label>
 
-          <button
-            className="schedule-action-button"
+          <Button
+            variant="primary"
             type="submit"
             disabled={saving || !reopenReason.trim()}
           >
             Reopen schedule
-          </button>
+          </Button>
 
           {actionError && (
             <p
@@ -354,8 +319,8 @@ export default function StudentSchedulePage({
 
           {data.review.canEdit && (
             <div className="schedule-page-actions">
-              <button
-                className="schedule-action-button"
+              <Button
+                variant="primary"
                 type="button"
                 disabled={
                   saving ||
@@ -368,19 +333,18 @@ export default function StudentSchedulePage({
                 }
               >
                 Mark Ready for Student Review
-              </button>
+              </Button>
 
-              <button
-                className="schedule-action-button schedule-action-button-secondary"
+              <Button
                 type="button"
                 disabled={saving}
                 onClick={() => setEditing(!editing)}
               >
                 Edit draft assignments
-              </button>
+              </Button>
 
-              <button
-                className="schedule-action-button"
+              <Button
+                variant="primary"
                 type="button"
                 disabled={
                   saving || !data.review.complete
@@ -390,7 +354,7 @@ export default function StudentSchedulePage({
                 }
               >
                 Process schedule
-              </button>
+              </Button>
             </div>
           )}
 
@@ -598,8 +562,8 @@ export default function StudentSchedulePage({
                             </p>
 
                             <div className="schedule-page-actions">
-                              <button
-                                className="schedule-action-button"
+                              <Button
+                                variant="primary"
                                 type="button"
                                 disabled={
                                   saving ||
@@ -622,11 +586,11 @@ export default function StudentSchedulePage({
                                 {assigned
                                   ? `Save ${slotType} change`
                                   : `Assign ${slotType}`}
-                              </button>
+                              </Button>
 
                               {assigned && (
-                                <button
-                                  className="schedule-action-button schedule-action-button-danger"
+                                <Button
+                                  variant="danger-outline"
                                   type="button"
                                   disabled={saving}
                                   onClick={() =>
@@ -639,15 +603,14 @@ export default function StudentSchedulePage({
                                   }
                                 >
                                   Remove {slotType}
-                                </button>
+                                </Button>
                               )}
                             </div>
                           </div>
                         );
                       })}
 
-                      <button
-                        className="schedule-action-button schedule-action-button-secondary"
+                      <Button
                         type="button"
                         disabled={saving}
                         onClick={() =>
@@ -661,7 +624,7 @@ export default function StudentSchedulePage({
                         }
                       >
                         Save slots for this course
-                      </button>
+                      </Button>
                     </fieldset>
                   );
                 }
@@ -676,15 +639,15 @@ export default function StudentSchedulePage({
                 current review approval.
               </p>
 
-              <button
-                className="schedule-action-button"
+              <Button
+                variant="primary"
                 type="submit"
                 disabled={
                   saving || !assignments.length
                 }
               >
                 Save draft assignments
-              </button>
+              </Button>
             </form>
           )}
         </section>
@@ -734,65 +697,13 @@ export default function StudentSchedulePage({
       >
         <div className="section-heading">
           <div>
-            <p className="eyebrow">
-              WEEKLY VIEW
-            </p>
             <h2 id="weekly-title">
-              Your week at a glance
+              Weekly timetable
             </h2>
           </div>
         </div>
 
-        <div className="weekly-grid">
-          {dayOrder.map((day) => (
-            <div
-              className="weekly-day"
-              key={day}
-            >
-              <h3>{day}</h3>
-
-              {slots
-                .filter(
-                  (slot) => slot.day === day
-                )
-                .sort((a, b) =>
-                  a.startTime.localeCompare(
-                    b.startTime
-                  )
-                )
-                .map((slot, index) => (
-                  <article
-                    className="weekly-slot"
-                    key={`${day}-${slot.courseCode}-${slot.type}-${index}`}
-                  >
-                    <strong>
-                      {slot.courseCode}
-                    </strong>
-                    <span>
-                      {slot.courseName}
-                    </span>
-                    <span>
-                      {slot.type} ·{' '}
-                      {slot.groupNumber}
-                    </span>
-                    <span>
-                      {slot.startTime}–
-                      {slot.endTime}
-                    </span>
-                    <span>{slot.room}</span>
-                  </article>
-                ))}
-
-              {!slots.some(
-                (slot) => slot.day === day
-              ) && (
-                <p className="day-off">
-                  Day off
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
+        <ScheduleGrid courses={schedule.courses} />
       </section>
 
       <section
@@ -801,9 +712,6 @@ export default function StudentSchedulePage({
       >
         <div className="section-heading">
           <div>
-            <p className="eyebrow">
-              COURSE REGISTRATION
-            </p>
             <h2 id="registered-courses-title">
               Registered courses
             </h2>
@@ -880,9 +788,6 @@ export default function StudentSchedulePage({
       >
         <div className="section-heading">
           <div>
-            <p className="eyebrow">
-              COURSE INFORMATION
-            </p>
             <h2 id="course-details-title">
               Course details
             </h2>

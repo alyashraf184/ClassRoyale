@@ -1,3 +1,5 @@
+import Dropdown from '../components/Dropdown.jsx';
+import Button from '../components/Button.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import '../swaps/swaps.css';
 import { meetingsFor } from '../swaps/ScheduleGrid.jsx';
@@ -37,15 +39,15 @@ export default function StudentSlotChangePage({ onBack, onSessionExpired }) {
   }
 
   return <section className="student-schedule-page">
-    <div className="page-heading-row"><h1>Slot-change requests</h1><button type="button" onClick={onBack}>Back to overview</button></div>
+    <div className="page-heading-row"><h1>Slot-change requests</h1><Button variant="quiet" type="button" onClick={onBack}>Back to overview</Button></div>
     {error && <p role="alert">{error}</p>}{message && <p role="status">{message}</p>}
     {!loaded ? <p className="page-loading-state" role="status">Loading…</p> : <>
       <h2>Request a change</h2>
-      {!ready ? <p>You can request a slot change while your schedule is Ready for Student Review and before the advising deadline.</p> : <form onSubmit={(event) => { event.preventDefault(); if (!chosen) return; void send('/api/slot-change-requests', { course: chosen.course.course, componentType: chosen.type, currentGroupNumber: chosen.course[chosen.type].groupNumber, preferenceNote: note }, 'Slot-change request submitted.'); }}>
-        <label>Course component <select value={selection} onChange={(event) => setSelection(event.target.value)} required>
-          <option value="">Select…</option>{options.map((option) => <option key={option.key} value={option.key}>{option.course.courseCode} — {option.type} — {slotText(option.course[option.type])}</option>)}</select></label>
+      {!ready ? <p>You can request a slot change while your schedule is Ready for Student Review and before the advising deadline.</p> : <form className="slot-request-form" onSubmit={(event) => { event.preventDefault(); if (!chosen) return; void send('/api/slot-change-requests', { course: chosen.course.course, componentType: chosen.type, currentGroupNumber: chosen.course[chosen.type].groupNumber, preferenceNote: note }, 'Slot-change request submitted.'); }}>
+        <label>Course component <Dropdown value={selection} onChange={(event) => setSelection(event.target.value)} required>
+          <option value="">Select…</option>{options.map((option) => <option key={option.key} value={option.key}>{option.course.courseCode} — {option.type} — {slotText(option.course[option.type])}</option>)}</Dropdown></label>
         <label>Preference or reason (optional) <textarea maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} /></label>
-        <button type="submit" disabled={busy || !chosen}>Submit request</button>
+        <Button variant="primary" type="submit" disabled={busy || !chosen}>Submit request</Button>
       </form>}
       <h2>My requests</h2>
       {!requests.length ? <p role="status">You have no slot-change requests.</p> : requests.map((request) => <article className="swap-card" key={String(request.id)}>
@@ -54,7 +56,7 @@ export default function StudentSlotChangePage({ onBack, onSessionExpired }) {
         {request.preferenceNote && <p>Your note: {request.preferenceNote}</p>}
         <p>Submitted {new Date(request.submittedAt).toLocaleString()}</p>
         {request.response && <p>Response from {request.response.respondedByName} ({request.response.respondedByRole}) on {new Date(request.response.respondedAt).toLocaleString()}{request.response.note ? `: ${request.response.note}` : ''}{request.response.replacementSlot ? ` — new slot: ${slotText(request.response.replacementSlot)}` : ''}</p>}
-        {request.status === 'pending' && <div className="swap-actions"><button type="button" disabled={busy} onClick={() => send(`/api/slot-change-requests/${request.id}/withdraw`, null, 'Request withdrawn.')}>Withdraw request</button></div>}
+        {request.status === 'pending' && <div className="swap-actions"><Button variant="danger-outline" type="button" disabled={busy} onClick={() => send(`/api/slot-change-requests/${request.id}/withdraw`, null, 'Request withdrawn.')}>Withdraw request</Button></div>}
       </article>)}
     </>}
   </section>;

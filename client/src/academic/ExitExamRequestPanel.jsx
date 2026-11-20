@@ -1,3 +1,5 @@
+import Dropdown from '../components/Dropdown.jsx';
+import Button from '../components/Button.jsx';
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
 import './academic.css';
@@ -91,8 +93,8 @@ export default function ExitExamRequestPanel({ studentId, onBack, onSessionExpir
           {data?.student && <p className="advising-directory-intro">{data.student.studentId || 'Student ID not provided'}</p>}
         </div>
         <div className="advising-directory-actions">
-          <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
-          {onBack && <button className="text-button" type="button" onClick={onBack}>{backLabel}</button>}
+          <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
+          {onBack && <Button variant="quiet" type="button" onClick={onBack}>{backLabel}</Button>}
         </div>
       </div>
       <p className="mandatory-rule">
@@ -100,7 +102,7 @@ export default function ExitExamRequestPanel({ studentId, onBack, onSessionExpir
         Winter, Spring or Summer term.
       </p>
       {loading ? <LoadingState label="Loading exit-exam options" /> : error ? <div role="alert" className="advising-directory-error">
-        <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+        <p>{error}</p><Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div> : data && <>
         {submitError && <p className="advising-directory-error" role="alert">{submitError}</p>}
         {submitMessage && <p role="status">{submitMessage}</p>}
@@ -125,10 +127,10 @@ export default function ExitExamRequestPanel({ studentId, onBack, onSessionExpir
         {data.eligible ? (
           <form className="exit-exam-form" onSubmit={submitRequest}>
             <label>Reason category
-              <select value={reasonType} onChange={(event) => setReasonType(event.target.value)} required>
+              <Dropdown value={reasonType} onChange={(event) => setReasonType(event.target.value)} required>
                 <option value="">Select a reason</option>
                 {REASON_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>
+              </Dropdown>
             </label>
             <label>Explanation
               <textarea
@@ -142,9 +144,9 @@ export default function ExitExamRequestPanel({ studentId, onBack, onSessionExpir
                 required
               />
             </label>
-            <button className="text-button" type="submit" disabled={saving || !reasonType || explanation.trim().length < 5}>
+            <Button variant="primary" type="submit" disabled={saving || !reasonType || explanation.trim().length < 5}>
               {saving ? 'Submitting…' : 'Submit exit-exam request'}
-            </button>
+            </Button>
             {!saving && (!reasonType || explanation.trim().length < 5) && (
               <p className="exit-exam-form-hint">
                 {!reasonType

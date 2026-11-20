@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import useNavigationState from '../hooks/useNavigationState.js';
 import { useEffect, useRef, useState } from 'react';
 import TranscriptView from './TranscriptView.jsx';
@@ -61,13 +62,13 @@ export default function AcademicHistoryView({ endpoint, onBack, backLabel, onSes
           {student && <p className="advising-directory-intro">{[student.studentId, student.email].filter(Boolean).join(' · ')}</p>}
         </div>
         <div className="advising-directory-actions">
-          <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
-          <button className="text-button" type="button" onClick={() => setShowTranscripts(true)}>View transcripts</button>
-          <button className="text-button" type="button" onClick={onBack}>{backLabel}</button>
+          <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
+          <Button type="button" onClick={() => setShowTranscripts(true)}>View transcripts</Button>
+          <Button variant="quiet" type="button" onClick={onBack}>{backLabel}</Button>
         </div>
       </div>
       {loading ? <LoadingState label="Loading academic history" /> : error ? <div role="alert" className="advising-directory-error">
-        <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+        <p>{error}</p><Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div> : history && <>
         <dl className="academic-summary">
           <div>

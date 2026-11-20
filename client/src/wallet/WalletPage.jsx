@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
 import './wallet.css';
@@ -87,16 +88,15 @@ export default function WalletPage({ onBack, onSessionExpired }) {
     <section className="advising-students-page wallet-page" aria-labelledby="wallet-title">
       <div className="advising-directory-heading">
         <div>
-          <p className="eyebrow">MY WALLET</p>
           <h1 id="wallet-title" tabIndex={-1} ref={heading}>Wallet</h1>
         </div>
         <div className="advising-directory-actions">
-          <button className="text-button" type="button" disabled={loading || loadingMore} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
-          <button className="text-button" type="button" onClick={onBack}>Back to overview</button>
+          <Button variant="quiet" type="button" disabled={loading || loadingMore} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
+          <Button variant="quiet" type="button" onClick={onBack}>Back to overview</Button>
         </div>
       </div>
       {loading ? <LoadingState label="Loading your wallet" /> : error ? <div role="alert" className="advising-directory-error">
-        <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+        <p>{error}</p><Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div> : wallet && <>
         <div className="wallet-balance-card">
           <span className="wallet-balance-label">Current balance</span>
@@ -137,7 +137,7 @@ export default function WalletPage({ onBack, onSessionExpired }) {
             </div>
             <div className="wallet-more">
               <p className="advising-filter-note" role="status">Showing {transactions.length} of {wallet.transactionCount} {wallet.transactionCount === 1 ? 'transaction' : 'transactions'}.</p>
-              {nextCursor !== null && <button className="advising-search-button" type="button" disabled={loadingMore} onClick={loadMore}>{loadingMore ? 'Loading…' : 'Load more'}</button>}
+              {nextCursor !== null && <Button variant="primary" type="button" disabled={loadingMore} onClick={loadMore}>{loadingMore ? 'Loading…' : 'Load more'}</Button>}
               {moreError && <p className="advising-directory-error" role="alert">{moreError}</p>}
             </div>
           </>}

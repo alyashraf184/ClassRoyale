@@ -1,5 +1,6 @@
+import Button from '../components/Button.jsx';
 import useNavigationState from '../hooks/useNavigationState.js';
-import { useState } from 'react';
+import Dropdown from '../components/Dropdown.jsx';
 import CoursesPage from './CoursesPage.jsx';
 import TermsPage from './TermsPage.jsx';
 import StudentsPage from './StudentsPage.jsx';
@@ -112,32 +113,24 @@ export default function AdminArea({
     <section className="admin-area" aria-labelledby="admin-title">
       <div className="admin-heading">
         <div>
-          <p className="eyebrow">ADMINISTRATION</p>
-          <h1 id="admin-title">Manage the system</h1>
+          <h1 id="admin-title">{userRole === 'coordinator' ? 'Operations' : 'System management'}</h1>
         </div>
 
-        <button
-          className="text-button"
+        <Button
+          variant="quiet"
           type="button"
           onClick={onExit}
         >
           Back to overview
-        </button>
+        </Button>
       </div>
 
-      <nav className="admin-tabs" aria-label="Administration sections">
-        {sections.map((section) => (
-          <button
-            key={section.id}
-            type="button"
-            className={section.id === sectionId ? 'is-active' : ''}
-            aria-current={section.id === sectionId ? 'page' : undefined}
-            onClick={() => setSectionId(section.id)}
-          >
-            {section.label}
-          </button>
-        ))}
-      </nav>
+      <div className="section-switcher no-print">
+        <label htmlFor="admin-section-picker">Workspace section</label>
+        <Dropdown id="admin-section-picker" value={activeSection.id} onChange={(event) => setSectionId(event.target.value)}>
+          {sections.map((section) => <option key={section.id} value={section.id}>{section.label}</option>)}
+        </Dropdown>
+      </div>
 
       <div className="admin-section" key={activeSection.id}>
         <Component onSessionExpired={onSessionExpired} userRole={userRole} />

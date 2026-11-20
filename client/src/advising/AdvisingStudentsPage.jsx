@@ -1,16 +1,12 @@
+import Button from '../components/Button.jsx';
 import useNavigationState from '../hooks/useNavigationState.js';
 import Dropdown from '../components/Dropdown.jsx';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import StudentRegister from '../components/StudentRegister.jsx';
+import { useEffect, useRef, useState } from 'react';
 import { Filter } from 'lucide-react';
 import AdvisingStudentDetails from './AdvisingStudentDetails.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 import './advising.css';
-
-function updateTime(value) {
-  if (!value) return 'Not available';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Not available' : date.toLocaleString();
-}
 
 export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
   const [students, setStudents] = useState([]);
@@ -36,7 +32,7 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
     const position = returnPosition.current;
     const frame = requestAnimationFrame(() => {
       window.scrollTo(0, position.scroll);
-      document.getElementById(`advising-open-${position.id}`)?.focus({ preventScroll: true });
+      document.getElementById(`student-record-${position.id}`)?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
   }, [selectedStudentId]);
@@ -85,16 +81,18 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
     return () => controller.abort();
   }, [refresh, search, filters]);
 
+  if (selectedStudentId) return <AdvisingStudentDetails studentId={selectedStudentId}
+    onBack={() => setSelectedStudentId(null)} onSessionExpired={onSessionExpired} />;
+
   return (
     <section className="student-directory advising-students-page" aria-labelledby="advising-students-title">
-      <div className="admin-panel-heading">
+      <div className="advising-directory-heading">
         <div>
-          <p className="eyebrow">ADVISING</p>
-          <h2 id="advising-students-title">Student directory</h2>
+          <h1 id="advising-students-title">Student directory</h1>
         </div>
         <div className="advising-directory-actions">
-          <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh list</button>
-          <button className="text-button" type="button" onClick={onBack}>Back to overview</button>
+          <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh list</Button>
+          <Button variant="quiet" type="button" onClick={onBack}>Back to overview</Button>
         </div>
       </div>
       <form className="student-directory-filters" role="search" onSubmit={(event) => event.preventDefault()}>
@@ -103,8 +101,7 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
               setSearchInput(event.target.value);
               setSearch(event.target.value.trim());
             }} />
-        <button
-          className="student-directory-filter-button"
+        <Button
           type="button"
           aria-label={`Filters${activeFilterCount ? `, ${activeFilterCount} active` : ''}`}
           aria-expanded={filtersOpen}
@@ -113,8 +110,8 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
         >
           <Filter size={17} aria-hidden="true" />
           Filters{activeFilterCount ? ` (${activeFilterCount})` : ''}
-        </button>
-        <button className="text-button" type="button" disabled={!searchInput && !search && !activeFilterCount} onClick={clearAll}>Clear all</button>
+        </Button>
+        <Button variant="quiet" type="button" disabled={!searchInput && !search && !activeFilterCount} onClick={clearAll}>Clear all</Button>
       </form>
       {filtersOpen && (
         <div className="student-directory-filter-menu" id="advising-student-filter-menu" hidden={!filtersOpen}>
@@ -142,41 +139,23 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
               {values.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </Dropdown>
           </div>)}
-          {activeFilterCount > 0 && <button className="text-button" type="button" onClick={() => setFilters({})}>Clear filters</button>}
+          {activeFilterCount > 0 && <Button variant="quiet" type="button" onClick={() => setFilters({})}>Clear filters</Button>}
         </div>
       )}
       {loading ? <LoadingState label="Loading advising students" /> : error ? (
         <div role="alert" className="advising-directory-error">
           <p>{error}</p>
-          <button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+          <Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
         </div>
       ) : (
         <>
           <p role="status">{students.length} advising {students.length === 1 ? 'student' : 'students'}{search ? ` matching “${search}”` : ''}{hasFilters ? ' with the applied filters' : ''}</p>
           {students.length === 0 ? <p>{search || hasFilters ? 'No advising students match this search and filter combination. Adjust your selections or clear all search and filters.' : 'No advising students are available yet.'}</p> : (
             <div className="advising-directory-table-wrap" role="region" aria-label="Advising student list" tabIndex={0}>
-              <table className="admin-table advising-directory-table">
-                <caption className="advising-directory-caption">{search || hasFilters ? 'Advising student search and filter results' : 'All advising students'}</caption>
-                <thead><tr>
-                  <th scope="col">Full name</th>
-                  <th scope="col">Type</th><th scope="col">Major</th><th scope="col">Semester</th><th scope="col">Academic standing</th><th scope="col">Assigned advisor</th>
-                  <th scope="col">Schedule status</th><th scope="col">Blocking step</th><th scope="col">Last updated</th>
-                  <th scope="col">Account</th><th className="student-directory-actions-header" scope="col">Details</th>
-                </tr></thead>
-                <tbody>{students.map((student) => <Fragment key={student.id}><tr className={selectedStudentId === student.id ? 'advising-student-row-expanded' : ''}>
-                  <th scope="row"><strong>{student.fullName}</strong><span className="student-directory-subtext">{student.studentId || 'No student ID'}</span><span className="student-directory-subtext">{student.email}</span></th>
-                  <td>{student.studentType || 'Advising Student'}</td><td>{student.major || 'Not provided'}</td><td>{student.currentSemester || 'Not provided'}</td><td>{student.academicStanding || 'Not provided'}</td>
-                  <td>{student.assignedAdvisor ? <><span>{student.assignedAdvisor.fullName}</span><br /><span className="advising-advisor-email">{student.assignedAdvisor.email}</span></> : 'Not assigned'}</td>
-                  <td>{student.workflowStatus || 'Not available'}</td><td>{student.blockingStep || 'None recorded'}</td>
-                  <td>{student.lastUpdated ? <time dateTime={student.lastUpdated}>{updateTime(student.lastUpdated)}</time> : 'Not available'}</td>
-                  <td>{student.isActive ? 'Active' : 'Inactive'}</td>
-                  <td className="student-directory-actions-cell"><button className="advising-detail-button" id={`advising-open-${student.id}`} type="button" aria-expanded={selectedStudentId === student.id} aria-label={`View advising details for ${student.fullName}`} onClick={() => setSelectedStudentId(selectedStudentId === student.id ? null : student.id)}>
-                    {selectedStudentId === student.id ? 'Hide details' : 'View details'}
-                  </button></td>
-                </tr>
-                {selectedStudentId === student.id && <tr className="advising-student-detail-row"><td colSpan="11"><AdvisingStudentDetails studentId={student.id} onBack={() => setSelectedStudentId(null)} onSessionExpired={onSessionExpired} /></td></tr>}
-                </Fragment>)}</tbody>
-              </table>
+              <StudentRegister students={students} onOpen={(id) => {
+                returnPosition.current = { id, scroll: window.scrollY };
+                setSelectedStudentId(id);
+              }} />
             </div>
           )}
         </>

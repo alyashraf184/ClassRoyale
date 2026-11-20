@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import { useEffect, useState } from 'react';
 import DraftCreditSummary from './DraftCreditSummary.jsx';
 import LoadingState from '../components/LoadingState.jsx';
@@ -151,13 +152,12 @@ export default function MandatoryCourseSelectionPanel({ studentId, draftId, revi
       ) : error && !data ? (
         <div role="alert">
           <p>{error}</p>
-          <button
-            className="text-button"
+          <Button
             type="button"
             onClick={() => setRefresh((value) => value + 1)}
           >
             Try again
-          </button>
+          </Button>
         </div>
       ) : data && (
         <>
@@ -261,8 +261,8 @@ export default function MandatoryCourseSelectionPanel({ studentId, draftId, revi
                 </p>
               )}
 
-              <button
-                className="schedule-action-button"
+              <Button
+                variant="primary"
                 type="submit"
                 disabled={
                   saving
@@ -275,15 +275,15 @@ export default function MandatoryCourseSelectionPanel({ studentId, draftId, revi
                 {saving
                   ? 'Saving mandatory courses…'
                   : 'Save mandatory course selection'}
-              </button>
+              </Button>
             </form>
           ) : (
             <div>
               <p>No mandatory-course candidates are available for this student.</p>
 
               {!data.draft.mandatoryCourseSelectionCompleted && (
-                <button
-                  className="schedule-action-button"
+                <Button
+                  variant="primary"
                   type="button"
                   onClick={save}
                   disabled={saving}
@@ -291,7 +291,7 @@ export default function MandatoryCourseSelectionPanel({ studentId, draftId, revi
                   {saving
                     ? 'Saving mandatory courses…'
                     : 'Complete mandatory course selection'}
-                </button>
+                </Button>
               )}
 
               {error && (
