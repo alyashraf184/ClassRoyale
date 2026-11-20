@@ -1,3 +1,4 @@
+import DecisionDialog from '../components/DecisionDialog.jsx';
 import Button from '../components/Button.jsx';
 
 import useNavigationState from '../hooks/useNavigationState.js';
@@ -72,6 +73,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   const [slotRequestStudentId, setSlotRequestStudentId] = useNavigationState(null);
   const [openingStudentId, setOpeningStudentId] = useState(null);
   const [updatingAccountStudentId, setUpdatingAccountStudentId] = useState(null);
+  const [deactivationTarget, setDeactivationTarget] = useState(null);
   const [accountStatusMessage, setAccountStatusMessage] = useState('');
   const latestStudentRequest = useRef(0);
 
@@ -154,12 +156,6 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
 
   async function updateAccountStatus(student) {
     const isActive = !student.isActive;
-    if (!isActive && !window.confirm(
-      `Deactivate ${student.fullName}'s account? They will no longer be able to log in. Their academic, scheduling, and audit history will be kept.`
-    )) {
-      return;
-    }
-
     setError('');
     setAccountStatusMessage('');
     setUpdatingAccountStudentId(student.id);
@@ -327,9 +323,23 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
     );
   }
 
+  function chooseAccountAction(student) {
+    if (student.isActive) setDeactivationTarget(student);
+    else void updateAccountStatus(student);
+  }
+
+  const deactivationDialog = deactivationTarget && (
+    <DecisionDialog title={`Deactivate ${deactivationTarget.fullName}'s account?`}
+      description="The student will lose sign-in access. Their academic records, schedules and audit history will be kept."
+      confirmLabel="Deactivate account" cancelLabel="Keep account active"
+      onDismiss={() => setDeactivationTarget(null)}
+      onConfirm={() => { setDeactivationTarget(null); void updateAccountStatus(deactivationTarget); }} />
+  );
+
   if (selectedStudent) {
     return (
       <section className="student-directory">
+        {deactivationDialog}
         <div className="admin-panel-heading">
           <div>
             <h2>{selectedStudent.fullName}</h2>
@@ -401,7 +411,8 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
           {userRole === 'administrator' && (
             <Button
               type="button"
-              onClick={() => updateAccountStatus(selectedStudent)}
+              variant={selectedStudent.isActive ? 'danger-outline' : 'secondary'}
+              onClick={() => chooseAccountAction(selectedStudent)}
               disabled={updatingAccountStudentId === selectedStudent.id}
             >
               {updatingAccountStudentId === selectedStudent.id
@@ -469,6 +480,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
 
   return (
     <section className="student-directory">
+      {deactivationDialog}
       <div className="admin-panel-heading">
         <h2>Student directory</h2>
         <Button
@@ -666,7 +678,8 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
                       <Button
                         compact
                         type="button"
-                        onClick={() => updateAccountStatus(student)}
+                        variant={student.isActive ? 'danger-outline' : 'secondary'}
+                        onClick={() => chooseAccountAction(student)}
                         disabled={updatingAccountStudentId === student.id}
                       >
                         {updatingAccountStudentId === student.id

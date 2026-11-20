@@ -1,3 +1,4 @@
+import DecisionDialog from '../components/DecisionDialog.jsx';
 import Button from '../components/Button.jsx';
 import useNavigationState from '../hooks/useNavigationState.js';
 import Dropdown from '../components/Dropdown.jsx';
@@ -220,23 +221,15 @@ export default function CoursesPage({ onSessionExpired }) {
               <Button variant="primary" type="button" onClick={() => openForm(course)}>
                 Edit course
               </Button>
-              {isConfirmingDelete ? (
-                <div className="delete-confirm" role="alertdialog" aria-label={`Confirm deleting ${course.code}`}>
-                  <span>Delete {course.code}? It will be removed from student schedules and offerings; historical academic records are retained. This cannot be undone.</span>
-                  <Button variant="danger" type="button" onClick={deleteCourse} disabled={isDeleting}>
-                    {isDeleting ? 'Deleting…' : 'Yes, delete'}
-                  </Button>
-                  <Button variant="quiet" type="button" onClick={() => setIsConfirmingDelete(false)}
-                    disabled={isDeleting}>
-                    Keep course
-                  </Button>
-                </div>
-              ) : (
-                <Button variant="danger-outline" type="button"
-                  onClick={() => { setDeleteError(''); setIsConfirmingDelete(true); }}>
-                  Delete course
-                </Button>
-              )}
+              <Button variant="danger-outline" disabled={isDeleting}
+                onClick={() => { setDeleteError(''); setIsConfirmingDelete(true); }}>
+                {isDeleting ? 'Deleting…' : 'Delete course'}
+              </Button>
+              {isConfirmingDelete && <DecisionDialog title={`Delete ${course.code}?`}
+                description="This permanently removes the course from student schedules and offerings. Historical academic records will be kept."
+                cancelLabel="Keep course" confirmLabel="Delete course"
+                onDismiss={() => setIsConfirmingDelete(false)}
+                onConfirm={() => { setIsConfirmingDelete(false); void deleteCourse(); }} />}
             </div>
             <dl className="detail-grid">
               <div><dt>Course code</dt><dd>{course.code}</dd></div>

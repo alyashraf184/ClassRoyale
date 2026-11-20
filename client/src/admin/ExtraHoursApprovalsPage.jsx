@@ -1,9 +1,11 @@
+import DecisionDialog from '../components/DecisionDialog.jsx';
 import Button from '../components/Button.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 import { useEffect, useState } from 'react';
 
 export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired }) {
+  const [rejectionTarget, setRejectionTarget] = useState(null);
   const [requests, setRequests] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('Pending');
@@ -40,9 +42,7 @@ export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired }) {
     fetchRequests();
   };
 
-  const handleDecision = async (id, decision) => {
-    const note = decision === 'Rejected' ? window.prompt('Enter a reason for rejection:') : '';
-    if (decision === 'Rejected' && note === null) return; // User cancelled prompt
+  const handleDecision = async (id, decision, note = '') => {
 
     try {
       const res = await fetch(`/api/extra-hours/${id}/decision`, {
@@ -62,6 +62,10 @@ export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired }) {
 
   return (
     <section className="page-content">
+      {rejectionTarget && <DecisionDialog title="Reject extra-hours request?"
+        description={`Record your decision for ${rejectionTarget.student?.fullName || 'this student'}.`}
+        confirmLabel="Reject request" noteLabel="Reason for rejection (optional)" onDismiss={() => setRejectionTarget(null)}
+        onConfirm={(note) => { setRejectionTarget(null); void handleDecision(rejectionTarget._id, 'Rejected', note); }} />}
       <div className="page-heading">
         <h1>Extra-hours approvals</h1>
         <Button variant="quiet" onClick={onBack}>Back to operations</Button>
@@ -122,7 +126,7 @@ export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired }) {
               {req.status === 'Pending' && (
                 <div className="record-actions">
                   <Button variant="primary" onClick={() => handleDecision(req._id, 'Approved')}>Approve</Button>
-                  <Button variant="danger-outline" onClick={() => handleDecision(req._id, 'Rejected')}>Reject</Button>
+                  <Button variant="danger-outline" onClick={() => setRejectionTarget(req)}>Reject</Button>
                 </div>
               )}
             </div>

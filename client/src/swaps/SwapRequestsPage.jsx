@@ -1,3 +1,4 @@
+import DecisionDialog from '../components/DecisionDialog.jsx';
 import Button from '../components/Button.jsx';
 import useNavigationState from '../hooks/useNavigationState.js';
 import { useCallback, useEffect, useState } from 'react';
@@ -15,6 +16,7 @@ async function call(path, options, onSessionExpired) {
 const dateText = (value) => (value ? new Date(value).toLocaleString() : '');
 
 export default function SwapRequestsPage({ onBack, onSessionExpired }) {
+  const [swapTarget, setSwapTarget] = useState(null);
   const [tab, setTab] = useNavigationState('request');
   const [destinations, setDestinations] = useState(null), [eligible, setEligible] = useState([]), [mine, setMine] = useState([]);
   const [chosen, setChosen] = useState([]), [message, setMessage] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [loading, setLoading] = useState(true), [previewId, setPreviewId] = useState('');
@@ -38,6 +40,13 @@ export default function SwapRequestsPage({ onBack, onSessionExpired }) {
   const preview = destinations?.destinations?.find((group) => String(group.id) === previewId);
 
   return <section className="student-schedule-page">
+    {swapTarget && <DecisionDialog title={`Move to Group ${swapTarget.currentGroup}?`}
+      description="Completing this swap changes the whole timetable for both students immediately."
+      variant="primary" confirmLabel="Complete swap" cancelLabel="Keep my schedule"
+      onDismiss={() => setSwapTarget(null)} onConfirm={() => {
+        setSwapTarget(null);
+        void act(`/api/swap-requests/${swapTarget.id}/complete`, null, 'Swap completed. Your schedule has changed.');
+      }} />}
     <div className="page-heading-row"><h1>Schedule swaps</h1><Button variant="quiet" type="button" onClick={onBack}>Back to overview</Button></div>
     <div className="swap-tabs" role="tablist">
       {[['request', 'Request a swap'], ['eligible', `Open requests for my group (${eligible.length})`], ['mine', 'My swap requests']].map(([key, label]) =>
@@ -59,7 +68,7 @@ export default function SwapRequestsPage({ onBack, onSessionExpired }) {
       <header><h2>Student in Group {request.currentGroup}</h2><span>Submitted {dateText(request.submittedAt)}</span></header>
       <p>This student wants to swap into your group. You would move to Group {request.currentGroup}.</p>
       <ScheduleGrid courses={request.courses} />
-      <div className="swap-actions"><Button variant="primary" type="button" disabled={busy} onClick={() => window.confirm(`Swap your whole schedule into Group ${request.currentGroup}? This applies immediately.`) && act(`/api/swap-requests/${request.id}/complete`, null, 'Swap completed. Your schedule has changed.')}>Complete swap</Button></div>
+      <div className="swap-actions"><Button variant="primary" type="button" disabled={busy} onClick={() => setSwapTarget(request)}>Complete swap</Button></div>
     </article>))}
 
     {tab === 'mine' && (!mine.length ? <p role="status">You have no swap requests.</p> : mine.map((request) => <article className="swap-card" key={`${request.role}-${String(request.id)}`}>

@@ -135,10 +135,6 @@
 .admin-search:focus-visible { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(23, 106, 80, 0.13); }
 
 .detail-actions { margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
-.delete-confirm {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 8px 14px;
-  border: 1px solid #e3b4ad; border-radius: 6px; background: #fbeceb; font-size: 14px; font-weight: 600;
-}
 .detail-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px 24px;
   margin: 0 0 28px; padding: 20px; border: 1px solid var(--line); border-radius: 8px; background: #fff;

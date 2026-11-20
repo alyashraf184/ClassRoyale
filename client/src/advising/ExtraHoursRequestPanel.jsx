@@ -1,8 +1,10 @@
+import DecisionDialog from '../components/DecisionDialog.jsx';
 import Button from '../components/Button.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
 
 export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
+  const [withdrawalTarget, setWithdrawalTarget] = useState(null);
   const [students, setStudents] = useState([]);
   const [courses, setCourses] = useState([]);
   const [requests, setRequests] = useState([]); // Track advisor's own requests
@@ -104,7 +106,6 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
   };
 
   const handleWithdraw = async (id) => {
-    if (!window.confirm('Are you sure you want to withdraw this request?')) return;
     try {
       const res = await fetch(`/api/extra-hours/${id}/withdraw`, {
         method: 'PATCH',
@@ -121,6 +122,10 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
 
   return (
     <section className="page-content">
+      {withdrawalTarget && <DecisionDialog title="Withdraw extra-hours request?"
+        description={`The request for ${withdrawalTarget.student?.fullName || 'this student'} will be withdrawn from review.`}
+        confirmLabel="Withdraw request" cancelLabel="Keep request" onDismiss={() => setWithdrawalTarget(null)}
+        onConfirm={() => { setWithdrawalTarget(null); void handleWithdraw(withdrawalTarget._id); }} />}
       <div className="page-heading">
         <h1>Request extra credit hours</h1>
         <Button variant="quiet" onClick={onBack}>Back to Overview</Button>
@@ -182,7 +187,7 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
                 <td><strong>{req.status}</strong></td>
                 <td>
                   {req.status === 'Pending' ? (
-                    <Button variant="danger-outline" compact onClick={() => handleWithdraw(req._id)}>
+                    <Button variant="danger-outline" compact onClick={() => setWithdrawalTarget(req)}>
                       Withdraw
                     </Button>
                   ) : (

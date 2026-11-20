@@ -1,3 +1,4 @@
+import DecisionDialog from '../components/DecisionDialog.jsx';
 import Button from '../components/Button.jsx';
 
 import { useEffect, useRef, useState } from 'react';
@@ -25,6 +26,7 @@ export default function EligibleOtherCoursesPanel({
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
+  const [removalTarget, setRemovalTarget] = useState(null);
   const [busyCourse, setBusyCourse] = useState('');
   const [refresh, setRefresh] = useState(0);
 
@@ -234,12 +236,6 @@ export default function EligibleOtherCoursesPanel({
   async function removeCourse(courseCode) {
     if (!draft?.review?.canEdit || !draftTermId || busyCourse) return;
 
-    const confirmed = window.confirm(
-      `Remove ${courseCode} from this draft schedule?`
-    );
-
-    if (!confirmed) return;
-
     setBusyCourse(courseCode);
     setActionError('');
     setActionMessage('');
@@ -286,6 +282,10 @@ export default function EligibleOtherCoursesPanel({
       className="advising-students-page academic-history-page"
       aria-labelledby="eligible-other-courses-title"
     >
+      {removalTarget && <DecisionDialog title={`Remove ${removalTarget} from this draft?`}
+        description={`The course will be removed from the ${draft.schedule.term.name} draft schedule.`}
+        confirmLabel="Remove course" cancelLabel="Keep course" onDismiss={() => setRemovalTarget(null)}
+        onConfirm={() => { setRemovalTarget(null); void removeCourse(removalTarget); }} />}
       <div className="advising-directory-heading">
         <div>
           <h1
@@ -352,8 +352,8 @@ export default function EligibleOtherCoursesPanel({
           <ul>{draft.schedule.courses.filter((course) => draft.review.removableCourseCodes.includes(course.courseCode)).map((course) => (
             <li key={course.courseCode}>
               {course.courseCode} · {course.courseName}{' '}
-              <Button type="button" variant="primary" disabled={Boolean(busyCourse)}
-                aria-label={'Remove ' + course.courseCode + ' from draft'} onClick={() => removeCourse(course.courseCode)}>
+              <Button type="button" variant="danger-outline" disabled={Boolean(busyCourse)}
+                aria-label={'Remove ' + course.courseCode + ' from draft'} onClick={() => setRemovalTarget(course.courseCode)}>
                 {busyCourse === course.courseCode ? 'Removing…' : 'Remove from draft'}
               </Button>
             </li>

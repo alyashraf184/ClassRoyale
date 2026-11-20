@@ -1,4 +1,5 @@
 import Dropdown from '../components/Dropdown.jsx';
+import DecisionDialog from '../components/DecisionDialog.jsx';
 import Button from '../components/Button.jsx';
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
@@ -259,23 +260,9 @@ export default function GraduationPlanPanel({ studentId, onBack, onSessionExpire
                   {submitting ? 'Submitting…' : 'Submit plan'}
                 </Button>
               )}
-              {data.plan && (
-                isConfirmingDelete ? (
-                  <div className="delete-confirm" role="alertdialog" aria-label="Confirm deleting this draft">
-                    <span>Delete this draft? This cannot be undone.</span>
-                    <Button variant="danger" type="button" onClick={deleteDraft} disabled={deleting}>
-                      {deleting ? 'Deleting…' : 'Yes, delete'}
-                    </Button>
-                    <Button variant="quiet" type="button" onClick={() => setIsConfirmingDelete(false)} disabled={deleting}>
-                      Keep draft
-                    </Button>
-                  </div>
-                ) : (
-                  <Button variant="danger-outline" type="button" onClick={() => setIsConfirmingDelete(true)}>
-                    Delete draft
-                  </Button>
-                )
-              )}
+              {data.plan && <Button variant="danger-outline" disabled={deleting} onClick={() => setIsConfirmingDelete(true)}>
+                {deleting ? 'Deleting…' : 'Delete draft'}
+              </Button>}
             </div>
           )}
           {data.plan && data.plan.status === 'draft' && !data.canSubmit && (
@@ -284,6 +271,11 @@ export default function GraduationPlanPanel({ studentId, onBack, onSessionExpire
             </p>
           )}
         </form>
+        {data.plan && isConfirmingDelete && <DecisionDialog title="Delete graduation plan draft?"
+          description="This permanently removes the draft and its course assignments."
+          cancelLabel="Keep draft" confirmLabel="Delete draft"
+          onDismiss={() => setIsConfirmingDelete(false)}
+          onConfirm={() => { setIsConfirmingDelete(false); void deleteDraft(); }} />}
       </>}
     </section>
   );
