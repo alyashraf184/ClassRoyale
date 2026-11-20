@@ -1,15 +1,15 @@
 /* Scheduling preferences (requirement 57). Headings, fields, sections and buttons reuse the advising styles. */
-.preferences-notice { max-width: 85ch; margin: 0 0 20px; padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: var(--radius-control); background: var(--surface-soft); color: var(--ink); font-size: 14px; line-height: 1.6; }
+.preferences-notice { max-width: 85ch; margin: 0 0 20px; padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius-control); background: var(--surface-soft); color: var(--ink); font-size: 14px; line-height: 1.6; }
 .preferences-term-picker { max-width: 360px; margin-bottom: 20px; }
 .preferences-current-term { display: grid; gap: 4px; max-width: 360px; margin: 0 0 20px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-soft); }
 .preferences-current-term span { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .preferences-deadline { margin: 0; padding: 12px 16px; border-radius: var(--radius-control); font-size: 14px; font-weight: 700; }
-.preferences-deadline.is-open { border: 1px solid #b9d8c9; background: var(--surface-selected); color: var(--green-hover); }
+.preferences-deadline.is-open { border: 1px solid #b9d8c9; background: var(--surface-selected); color: var(--accent-hover); }
 .preferences-deadline.is-closed { border: 1px solid #e6d3a8; background: #fbf1dd; color: #805b17; }
 .preferences-list { display: grid; gap: 10px; margin: 16px 0 0; padding: 0; list-style: none; }
 .preferences-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); }
 .preferences-list li.has-error { border-color: #e3b4ad; background: #fdf6f5; }
-.preferences-rank { flex: 0 0 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-selected); color: var(--green); font-weight: 700; font-size: 14px; }
+.preferences-rank { flex: 0 0 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-selected); color: var(--accent); font-weight: 700; font-size: 14px; }
 .preferences-item-text { flex: 1 1 240px; min-width: 0; display: grid; gap: 3px; font-size: 14px; overflow-wrap: anywhere; }
 .preferences-item-type { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
 .preferences-item-actions { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -1,6 +1,6 @@
 .advising-students-page { flex: 1; padding: 34px 0 40px; }
 .advising-directory-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
-.advising-directory-heading h1 { margin: 0; color: var(--ink); font: 800 clamp(30px, 3vw, 40px)/1.1 'Manrope', sans-serif; letter-spacing: -.025em; }
+.advising-directory-heading h1 { margin: 0; color: var(--ink); font: 800 clamp(30px, 3vw, 40px)/1.1 var(--font-ui); letter-spacing: -.025em; }
 .advising-directory-actions { display: flex; flex-wrap: wrap; gap: 18px; }
 .advising-directory-actions .text-button { margin: 0; }
 .advising-directory-actions .text-button:disabled { cursor: wait; opacity: 0.65; }
@@ -9,12 +9,12 @@
 .advising-search-field { display: grid; gap: 8px; flex: 1 1 320px; }
 .advising-search-field label { font-size: 13px; font-weight: 700; }
 .advising-search-field input, .advising-search-field select { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font: inherit; }
-.advising-search-field input:focus-visible, .advising-search-field select:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.advising-search-field input:focus-visible, .advising-search-field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .advising-directory-filters { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 20px rgba(24,43,48,.05); min-width: 0; }
 .advising-directory-filters legend { font-size: 14px; font-weight: 700; padding: 0 6px; }
 .advising-filter-note { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
-.advising-search-button { min-height: 44px; padding: 10px 24px; border: 0; border-radius: 4px; background: var(--green); color: #fff; font: inherit; cursor: pointer; }
-.advising-search-button:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
+.advising-search-button { min-height: 44px; padding: 10px 24px; border: 0; border-radius: 4px; background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
+.advising-search-button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .advising-directory-search .text-button { margin: 0; min-height: 44px; }
 .advising-directory-search .text-button:disabled { cursor: not-allowed; opacity: 0.6; }
 .advising-directory-error { color: #a5392c; }
@@ -46,8 +46,8 @@
 .advising-student-detail-row .advising-directory-heading h1 { font-size: 24px; }
 .advising-advisor-email { color: var(--muted); font-size: 12px; }
 .advising-directory-caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.advising-detail-button { padding: 8px 12px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--green); font: inherit; cursor: pointer; }
-.advising-detail-button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.advising-detail-button { padding: 8px 12px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--accent); font: inherit; cursor: pointer; }
+.advising-detail-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .advising-detail-section { padding: 24px 0; border-bottom: 1px solid var(--line); }
 .advising-detail-section h2 { margin: 0 0 16px; font-size: 22px; }
 .draft-setup { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
