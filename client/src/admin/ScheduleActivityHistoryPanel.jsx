@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 
 import { useEffect, useState } from 'react';
 
@@ -79,13 +80,13 @@ export default function ScheduleActivityHistoryPanel({
           </p>
         </div>
 
-        <button
+        <Button
           type="button"
-          className="admin-secondary-button"
+          variant="quiet"
           onClick={onBack}
         >
           Back
-        </button>
+        </Button>
       </div>
 
       {loading && <p>Loading history...</p>}

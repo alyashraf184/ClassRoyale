@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 import { useEffect, useState } from 'react';
 
@@ -74,7 +75,7 @@ export default function StudentExtraHoursPaymentPanel({ onBack, onSessionExpired
     <section className="page-content">
       <div className="page-heading">
         <h1>Extra credit hours</h1>
-        <button className="text-button" onClick={onBack}>Back to Overview</button>
+        <Button variant="quiet" onClick={onBack}>Back to Overview</Button>
       </div>
 
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -112,8 +113,8 @@ export default function StudentExtraHoursPaymentPanel({ onBack, onSessionExpired
                 <div className="payment-choice">
                   <h4>Choose Payment Method</h4>
                   <div className="record-actions">
-                    <button className="submit-button" onClick={() => handleSettle(req._id, 'Wallet')} disabled={processingId === req._id}>Pay from Wallet</button>
-                    <button className="admin-secondary-button" onClick={() => handleSettle(req._id, 'Installment')} disabled={processingId === req._id}>Add to Next Installment</button>
+                    <Button variant="primary" onClick={() => handleSettle(req._id, 'Wallet')} disabled={processingId === req._id}>Pay from Wallet</Button>
+                    <Button onClick={() => handleSettle(req._id, 'Installment')} disabled={processingId === req._id}>Add to Next Installment</Button>
                   </div>
                 </div>
               )}
@@ -125,15 +126,15 @@ export default function StudentExtraHoursPaymentPanel({ onBack, onSessionExpired
                   <p><strong>Status:</strong> {req.status === 'Paid' ? 'Paid in Full' : 'Deferred to Next Installment'}</p>
                   <p><strong>Amount:</strong> {req.totalCostMinor / 100} EGP</p>
                   <p><strong>Date:</strong> {new Date(req.updatedAt).toLocaleString()}</p>
-                  <button className="text-button" onClick={() => window.print()}>Print / Download Receipt</button>
+                  <Button onClick={() => window.print()}>Print / Download Receipt</Button>
                 </div>
               )}
 
               {/* Req 96: History Timeline */}
               <div>
-                <button className="text-button" onClick={() => loadHistory(req._id)}>
+                <Button variant="quiet" onClick={() => loadHistory(req._id)}>
                   {expandedHistory === req._id ? 'Hide History' : 'View Decision History'}
-                </button>
+                </Button>
                 
                 {expandedHistory === req._id && historyData[req._id] && (
                   <div className="decision-history">

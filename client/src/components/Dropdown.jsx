@@ -1,3 +1,4 @@
+import { Check, ChevronDown, Square, SquareCheck } from 'lucide-react';
 import { Children, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './dropdown.css';
@@ -47,7 +48,8 @@ export default function Dropdown({ children, value = '', onChange, multiple = fa
 
   function show() {
     if (disabled) return;
-    setActive(Math.max(0, options.findIndex((option) => !option.disabled && values.includes(option.value))));
+    const selectedIndex = options.findIndex((option) => !option.disabled && values.includes(option.value));
+    setActive(selectedIndex >= 0 ? selectedIndex : options.findIndex((option) => !option.disabled));
     setOpen(true);
   }
 
@@ -133,7 +135,7 @@ export default function Dropdown({ children, value = '', onChange, multiple = fa
       onClick={() => open ? close() : show()} onKeyDown={(event) => {
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); show(); }
       }}>
-      <span className="ui-dropdown-value">{display}</span><span className={`ui-dropdown-arrow ${open ? 'is-open' : ''}`} aria-hidden="true" />
+      <span className="ui-dropdown-value">{display}</span><ChevronDown className="ui-dropdown-arrow" size={16} aria-hidden="true" />
     </button>
     {!multiple && <select className="ui-dropdown-native" tabIndex={-1} aria-hidden="true" name={name} value={value}
       disabled={disabled} required={required} onChange={onChange} onInvalid={(event) => { event.preventDefault(); trigger.current?.focus(); show(); }}>
@@ -147,9 +149,8 @@ export default function Dropdown({ children, value = '', onChange, multiple = fa
         return <div id={`${menuId}-${index}`} key={option.value} data-index={index} role="option" aria-selected={checked} aria-disabled={option.disabled || undefined}
           className={`ui-dropdown-option ${checked ? 'is-selected' : ''} ${index === active ? 'is-active' : ''} ${option.disabled ? 'is-disabled' : ''}`}
           onMouseMove={() => setActive(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(option)}>
-          {multiple ? <input type="checkbox" checked={checked} disabled={option.disabled} tabIndex={-1} aria-label={option.label}
-            onClick={(event) => event.stopPropagation()} onChange={() => choose(option)} />
-            : <span className="ui-dropdown-check" aria-hidden="true">{checked ? '✓' : ''}</span>}
+          {multiple ? (checked ? <SquareCheck size={16} aria-hidden="true" /> : <Square size={16} aria-hidden="true" />)
+            : <span className="ui-dropdown-check" aria-hidden="true">{checked && <Check size={15} />}</span>}
           <span>{option.label}</span>
         </div>;
       })}

@@ -1,3 +1,5 @@
+import Dropdown from '../components/Dropdown.jsx';
+import Button from '../components/Button.jsx';
 import { useEffect, useState } from 'react';
 import LoadingState from '../components/LoadingState.jsx';
 
@@ -68,7 +70,7 @@ export default function BachelorProjectPanel({ studentId, revision, onSessionExp
     <section className="course-detail-card no-print" aria-labelledby="bachelor-project-heading">
       <h2 id="bachelor-project-heading">Bachelor project</h2>
       {loading ? <LoadingState label="Loading bachelor-project eligibility" /> : error && !data ? <div role="alert">
-        <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+        <p>{error}</p><Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div> : data && <>
         <p>{data.eligibility.eligible == null
           ? `Eligibility cannot be determined: ${data.eligibility.reason}`
@@ -78,19 +80,19 @@ export default function BachelorProjectPanel({ studentId, revision, onSessionExp
         <form onSubmit={save}>
           <label>
             Project season
-            <select value={season} disabled={saving} onChange={(event) => setSeason(event.target.value)}>
+            <Dropdown value={season} disabled={saving} onChange={(event) => setSeason(event.target.value)}>
               <option value="">No bachelor project selected</option>
               {seasons.map((item) => <option value={item} key={item}>{item}</option>)}
-            </select>
+            </Dropdown>
           </label>
           {error && <div className="schedule-assignment-error" role="alert">
             <p>{error}</p>
-            <button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Refresh eligibility</button>
+            <Button variant="quiet" type="button" onClick={() => setRefresh((value) => value + 1)}>Refresh eligibility</Button>
           </div>}
-          <button className="schedule-action-button" type="submit"
+          <Button variant="primary" type="submit"
             disabled={saving || !hasChanges || (Boolean(season) && (!eligible || data.courseLimits.issues.length > 0))}>
             {saving ? 'Saving bachelor project…' : 'Save bachelor-project selection'}
-          </button>
+          </Button>
         </form>
       </>}
     </section>

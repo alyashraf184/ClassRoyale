@@ -81,7 +81,6 @@
 .record-filters form { flex: 1 1 300px; }
 .record-filters form input { flex: 1 1 175px; }
 .record-filters .ui-dropdown { flex: 0 1 220px; }
-.record-filters .submit-button, .record-actions .submit-button { margin: 0; }
 .record-list { display: grid; gap: 15px; }
 .record-card, .request-form { padding: clamp(16px, 2.1vw, 28px); border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); line-height: 1.5; }
 .record-heading { align-items: baseline; justify-content: space-between; gap: 8px 20px; }

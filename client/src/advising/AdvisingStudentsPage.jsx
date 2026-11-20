@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import useNavigationState from '../hooks/useNavigationState.js';
 import Dropdown from '../components/Dropdown.jsx';
 import { Fragment, useEffect, useRef, useState } from 'react';
@@ -92,8 +93,8 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
           <h2 id="advising-students-title">Student directory</h2>
         </div>
         <div className="advising-directory-actions">
-          <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh list</button>
-          <button className="text-button" type="button" onClick={onBack}>Back to overview</button>
+          <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh list</Button>
+          <Button variant="quiet" type="button" onClick={onBack}>Back to overview</Button>
         </div>
       </div>
       <form className="student-directory-filters" role="search" onSubmit={(event) => event.preventDefault()}>
@@ -102,8 +103,7 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
               setSearchInput(event.target.value);
               setSearch(event.target.value.trim());
             }} />
-        <button
-          className="student-directory-filter-button"
+        <Button
           type="button"
           aria-label={`Filters${activeFilterCount ? `, ${activeFilterCount} active` : ''}`}
           aria-expanded={filtersOpen}
@@ -112,8 +112,8 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
         >
           <Filter size={17} aria-hidden="true" />
           Filters{activeFilterCount ? ` (${activeFilterCount})` : ''}
-        </button>
-        <button className="text-button" type="button" disabled={!searchInput && !search && !activeFilterCount} onClick={clearAll}>Clear all</button>
+        </Button>
+        <Button variant="quiet" type="button" disabled={!searchInput && !search && !activeFilterCount} onClick={clearAll}>Clear all</Button>
       </form>
       {filtersOpen && (
         <div className="student-directory-filter-menu" id="advising-student-filter-menu" hidden={!filtersOpen}>
@@ -141,13 +141,13 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
               {values.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </Dropdown>
           </div>)}
-          {activeFilterCount > 0 && <button className="text-button" type="button" onClick={() => setFilters({})}>Clear filters</button>}
+          {activeFilterCount > 0 && <Button variant="quiet" type="button" onClick={() => setFilters({})}>Clear filters</Button>}
         </div>
       )}
       {loading ? <LoadingState label="Loading advising students" /> : error ? (
         <div role="alert" className="advising-directory-error">
           <p>{error}</p>
-          <button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+          <Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
         </div>
       ) : (
         <>
@@ -169,9 +169,9 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
                   <td>{student.workflowStatus || 'Not available'}</td><td>{student.blockingStep || 'None recorded'}</td>
                   <td>{student.lastUpdated ? <time dateTime={student.lastUpdated}>{updateTime(student.lastUpdated)}</time> : 'Not available'}</td>
                   <td>{student.isActive ? 'Active' : 'Inactive'}</td>
-                  <td className="student-directory-actions-cell"><button className="advising-detail-button" id={`advising-open-${student.id}`} type="button" aria-expanded={selectedStudentId === student.id} aria-label={`View advising details for ${student.fullName}`} onClick={() => setSelectedStudentId(selectedStudentId === student.id ? null : student.id)}>
+                  <td className="student-directory-actions-cell"><Button compact id={`advising-open-${student.id}`} type="button" aria-expanded={selectedStudentId === student.id} aria-label={`View advising details for ${student.fullName}`} onClick={() => setSelectedStudentId(selectedStudentId === student.id ? null : student.id)}>
                     {selectedStudentId === student.id ? 'Hide details' : 'View details'}
-                  </button></td>
+                  </Button></td>
                 </tr>
                 {selectedStudentId === student.id && <tr className="advising-student-detail-row"><td colSpan="11"><AdvisingStudentDetails studentId={student.id} onBack={() => setSelectedStudentId(null)} onSessionExpired={onSessionExpired} /></td></tr>}
                 </Fragment>)}</tbody>

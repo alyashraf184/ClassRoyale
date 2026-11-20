@@ -1,3 +1,5 @@
+import Dropdown from '../components/Dropdown.jsx';
+import Button from '../components/Button.jsx';
 import useNavigationState from '../hooks/useNavigationState.js';
 import { useEffect, useState } from 'react';
 import LoadingState from '../components/LoadingState.jsx';
@@ -134,14 +136,14 @@ export default function GraduationPlansPage({ onSessionExpired }) {
             <h2 id="graduation-plan-detail-title">Graduation plan details</h2>
           </div>
           <div className="advising-directory-actions">
-            <button className="text-button" type="button" onClick={() => setSelectedPlanId('')}>Back to results</button>
-            <button className="text-button" type="button" disabled={detailsLoading} onClick={() => setDetailsRefresh((value) => value + 1)}>Refresh details</button>
+            <Button variant="quiet" type="button" onClick={() => setSelectedPlanId('')}>Back to results</Button>
+            <Button variant="quiet" type="button" disabled={detailsLoading} onClick={() => setDetailsRefresh((value) => value + 1)}>Refresh details</Button>
           </div>
         </div>
         {detailsLoading && <LoadingState label="Loading graduation plan details" />}
         {detailsError && <div className="form-error" role="alert">
           <p>{detailsError}</p>
-          <button className="text-button" type="button" onClick={() => setDetailsRefresh((value) => value + 1)}>Try again</button>
+          <Button type="button" onClick={() => setDetailsRefresh((value) => value + 1)}>Try again</Button>
         </div>}
         {decisionError && <p className="form-error" role="alert">{decisionError}</p>}
         {decisionMessage && <p role="status">{decisionMessage}</p>}
@@ -158,12 +160,12 @@ export default function GraduationPlansPage({ onSessionExpired }) {
             />
           </label>
           <div className="mandatory-removal-decision-actions">
-            <button className="text-button" type="button" disabled={decisionSaving || responseNote.trim().length < 5} onClick={() => decidePlan('accept')}>
+            <Button variant="primary" type="button" disabled={decisionSaving || responseNote.trim().length < 5} onClick={() => decidePlan('accept')}>
               {decisionSaving ? 'Saving…' : 'Accept plan'}
-            </button>
-            <button className="text-button" type="button" disabled={decisionSaving || responseNote.trim().length < 5} onClick={() => decidePlan('reject')}>
+            </Button>
+            <Button variant="danger-outline" type="button" disabled={decisionSaving || responseNote.trim().length < 5} onClick={() => decidePlan('reject')}>
               {decisionSaving ? 'Saving…' : 'Reject plan'}
-            </button>
+            </Button>
           </div>
           {!decisionSaving && responseNote.trim().length < 5 && (
             <p className="mandatory-removal-decision-hint">Write a response note of at least 5 characters to enable a decision ({responseNote.trim().length}/5).</p>
@@ -179,7 +181,7 @@ export default function GraduationPlansPage({ onSessionExpired }) {
         <div>
           <h2 id="graduation-plans-title">Graduation plans</h2>
         </div>
-        <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
+        <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
       </div>
       <p className="workflow-dashboard-intro">
         Search by student ID, Advisor name or Advisor GUC email. Filter by Advisor, status or inclusive submission-date
@@ -201,16 +203,16 @@ export default function GraduationPlansPage({ onSessionExpired }) {
           />
         </label>
         <label htmlFor="graduation-plan-advisor">Advisor
-          <select id="graduation-plan-advisor" value={filterInputs.advisorId} onChange={(event) => setFilterInputs((current) => ({ ...current, advisorId: event.target.value }))}>
+          <Dropdown id="graduation-plan-advisor" value={filterInputs.advisorId} onChange={(event) => setFilterInputs((current) => ({ ...current, advisorId: event.target.value }))}>
             <option value="">All Advisors</option>
             {advisors.map((advisor) => <option key={advisor.id} value={advisor.id}>{advisor.fullName}</option>)}
-          </select>
+          </Dropdown>
         </label>
         <label htmlFor="graduation-plan-status">Status
-          <select id="graduation-plan-status" value={filterInputs.status} onChange={(event) => setFilterInputs((current) => ({ ...current, status: event.target.value }))}>
+          <Dropdown id="graduation-plan-status" value={filterInputs.status} onChange={(event) => setFilterInputs((current) => ({ ...current, status: event.target.value }))}>
             <option value="">All statuses</option>
             {PLAN_STATUSES.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}
-          </select>
+          </Dropdown>
         </label>
         <label htmlFor="graduation-plan-from">Submitted from
           <input id="graduation-plan-from" type="date" value={filterInputs.from} onChange={(event) => setFilterInputs((current) => ({ ...current, from: event.target.value }))} />
@@ -218,18 +220,18 @@ export default function GraduationPlansPage({ onSessionExpired }) {
         <label htmlFor="graduation-plan-to">Submitted through
           <input id="graduation-plan-to" type="date" value={filterInputs.to} onChange={(event) => setFilterInputs((current) => ({ ...current, to: event.target.value }))} />
         </label>
-        <button className="text-button" type="submit" disabled={loading}>Apply</button>
-        {hasActiveFilters && <button className="text-button" type="button" disabled={loading} onClick={() => {
+        <Button variant="primary" type="submit" disabled={loading}>Apply</Button>
+        {hasActiveFilters && <Button variant="quiet" type="button" disabled={loading} onClick={() => {
           setSearchInput('');
           setSearch('');
           setFilterInputs(EMPTY_FILTERS);
           setFilters(EMPTY_FILTERS);
-        }}>Clear filters</button>}
+        }}>Clear filters</Button>}
       </form>
       {loading && <LoadingState label="Loading graduation plans" />}
       {error && <div className="form-error" role="alert">
         <p>{error}</p>
-        <button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+        <Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div>}
       {!loading && !error && !plans.length && <p className="admin-empty">{search ? 'No plans match this search.' : 'No graduation plans have been submitted.'}</p>}
       {!loading && !error && plans.length > 0 && <>
@@ -249,7 +251,7 @@ export default function GraduationPlansPage({ onSessionExpired }) {
               <td>{plan.advisor.fullName}</td>
               <td>{formatDate(plan.submittedAt)}</td>
               <td><span className={statusClass(plan.status)}>{statusLabel(plan.status)}</span></td>
-              <td><button className="text-button" type="button" aria-label={`Open the graduation plan for ${plan.student.fullName}`} onClick={() => setSelectedPlanId(plan.id)}>Open details</button></td>
+              <td><Button variant="quiet" type="button" aria-label={`Open the graduation plan for ${plan.student.fullName}`} onClick={() => setSelectedPlanId(plan.id)}>Open details</Button></td>
             </tr>)}</tbody>
           </table>
         </div>

@@ -1,3 +1,4 @@
+import Button from './components/Button.jsx';
 import StudentExtraHoursPaymentPanel from './advising/StudentExtraHoursPaymentPanel.jsx';
 import ExtraHoursApprovalsPage from './admin/ExtraHoursApprovalsPage.jsx';
 import useNavigationState from './hooks/useNavigationState.js';
@@ -931,16 +932,16 @@ export default function App() {
             </div>
 
             <div className="profile-heading-actions">
-              <button className="text-button" type="button" disabled={isLoadingProfile} onClick={openProfile}>
+              <Button variant="quiet" type="button" disabled={isLoadingProfile} onClick={openProfile}>
                 Refresh profile
-              </button>
-              <button
-                className="text-button"
+              </Button>
+              <Button
+                variant="quiet"
                 type="button"
                 onClick={() => setCurrentView('home')}
               >
                 Back to overview
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -958,13 +959,12 @@ export default function App() {
             >
               <p>{profileError}</p>
 
-              <button
-                className="text-button"
+              <Button
                 type="button"
                 onClick={openProfile}
               >
                 Try again
-              </button>
+              </Button>
             </div>
           ) : profile ? (
             <>
@@ -985,15 +985,15 @@ export default function App() {
                   <div className="profile-email-row">
                     <p>{profile.email}</p>
 
-                    <button
-                      className="profile-email-action"
+                    <Button
+                      variant="quiet"
                       type="button"
                       onClick={
                         startProfilePasswordChange
                       }
                     >
                       Change password
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
@@ -1137,15 +1137,15 @@ export default function App() {
               <p>{unreadCount} unread</p>
             </div>
 
-            <button
-              className="text-button"
+            <Button
+              variant="quiet"
               type="button"
               onClick={() =>
                 setCurrentView('home')
               }
             >
               Back to overview
-            </button>
+            </Button>
           </div>
 
           {notificationError && (
@@ -1298,15 +1298,15 @@ export default function App() {
                     </p>
                   )}
 
-                  <button
-                    className="submit-button"
+                  <Button
+                    variant="primary"
                     type="submit"
                     disabled={isSubmitting}
                   >
                     {isSubmitting
                       ? 'Sending code…'
                       : 'Send verification code'}
-                  </button>
+                  </Button>
                 </form>
 
                 <p className="domain-note">
@@ -1315,15 +1315,15 @@ export default function App() {
                   test inbox.
                 </p>
 
-                <button
-                  className="text-button"
+                <Button
+                  variant="quiet"
                   type="button"
                   onClick={returnToLogin}
                 >
                   {user
                     ? 'Back to profile'
                     : 'Back to sign in'}
-                </button>
+                </Button>
               </>
             ) : authView ===
               'confirm-reset' ? (
@@ -1417,19 +1417,19 @@ export default function App() {
                     </p>
                   )}
 
-                  <button
-                    className="submit-button"
+                  <Button
+                    variant="primary"
                     type="submit"
                     disabled={isSubmitting}
                   >
                     {isSubmitting
                       ? 'Updating password…'
                       : 'Update password'}
-                  </button>
+                  </Button>
                 </form>
 
-                <button
-                  className="text-button"
+                <Button
+                  variant="quiet"
                   type="button"
                   onClick={() => {
                     setErrorMessage('');
@@ -1439,7 +1439,7 @@ export default function App() {
                   }}
                 >
                   Request a new code
-                </button>
+                </Button>
               </>
             ) : authView ===
               'reset-complete' ? (
@@ -1456,15 +1456,15 @@ export default function App() {
                   {resetMessage}
                 </p>
 
-                <button
-                  className="submit-button"
+                <Button
+                  variant="primary"
                   type="button"
                   onClick={returnToLogin}
                 >
                   {user
                     ? 'Back to profile'
                     : 'Back to sign in'}
-                </button>
+                </Button>
               </div>
             ) : (
               <>
@@ -1528,19 +1528,19 @@ export default function App() {
                     </p>
                   )}
 
-                  <button
-                    className="submit-button"
+                  <Button
+                    variant="primary"
                     type="submit"
                     disabled={isSubmitting}
                   >
                     {isSubmitting
                       ? 'Signing in…'
                       : 'Sign in'}
-                  </button>
+                  </Button>
                 </form>
 
-                <button
-                  className="text-button forgot-password"
+                <Button
+                  variant="quiet" className="forgot-password"
                   type="button"
                   onClick={() => {
                     setResetEmail(email);
@@ -1551,7 +1551,7 @@ export default function App() {
                   }}
                 >
                   Forgot password?
-                </button>
+                </Button>
 
                 <p className="domain-note">
                   Student email ends in @student.guc.edu.eg. Staff use @guc.edu.eg.

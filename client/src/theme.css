@@ -145,7 +145,6 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
 .detail-lists ul { gap: 8px; line-height: 1.6; }
 .schedule-admin { margin-top: 0; }
 .schedule-form { padding: 24px; }
-.schedule-form .submit-button, .admin-subheading > .submit-button { margin-top: 0; }
 .course-slot-list div, .weekly-slot { background: var(--surface-soft); border-radius: var(--radius-control); }
 .course-slot-list { font-size: 13px; line-height: 1.5; }
 .weekly-slot { border-left: 3px solid var(--accent); }
@@ -156,7 +155,6 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
 .student-directory-filters { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
 .student-directory-filters input { flex: 1 1 280px; }
 .student-directory-filters select { flex: 1 1 150px; }
-.student-directory-filters .submit-button { margin: 0; }
 .student-directory-detail { margin-top: 24px; padding: 24px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
 .student-directory-detail h3 { margin-top: 0; font: 700 20px var(--font-ui); }
 .student-directory-detail > p { color: #33463d; font-size: 14px; line-height: 1.6; }

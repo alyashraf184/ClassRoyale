@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
 
@@ -122,7 +123,7 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
     <section className="page-content">
       <div className="page-heading">
         <h1>Request extra credit hours</h1>
-        <button className="text-button" onClick={onBack}>Back to Overview</button>
+        <Button variant="quiet" onClick={onBack}>Back to Overview</Button>
       </div>
 
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -152,9 +153,9 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
           </div>
         </div>
 
-        <button type="submit" className="submit-button" disabled={loading || !selectedTerm || !selectedCourses.length}>
+        <Button type="submit" variant="primary" disabled={loading || !selectedTerm || !selectedCourses.length}>
           {loading ? 'Submitting...' : 'Submit Request'}
-        </button>
+        </Button>
       </form>
 
       {/* Req 96 & 97: Advisor's Request List */}
@@ -181,9 +182,9 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
                 <td><strong>{req.status}</strong></td>
                 <td>
                   {req.status === 'Pending' ? (
-                    <button className="table-action table-action-danger" onClick={() => handleWithdraw(req._id)}>
+                    <Button variant="danger-outline" compact onClick={() => handleWithdraw(req._id)}>
                       Withdraw
-                    </button>
+                    </Button>
                   ) : (
                     <span className="record-meta">No actions available</span>
                   )}

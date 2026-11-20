@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
@@ -112,9 +113,9 @@ export default function TranscriptView({ baseEndpoint, onBack, onSessionExpired 
           {transcript && <p className="advising-directory-intro">{[student.studentId || 'Student ID not provided', student.major || 'Major not provided', `Academic year ${transcript.academicYear}`].join(' · ')}</p>}
         </div>
         <div className="advising-directory-actions no-print">
-          <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
-          <button className="text-button" type="button" disabled={loading || Boolean(error) || !transcript} onClick={() => window.print()}>Print</button>
-          <button className="text-button" type="button" onClick={onBack}>Back to academic history</button>
+          <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
+          <Button type="button" disabled={loading || Boolean(error) || !transcript} onClick={() => window.print()}>Print</Button>
+          <Button variant="quiet" type="button" onClick={onBack}>Back to academic history</Button>
         </div>
       </div>
       {years.length > 0 && <div className="transcript-toolbar no-print">
@@ -124,11 +125,11 @@ export default function TranscriptView({ baseEndpoint, onBack, onSessionExpired 
             {years.map((year) => <option key={year} value={year}>{year}</option>)}
           </Dropdown>
         </div>
-        <button className="advising-search-button" type="button" disabled={loading || downloading || Boolean(error) || !transcript} onClick={downloadPdf}>{downloading ? 'Preparing PDF…' : 'Download PDF'}</button>
+        <Button variant="primary" type="button" disabled={loading || downloading || Boolean(error) || !transcript} onClick={downloadPdf}>{downloading ? 'Preparing PDF…' : 'Download PDF'}</Button>
         {downloadError && <p className="advising-directory-error transcript-download-error" role="alert">{downloadError}</p>}
       </div>}
       {loading ? <LoadingState label="Loading transcript" /> : error ? <div role="alert" className="advising-directory-error">
-        <p>{error}</p><button className="text-button no-print" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+        <p>{error}</p><Button className="no-print" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div> : !transcript ? <p>No transcripts available yet.</p> : <>
         {transcript.seasons.map((season) => <section className="advising-detail-section" key={season.season} aria-labelledby={`transcript-${season.season}-heading`}>
           <h2 id={`transcript-${season.season}-heading`}>{season.termName}</h2>

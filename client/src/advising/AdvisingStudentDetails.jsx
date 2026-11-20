@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 
 import useNavigationState from '../hooks/useNavigationState.js';
 import StudentSchedulePage from '../StudentSchedulePage.jsx';
@@ -178,9 +179,9 @@ export function CreateDraftSchedulePanel({ studentId, onBack, onSessionExpired, 
           <h1>Create Open Draft Schedule</h1>
           <p className="advising-directory-intro">Select a term to review the student’s preferences before creating a draft.</p>
         </div>
-        <button type="button" className="text-button" onClick={onBack}>
+        <Button type="button" variant="quiet" onClick={onBack}>
           Back to advising details
-        </button>
+        </Button>
       </div>
 
       {loading ? (
@@ -244,14 +245,14 @@ export function CreateDraftSchedulePanel({ studentId, onBack, onSessionExpired, 
           {message && <p className="admin-notice" role="status">{message}</p>}
 
           <div className="advising-directory-actions">
-            <button
-              className="schedule-action-button"
+            <Button
+              variant="primary"
               type="button"
               disabled={!selectedTerm || loadingPreferences || saving || Boolean(message)}
               onClick={createDraft}
             >
               {saving ? 'Creating draft...' : 'Create Open Draft Schedule'}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -345,26 +346,26 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
         </div>
 
         <div className="advising-directory-actions">
-          <button className="schedule-action-button" type="button" onClick={() => setShowCreateDraft(true)}>
+          <Button variant="primary" type="button" onClick={() => setShowCreateDraft(true)}>
             Create Open Draft Schedule
-          </button>
-          <button className="text-button" type="button" onClick={() => setShowSchedule(true)}>View weekly schedule</button>
-          <button className="text-button" type="button" onClick={() => setShowSlotRequests(true)}>Review slot-change requests</button>
-          <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh details</button>
-          <button className="text-button" type="button" onClick={() => setShowHistory(true)}>View academic history</button>
-          <button className="text-button" type="button" onClick={() => setShowPreferences(true)}>View scheduling preferences</button>
-          <button className="text-button" type="button" onClick={() => setShowCandidates(true)}>View mandatory-course candidates</button>
-          <button className="text-button" type="button" onClick={() => setShowEligibleCourses(true)}>View other eligible courses</button>
-          <button className="text-button" type="button" onClick={() => setShowExitExam(true)}>Request exit exam</button>
-          <button className="text-button" type="button" onClick={() => setShowGraduationPlan(true)}>Graduation plan</button>
-          <button className="text-button" type="button" onClick={onBack}>Back to results</button>
+          </Button>
+          <Button variant="quiet" type="button" onClick={() => setShowSchedule(true)}>View weekly schedule</Button>
+          <Button variant="quiet" type="button" onClick={() => setShowSlotRequests(true)}>Review slot-change requests</Button>
+          <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh details</Button>
+          <Button variant="quiet" type="button" onClick={() => setShowHistory(true)}>View academic history</Button>
+          <Button variant="quiet" type="button" onClick={() => setShowPreferences(true)}>View scheduling preferences</Button>
+          <Button variant="quiet" type="button" onClick={() => setShowCandidates(true)}>View mandatory-course candidates</Button>
+          <Button variant="quiet" type="button" onClick={() => setShowEligibleCourses(true)}>View other eligible courses</Button>
+          <Button variant="quiet" type="button" onClick={() => setShowExitExam(true)}>Request exit exam</Button>
+          <Button variant="quiet" type="button" onClick={() => setShowGraduationPlan(true)}>Graduation plan</Button>
+          <Button variant="quiet" type="button" onClick={onBack}>Back to results</Button>
         </div>
       </div>
 
       {loading ? <LoadingState label="Loading advising details" /> : error ? (
         <div role="alert" className="advising-directory-error">
           <p>{error}</p>
-          <button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+          <Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
         </div>
       ) : student && (
         <>

@@ -1,3 +1,5 @@
+import Dropdown from '../components/Dropdown.jsx';
+import Button from '../components/Button.jsx';
 import useNavigationState from '../hooks/useNavigationState.js';
 import { useEffect, useState } from 'react';
 import LoadingState from '../components/LoadingState.jsx';
@@ -134,14 +136,14 @@ export default function ExitExamRequestsPage({ onSessionExpired }) {
             <h2 id="exit-exam-detail-title">Exit-exam request details</h2>
           </div>
           <div className="advising-directory-actions">
-            <button className="text-button" type="button" onClick={() => setSelectedRequestId('')}>Back to results</button>
-            <button className="text-button" type="button" disabled={detailsLoading} onClick={() => setDetailsRefresh((value) => value + 1)}>Refresh details</button>
+            <Button variant="quiet" type="button" onClick={() => setSelectedRequestId('')}>Back to results</Button>
+            <Button variant="quiet" type="button" disabled={detailsLoading} onClick={() => setDetailsRefresh((value) => value + 1)}>Refresh details</Button>
           </div>
         </div>
         {detailsLoading && <LoadingState label="Loading exit-exam request details" />}
         {detailsError && <div className="form-error" role="alert">
           <p>{detailsError}</p>
-          <button className="text-button" type="button" onClick={() => setDetailsRefresh((value) => value + 1)}>Try again</button>
+          <Button type="button" onClick={() => setDetailsRefresh((value) => value + 1)}>Try again</Button>
         </div>}
         {decisionError && <p className="form-error" role="alert">{decisionError}</p>}
         {decisionMessage && <p role="status">{decisionMessage}</p>}
@@ -171,12 +173,12 @@ export default function ExitExamRequestsPage({ onSessionExpired }) {
             />
           </label>
           <div className="mandatory-removal-decision-actions">
-            <button className="text-button" type="button" disabled={decisionSaving || responseNote.trim().length < 5} onClick={() => decideRequest('approve')}>
+            <Button variant="primary" type="button" disabled={decisionSaving || responseNote.trim().length < 5} onClick={() => decideRequest('approve')}>
               {decisionSaving ? 'Saving…' : 'Approve request'}
-            </button>
-            <button className="text-button" type="button" disabled={decisionSaving || responseNote.trim().length < 5} onClick={() => decideRequest('reject')}>
+            </Button>
+            <Button variant="danger-outline" type="button" disabled={decisionSaving || responseNote.trim().length < 5} onClick={() => decideRequest('reject')}>
               {decisionSaving ? 'Saving…' : 'Reject request'}
-            </button>
+            </Button>
           </div>
           {!decisionSaving && responseNote.trim().length < 5 && (
             <p className="mandatory-removal-decision-hint">Write a response note of at least 5 characters to enable a decision ({responseNote.trim().length}/5).</p>
@@ -192,21 +194,21 @@ export default function ExitExamRequestsPage({ onSessionExpired }) {
         <div>
           <h2 id="exit-exam-requests-title">Exit-exam requests</h2>
         </div>
-        <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
+        <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
       </div>
       <p className="workflow-dashboard-intro">Approval lets the course be represented by an exit exam in the graduation plan. Rejection requires the Advisor to place the course in a valid term before submitting the plan.</p>
       <form className="mandatory-removal-search" onSubmit={(event) => event.preventDefault()}>
         <label htmlFor="exit-exam-status">Status
-          <select id="exit-exam-status" value={status} onChange={(event) => setStatus(event.target.value)}>
+          <Dropdown id="exit-exam-status" value={status} onChange={(event) => setStatus(event.target.value)}>
             <option value="">All statuses</option>
             {['pending', 'approved', 'rejected', 'withdrawn'].map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}
-          </select>
+          </Dropdown>
         </label>
       </form>
       {loading && <LoadingState label="Loading exit-exam requests" />}
       {error && <div className="form-error" role="alert">
         <p>{error}</p>
-        <button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+        <Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div>}
       {!loading && !error && !requests.length && <p className="admin-empty">No exit-exam requests {status ? `with status “${statusLabel(status)}”` : 'have been submitted'}.</p>}
       {!loading && !error && requests.length > 0 && <>
@@ -230,7 +232,7 @@ export default function ExitExamRequestsPage({ onSessionExpired }) {
               <td>{reasonLabel(request.reasonType)}</td>
               <td>{formatDate(request.submittedAt)}</td>
               <td><span className={statusClass(request.status)}>{statusLabel(request.status)}</span></td>
-              <td><button className="text-button" type="button" aria-label={`Open ${request.courseCode} request for ${request.studentName}`} onClick={() => setSelectedRequestId(request.id)}>Open details</button></td>
+              <td><Button variant="quiet" type="button" aria-label={`Open ${request.courseCode} request for ${request.studentName}`} onClick={() => setSelectedRequestId(request.id)}>Open details</Button></td>
             </tr>)}</tbody>
           </table>
         </div>

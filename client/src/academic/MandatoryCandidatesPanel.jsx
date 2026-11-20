@@ -1,3 +1,5 @@
+import Dropdown from '../components/Dropdown.jsx';
+import Button from '../components/Button.jsx';
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
 import './academic.css';
@@ -133,13 +135,13 @@ export default function MandatoryCandidatesPanel({
           {student && <p className="advising-directory-intro">{[student.studentId || 'Student ID not provided', student.major || 'Major not provided'].join(' · ')}</p>}
         </div>
         <div className="advising-directory-actions">
-          <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
-          {onBack && <button className="text-button" type="button" onClick={onBack}>{backLabel}</button>}
+          <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
+          {onBack && <Button variant="quiet" type="button" onClick={onBack}>{backLabel}</Button>}
         </div>
       </div>
       <p className="mandatory-rule">Failed and unattended courses are mandatory unless an approved removal applies.</p>
       {loading ? <LoadingState label="Loading mandatory-course candidates" /> : error ? <div role="alert" className="advising-directory-error">
-        <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+        <p>{error}</p><Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div> : data && <>
         {requestOptionsError && <p className="advising-directory-error" role="alert">{requestOptionsError}</p>}
         {requestError && <p className="advising-directory-error" role="alert">{requestError}</p>}
@@ -173,28 +175,28 @@ export default function MandatoryCandidatesPanel({
                     ? <details><summary>No eligible reason</summary><ul>{requestCourse.reasons.map((item) => (
                       <li key={item.type}>{item.label}: {item.unavailableReason}</li>
                     ))}</ul></details>
-                    : <button className="text-button" type="button" onClick={() => {
+                    : <Button variant="quiet" type="button" onClick={() => {
                     setRequestError('');
                     setRequestCourseId(requestCourse.courseId);
                     setRequestReasonType(availableReasons[0]?.type ?? '');
                     setRequestReason('');
-                  }}>Request removal</button>
+                  }}>Request removal</Button>
                   : <form onSubmit={(event) => submitRemovalRequest(event, course.courseCode)}>
                     <label>Reason category
-                      <select value={requestReasonType} onChange={(event) => setRequestReasonType(event.target.value)} required>
+                      <Dropdown value={requestReasonType} onChange={(event) => setRequestReasonType(event.target.value)} required>
                         <option value="">Select an eligible reason</option>
                         {requestCourse.reasons.map((item) => <option key={item.type} value={item.type} disabled={!item.available}>
                           {item.label}{item.available ? '' : ` — ${item.unavailableReason}`}
                         </option>)}
-                      </select>
+                      </Dropdown>
                     </label>
                     <label>Reason details
                       <textarea value={requestReason} onChange={(event) => setRequestReason(event.target.value)} minLength={5} maxLength={500} required />
                     </label>
-                    <button className="text-button" type="submit" disabled={requestSaving || !requestReasonType || requestReason.trim().length < 5}>
+                    <Button variant="primary" type="submit" disabled={requestSaving || !requestReasonType || requestReason.trim().length < 5}>
                       {requestSaving ? 'Submitting…' : 'Submit request'}
-                    </button>
-                    <button className="text-button" type="button" disabled={requestSaving} onClick={() => setRequestCourseId('')}>Cancel</button>
+                    </Button>
+                    <Button variant="quiet" type="button" disabled={requestSaving} onClick={() => setRequestCourseId('')}>Cancel</Button>
                   </form>}
               </td>}
             </tr>;

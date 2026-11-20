@@ -1,3 +1,5 @@
+import Dropdown from '../components/Dropdown.jsx';
+import Button from '../components/Button.jsx';
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
 import './academic.css';
@@ -164,8 +166,8 @@ export default function GraduationPlanPanel({ studentId, onBack, onSessionExpire
           {data?.student && <p className="advising-directory-intro">{data.student.studentId || 'Student ID not provided'}</p>}
         </div>
         <div className="advising-directory-actions">
-          <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
-          {onBack && <button className="text-button" type="button" onClick={onBack}>{backLabel}</button>}
+          <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
+          {onBack && <Button variant="quiet" type="button" onClick={onBack}>{backLabel}</Button>}
         </div>
       </div>
       <p className="mandatory-rule">
@@ -173,7 +175,7 @@ export default function GraduationPlanPanel({ studentId, onBack, onSessionExpire
         order and the per-term credit-hour limit are checked below; a draft can be saved even while some issues remain.
       </p>
       {loading ? <LoadingState label="Loading graduation plan" /> : error ? <div role="alert" className="advising-directory-error">
-        <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+        <p>{error}</p><Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div> : data && <>
         {notice && <p role="status">{notice}</p>}
         {formError && <p className="advising-directory-error" role="alert">{formError}</p>}
@@ -234,10 +236,10 @@ export default function GraduationPlanPanel({ studentId, onBack, onSessionExpire
                 <td>{course.creditHours}</td>
                 <td>
                   {isDraftOrNew ? (
-                    <select value={slotByCode[course.code] ?? ''} onChange={(event) => setSlot(course.code, event.target.value)}>
+                    <Dropdown value={slotByCode[course.code] ?? ''} onChange={(event) => setSlot(course.code, event.target.value)}>
                       <option value="">Not assigned</option>
                       {SLOTS.map((slot) => <option key={slot} value={slot}>{SLOT_LABELS[slot]}</option>)}
-                    </select>
+                    </Dropdown>
                   ) : (SLOT_LABELS[course.assignedSlot] ?? 'Not assigned')}
                 </td>
               </tr>
@@ -245,34 +247,33 @@ export default function GraduationPlanPanel({ studentId, onBack, onSessionExpire
           </Table>
           {isDraftOrNew && (
             <div className="admin-form-actions">
-              <button className="submit-button" type="submit" disabled={saving}>
+              <Button variant="primary" type="submit" disabled={saving}>
                 {saving ? 'Saving…' : data.plan ? 'Save changes' : 'Create draft'}
-              </button>
+              </Button>
               {data.plan && data.plan.status === 'draft' && (
-                <button
-                  className="admin-secondary-button"
+                <Button
                   type="button"
                   disabled={submitting || !data.canSubmit}
                   onClick={submitPlan}
                 >
                   {submitting ? 'Submitting…' : 'Submit plan'}
-                </button>
+                </Button>
               )}
               {data.plan && (
                 isConfirmingDelete ? (
                   <div className="delete-confirm" role="alertdialog" aria-label="Confirm deleting this draft">
                     <span>Delete this draft? This cannot be undone.</span>
-                    <button className="danger-button" type="button" onClick={deleteDraft} disabled={deleting}>
+                    <Button variant="danger" type="button" onClick={deleteDraft} disabled={deleting}>
                       {deleting ? 'Deleting…' : 'Yes, delete'}
-                    </button>
-                    <button className="text-button" type="button" onClick={() => setIsConfirmingDelete(false)} disabled={deleting}>
+                    </Button>
+                    <Button variant="quiet" type="button" onClick={() => setIsConfirmingDelete(false)} disabled={deleting}>
                       Keep draft
-                    </button>
+                    </Button>
                   </div>
                 ) : (
-                  <button className="danger-outline-button" type="button" onClick={() => setIsConfirmingDelete(true)}>
+                  <Button variant="danger-outline" type="button" onClick={() => setIsConfirmingDelete(true)}>
                     Delete draft
-                  </button>
+                  </Button>
                 )
               )}
             </div>

@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import { useEffect, useState } from 'react';
 import '../advising/advising.css';
 import './academic.css';
@@ -41,12 +42,12 @@ export default function StudentGraduationPlanPage({ onBack, onSessionExpired }) 
           <h1 id="student-graduation-plan-title">My graduation plan</h1>
         </div>
         <div className="advising-directory-actions">
-          <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</button>
-          {onBack && <button className="text-button" type="button" onClick={onBack}>Back</button>}
+          <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
+          {onBack && <Button variant="quiet" type="button" onClick={onBack}>Back</Button>}
         </div>
       </div>
       {loading ? <LoadingState label="Loading your graduation plan" /> : error ? <div role="alert" className="advising-directory-error">
-        <p>{error}</p><button className="text-button" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+        <p>{error}</p><Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div> : plan ? (
         <GraduationPlanDetail plan={plan} />
       ) : (

@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 import { useEffect, useState } from 'react';
@@ -63,7 +64,7 @@ export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired }) {
     <section className="page-content">
       <div className="page-heading">
         <h1>Extra-hours approvals</h1>
-        <button className="text-button" onClick={onBack}>Back to operations</button>
+        <Button variant="quiet" onClick={onBack}>Back to operations</Button>
       </div>
 
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -77,7 +78,7 @@ export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired }) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <button type="submit" className="submit-button">Search</button>
+          <Button type="submit" variant="primary">Search</Button>
         </form>
 
         <Dropdown aria-label="Request status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
@@ -120,8 +121,8 @@ export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired }) {
 
               {req.status === 'Pending' && (
                 <div className="record-actions">
-                  <button className="submit-button" onClick={() => handleDecision(req._id, 'Approved')}>Approve</button>
-                  <button className="danger-outline-button" onClick={() => handleDecision(req._id, 'Rejected')}>Reject</button>
+                  <Button variant="primary" onClick={() => handleDecision(req._id, 'Approved')}>Approve</Button>
+                  <Button variant="danger-outline" onClick={() => handleDecision(req._id, 'Rejected')}>Reject</Button>
                 </div>
               )}
             </div>

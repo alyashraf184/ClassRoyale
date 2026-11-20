@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import LoadingState from '../components/LoadingState.jsx';
@@ -238,7 +239,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
           <h2>Standard schedule groups</h2>
           <p>Create or update a published template, then assign normal students to it.</p>
         </div>
-        <button type="button" className="submit-button" onClick={startCreate}>New template</button>
+        <Button type="button" variant="primary" onClick={startCreate}>New template</Button>
       </div>
 
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -291,14 +292,14 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
                     {course[key] && <div>{slotLabel(offering, type, course[key])}</div>}
                   </div>;
                 })}
-                <button type="button" className="text-button" onClick={() => setForm((current) => ({ ...current, courses: current.courses.filter((_, i) => i !== index) }))}>Remove</button>
+                <Button type="button" variant="danger-outline" onClick={() => setForm((current) => ({ ...current, courses: current.courses.filter((_, i) => i !== index) }))}>Remove</Button>
               </div>
             );
           })}
           <div className="schedule-form-actions">
-            <button type="button" className="text-button" onClick={() => setForm((current) => ({ ...current, courses: [...current.courses, emptyCourse()] }))}>+ Add course</button>
-            <button type="submit" className="submit-button" disabled={saving}>{saving ? 'Saving…' : editing ? 'Update template' : 'Create template'}</button>
-            <button type="button" className="text-button" onClick={() => { setFormOpen(false); setEditing(null); setForm({ term: '', major: 'CSEN', semester: '1', studyGroup: '', courses: [emptyCourse()] }); }}>Cancel</button>
+            <Button type="button" variant="quiet" onClick={() => setForm((current) => ({ ...current, courses: [...current.courses, emptyCourse()] }))}>+ Add course</Button>
+            <Button type="submit" variant="primary" disabled={saving}>{saving ? 'Saving…' : editing ? 'Update template' : 'Create template'}</Button>
+            <Button type="button" variant="quiet" onClick={() => { setFormOpen(false); setEditing(null); setForm({ term: '', major: 'CSEN', semester: '1', studyGroup: '', courses: [emptyCourse()] }); }}>Cancel</Button>
           </div>
         </form>
       )}
@@ -316,8 +317,8 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
                 <td>{template.courses?.length || 0}</td>
                 <td>{template.isPublished ? 'Published' : 'Draft'}</td>
                 <td>
-                  <button type="button" onClick={() => startEdit(template)}>Edit</button>
-                  <button type="button" onClick={() => togglePublish(template)}>{template.isPublished ? 'Unpublish' : 'Publish'}</button>
+                  <Button type="button" onClick={() => startEdit(template)}>Edit</Button>
+                  <Button type="button" onClick={() => togglePublish(template)}>{template.isPublished ? 'Unpublish' : 'Publish'}</Button>
                 </td>
               </tr>
             ))}
@@ -351,7 +352,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
                         </option>
                       ))}
                     </Dropdown>
-                    <button type="button" onClick={() => assignStudent(student)}>Assign</button>
+                    <Button type="button" onClick={() => assignStudent(student)}>Assign</Button>
                   </td>
                 </tr>
               ))}

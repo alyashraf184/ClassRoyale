@@ -1,3 +1,4 @@
+import Button from './components/Button.jsx';
 
 import useNavigationState from './hooks/useNavigationState.js';
 import Dropdown from './components/Dropdown.jsx';
@@ -144,24 +145,23 @@ export default function StudentSchedulePage({
             <h1>Weekly schedule</h1>
           </div>
 
-          <button
-            className="text-button"
+          <Button
+            variant="quiet"
             type="button"
             onClick={onBack}
           >
             Back to overview
-          </button>
+          </Button>
         </div>
 
         <div className="profile-error">
           <p>{error}</p>
-          <button
-            className="text-button"
+          <Button
             type="button"
             onClick={load}
           >
             Try again
-          </button>
+          </Button>
         </div>
       </section>
     );
@@ -207,20 +207,20 @@ export default function StudentSchedulePage({
         </div>
 
         <div className="schedule-page-actions">
-          <button
+          <Button
             type="button"
             onClick={printSchedule}
           >
             Download / print
-          </button>
+          </Button>
 
-          <button
-            className="text-button"
+          <Button
+            variant="quiet"
             type="button"
             onClick={onBack}
           >
             Back to overview
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -271,13 +271,13 @@ export default function StudentSchedulePage({
             />
           </label>
 
-          <button
-            className="schedule-action-button"
+          <Button
+            variant="primary"
             type="submit"
             disabled={saving || !reopenReason.trim()}
           >
             Reopen schedule
-          </button>
+          </Button>
 
           {actionError && (
             <p
@@ -324,8 +324,8 @@ export default function StudentSchedulePage({
 
           {data.review.canEdit && (
             <div className="schedule-page-actions">
-              <button
-                className="schedule-action-button"
+              <Button
+                variant="primary"
                 type="button"
                 disabled={
                   saving ||
@@ -338,19 +338,18 @@ export default function StudentSchedulePage({
                 }
               >
                 Mark Ready for Student Review
-              </button>
+              </Button>
 
-              <button
-                className="schedule-action-button schedule-action-button-secondary"
+              <Button
                 type="button"
                 disabled={saving}
                 onClick={() => setEditing(!editing)}
               >
                 Edit draft assignments
-              </button>
+              </Button>
 
-              <button
-                className="schedule-action-button"
+              <Button
+                variant="primary"
                 type="button"
                 disabled={
                   saving || !data.review.complete
@@ -360,7 +359,7 @@ export default function StudentSchedulePage({
                 }
               >
                 Process schedule
-              </button>
+              </Button>
             </div>
           )}
 
@@ -568,8 +567,8 @@ export default function StudentSchedulePage({
                             </p>
 
                             <div className="schedule-page-actions">
-                              <button
-                                className="schedule-action-button"
+                              <Button
+                                variant="primary"
                                 type="button"
                                 disabled={
                                   saving ||
@@ -592,11 +591,11 @@ export default function StudentSchedulePage({
                                 {assigned
                                   ? `Save ${slotType} change`
                                   : `Assign ${slotType}`}
-                              </button>
+                              </Button>
 
                               {assigned && (
-                                <button
-                                  className="schedule-action-button schedule-action-button-danger"
+                                <Button
+                                  variant="danger-outline"
                                   type="button"
                                   disabled={saving}
                                   onClick={() =>
@@ -609,15 +608,14 @@ export default function StudentSchedulePage({
                                   }
                                 >
                                   Remove {slotType}
-                                </button>
+                                </Button>
                               )}
                             </div>
                           </div>
                         );
                       })}
 
-                      <button
-                        className="schedule-action-button schedule-action-button-secondary"
+                      <Button
                         type="button"
                         disabled={saving}
                         onClick={() =>
@@ -631,7 +629,7 @@ export default function StudentSchedulePage({
                         }
                       >
                         Save slots for this course
-                      </button>
+                      </Button>
                     </fieldset>
                   );
                 }
@@ -646,15 +644,15 @@ export default function StudentSchedulePage({
                 current review approval.
               </p>
 
-              <button
-                className="schedule-action-button"
+              <Button
+                variant="primary"
                 type="submit"
                 disabled={
                   saving || !assignments.length
                 }
               >
                 Save draft assignments
-              </button>
+              </Button>
             </form>
           )}
         </section>

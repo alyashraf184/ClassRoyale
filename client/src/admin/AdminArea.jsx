@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import useNavigationState from '../hooks/useNavigationState.js';
 import Dropdown from '../components/Dropdown.jsx';
 import CoursesPage from './CoursesPage.jsx';
@@ -115,13 +116,13 @@ export default function AdminArea({
           <h1 id="admin-title">{userRole === 'coordinator' ? 'Operations' : 'System management'}</h1>
         </div>
 
-        <button
-          className="text-button"
+        <Button
+          variant="quiet"
           type="button"
           onClick={onExit}
         >
           Back to overview
-        </button>
+        </Button>
       </div>
 
       <div className="section-switcher no-print">

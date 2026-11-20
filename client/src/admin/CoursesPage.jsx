@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import useNavigationState from '../hooks/useNavigationState.js';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
@@ -205,9 +206,9 @@ export default function CoursesPage({ onSessionExpired }) {
       <div className="admin-panel">
         <div className="admin-panel-heading">
           <h2>{course ? `${course.code} – ${course.name}` : 'Course details'}</h2>
-          <button className="text-button" type="button" onClick={() => setIsViewing(false)}>
+          <Button variant="quiet" type="button" onClick={() => setIsViewing(false)}>
             Back to course catalogue
-          </button>
+          </Button>
         </div>
         {notice && <p className="admin-notice" role="status">{notice}</p>}
         {isLoadingDetail && <p className="admin-empty page-loading-state" role="status">Loading course details…</p>}
@@ -216,25 +217,25 @@ export default function CoursesPage({ onSessionExpired }) {
         {course && (
           <>
             <div className="admin-form-actions detail-actions">
-              <button className="submit-button" type="button" onClick={() => openForm(course)}>
+              <Button variant="primary" type="button" onClick={() => openForm(course)}>
                 Edit course
-              </button>
+              </Button>
               {isConfirmingDelete ? (
                 <div className="delete-confirm" role="alertdialog" aria-label={`Confirm deleting ${course.code}`}>
                   <span>Delete {course.code}? It will be removed from student schedules and offerings; historical academic records are retained. This cannot be undone.</span>
-                  <button className="danger-button" type="button" onClick={deleteCourse} disabled={isDeleting}>
+                  <Button variant="danger" type="button" onClick={deleteCourse} disabled={isDeleting}>
                     {isDeleting ? 'Deleting…' : 'Yes, delete'}
-                  </button>
-                  <button className="text-button" type="button" onClick={() => setIsConfirmingDelete(false)}
+                  </Button>
+                  <Button variant="quiet" type="button" onClick={() => setIsConfirmingDelete(false)}
                     disabled={isDeleting}>
                     Keep course
-                  </button>
+                  </Button>
                 </div>
               ) : (
-                <button className="danger-outline-button" type="button"
+                <Button variant="danger-outline" type="button"
                   onClick={() => { setDeleteError(''); setIsConfirmingDelete(true); }}>
                   Delete course
-                </button>
+                </Button>
               )}
             </div>
             <dl className="detail-grid">
@@ -254,10 +255,10 @@ export default function CoursesPage({ onSessionExpired }) {
                   <ul>
                     {detail.prerequisiteCourses.map((item) => (
                       <li key={item.code}>
-                        <button className="link-button" type="button"
+                        <Button variant="quiet" type="button"
                           onClick={() => openDetailsByCode(item.code)}>
                           {item.code}
-                        </button>{' '}
+                        </Button>{' '}
                         {item.name}
                       </li>
                     ))}
@@ -270,10 +271,10 @@ export default function CoursesPage({ onSessionExpired }) {
                   <ul>
                     {detail.requiredBy.map((item) => (
                       <li key={item.code}>
-                        <button className="link-button" type="button"
+                        <Button variant="quiet" type="button"
                           onClick={() => openDetailsByCode(item.code)}>
                           {item.code}
-                        </button>{' '}
+                        </Button>{' '}
                         {item.name}
                       </li>
                     ))}
@@ -298,9 +299,9 @@ export default function CoursesPage({ onSessionExpired }) {
       <div className="admin-panel">
         <div className="admin-panel-heading">
           <h2>{editingCourse ? `Edit ${editingCourse.code}` : 'New course'}</h2>
-          <button className="text-button" type="button" onClick={() => setIsCreating(false)}>
+          <Button variant="quiet" type="button" onClick={() => setIsCreating(false)}>
             {editingCourse ? 'Cancel and go back to course details' : 'Cancel and go back to courses'}
-          </button>
+          </Button>
         </div>
         <form className="admin-form" onSubmit={handleSubmit} noValidate>
           {formError && <p className="form-error" role="alert">{formError}</p>}
@@ -407,12 +408,12 @@ export default function CoursesPage({ onSessionExpired }) {
           </fieldset>
 
           <div className="admin-form-actions">
-            <button className="submit-button" type="submit" disabled={isSaving}>
+            <Button variant="primary" type="submit" disabled={isSaving}>
               {isSaving
                 ? (editingCourse ? 'Saving…' : 'Creating…')
                 : (editingCourse ? 'Save changes' : 'Create course')}
-            </button>
-            <button className="text-button" type="button" onClick={() => setIsCreating(false)}>Cancel</button>
+            </Button>
+            <Button variant="quiet" type="button" onClick={() => setIsCreating(false)}>Cancel</Button>
           </div>
         </form>
       </div>
@@ -424,17 +425,17 @@ export default function CoursesPage({ onSessionExpired }) {
       <div className="admin-panel-heading">
         <h2>Course catalogue</h2>
         <div className="admin-heading-actions">
-          <button className="admin-secondary-button" type="button"
+          <Button type="button"
             onClick={() => { setNotice(''); setIsImporting(true); }}>
             Import CSV
-          </button>
-          <button className="submit-button admin-add-button" type="button" onClick={() => openForm()}>New course</button>
+          </Button>
+          <Button variant="primary" type="button" onClick={() => openForm()}>New course</Button>
         </div>
       </div>
       {notice && <p className="admin-notice" role="status">{notice}</p>}
       {loadError && (
         <p className="form-error" role="alert">
-          {loadError} <button className="text-button" type="button" onClick={loadCourses}>Try again</button>
+          {loadError} <Button type="button" onClick={loadCourses}>Try again</Button>
         </p>
       )}
       {isLoading ? (
@@ -467,10 +468,10 @@ export default function CoursesPage({ onSessionExpired }) {
               }).map((course) => (
                 <tr key={course._id}>
                   <th scope="row">
-                    <button className="link-button" type="button" onClick={() => openDetails(course._id)}
+                    <Button variant="quiet" type="button" onClick={() => openDetails(course._id)}
                       aria-label={`View details of ${course.code}`}>
                       {course.code}
-                    </button>
+                    </Button>
                   </th>
                   <td>{course.name}</td>
                   <td>{typeLabel(course.type)}</td>

@@ -45,7 +45,6 @@
 .login-form { gap: 9px; }
 .login-form label { margin-top: 6px; color: var(--ink); font-size: .875rem; }
 .page-shell .login-form input { min-height: 48px; }
-.login-form .submit-button { min-height: 47px; justify-content: space-between; margin-top: 13px; }
 .domain-note { max-width: 50ch; padding-top: 17px; border-top: 1px solid var(--line); font-size: 12px; }
 
 /* Offset leaves, binding holes and a five-column grid give the portal a timetable motif. */

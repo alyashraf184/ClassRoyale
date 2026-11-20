@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import useNavigationState from '../hooks/useNavigationState.js';
 import { useCallback, useEffect, useState } from 'react';
 import ScheduleGrid from './ScheduleGrid.jsx';
@@ -37,7 +38,7 @@ export default function SwapRequestsPage({ onBack, onSessionExpired }) {
   const preview = destinations?.destinations?.find((group) => String(group.id) === previewId);
 
   return <section className="student-schedule-page">
-    <div className="page-heading-row"><h1>Schedule swaps</h1><button type="button" onClick={onBack}>Back to overview</button></div>
+    <div className="page-heading-row"><h1>Schedule swaps</h1><Button variant="quiet" type="button" onClick={onBack}>Back to overview</Button></div>
     <div className="swap-tabs" role="tablist">
       {[['request', 'Request a swap'], ['eligible', `Open requests for my group (${eligible.length})`], ['mine', 'My swap requests']].map(([key, label]) =>
         <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>)}
@@ -49,16 +50,16 @@ export default function SwapRequestsPage({ onBack, onSessionExpired }) {
         <p>Select every group you would accept. Anyone currently in one of these groups can complete the swap.</p>
         <div className="swap-checks">{destinations.destinations.map((group) => <label key={String(group.id)}>
           <input type="checkbox" checked={chosen.includes(String(group.id))} onChange={(event) => setChosen((current) => (event.target.checked ? [...current, String(group.id)] : current.filter((value) => value !== String(group.id))))} />
-          Group {group.groupNumber} <button type="button" onClick={() => setPreviewId(previewId === String(group.id) ? '' : String(group.id))}>{previewId === String(group.id) ? 'Hide schedule' : 'View schedule'}</button></label>)}</div>
+          Group {group.groupNumber} <Button type="button" onClick={() => setPreviewId(previewId === String(group.id) ? '' : String(group.id))}>{previewId === String(group.id) ? 'Hide schedule' : 'View schedule'}</Button></label>)}</div>
         {preview && <ScheduleGrid courses={preview.courses} />}
-        <button type="button" disabled={busy || !chosen.length} onClick={() => act('/api/swap-requests', { desiredGroups: chosen }, 'Swap request submitted.')}>Submit swap request</button>
+        <Button variant="primary" type="button" disabled={busy || !chosen.length} onClick={() => act('/api/swap-requests', { desiredGroups: chosen }, 'Swap request submitted.')}>Submit swap request</Button>
       </>)}
 
     {tab === 'eligible' && (!eligible.length ? <p role="status">No open swap requests currently match your group.</p> : eligible.map((request) => <article className="swap-card" key={String(request.id)}>
       <header><h2>Student in Group {request.currentGroup}</h2><span>Submitted {dateText(request.submittedAt)}</span></header>
       <p>This student wants to swap into your group. You would move to Group {request.currentGroup}.</p>
       <ScheduleGrid courses={request.courses} />
-      <div className="swap-actions"><button type="button" disabled={busy} onClick={() => window.confirm(`Swap your whole schedule into Group ${request.currentGroup}? This applies immediately.`) && act(`/api/swap-requests/${request.id}/complete`, null, 'Swap completed. Your schedule has changed.')}>Complete swap</button></div>
+      <div className="swap-actions"><Button variant="primary" type="button" disabled={busy} onClick={() => window.confirm(`Swap your whole schedule into Group ${request.currentGroup}? This applies immediately.`) && act(`/api/swap-requests/${request.id}/complete`, null, 'Swap completed. Your schedule has changed.')}>Complete swap</Button></div>
     </article>))}
 
     {tab === 'mine' && (!mine.length ? <p role="status">You have no swap requests.</p> : mine.map((request) => <article className="swap-card" key={`${request.role}-${String(request.id)}`}>
@@ -66,7 +67,7 @@ export default function SwapRequestsPage({ onBack, onSessionExpired }) {
       {request.role === 'submitted' && <p>Desired groups: {request.desiredGroups.map((group) => group.groupNumber).join(', ')}</p>}
       {request.status === 'Completed' && request.role === 'submitted' && <p>Completed {dateText(request.completedAt)}; you are now in Group {request.completedGroup}.</p>}
       <p>Submitted {dateText(request.submittedAt)}{request.withdrawnAt ? ` · Withdrawn ${dateText(request.withdrawnAt)}` : ''}{request.expiredAt ? ` · Expired ${dateText(request.expiredAt)}` : ''}</p>
-      {request.role === 'submitted' && request.status === 'Open' && <div className="swap-actions"><button type="button" disabled={busy} onClick={() => act(`/api/swap-requests/${request.id}/withdraw`, null, 'Swap request withdrawn.')}>Withdraw request</button></div>}
+      {request.role === 'submitted' && request.status === 'Open' && <div className="swap-actions"><Button variant="danger-outline" type="button" disabled={busy} onClick={() => act(`/api/swap-requests/${request.id}/withdraw`, null, 'Swap request withdrawn.')}>Withdraw request</Button></div>}
     </article>))}
   </section>;
 }

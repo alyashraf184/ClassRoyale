@@ -1,87 +1,80 @@
-/* Native buttons keep their submit, disabled and keyboard behaviour across every feature. */
-.page-shell :is(button, summary), .decision-dialog button { font-family: var(--font-ui); }
-:is(.page-shell, .decision-dialog) button:is(.submit-button, .advising-search-button,
-  .schedule-action-button, .slot-change-review-button, .admin-secondary-button,
-  .table-action, .advising-detail-button, .student-directory-filter-button, .danger-button,
-  .danger-outline-button), .portal-view button:not([class]), .decision-dialog button {
-  --button-bg: var(--accent);
-  --button-ink: #fff;
-  --button-edge: var(--accent);
-  --button-hover: var(--accent-hover);
+/* One action hierarchy throughout the workspace. */
+button.action {
+  --face: var(--surface);
+  --edge: #b7aeb5;
+  --label: var(--accent);
+  --hover: var(--surface-selected);
   display: inline-flex;
-  justify-content: center;
   align-items: center;
+  justify-content: center;
   gap: .5rem;
-  min-height: 42px;
+  width: fit-content;
   max-width: 100%;
-  padding: .58rem 1rem;
-  border: 1px solid var(--button-edge);
+  min-height: 42px;
+  padding: .58rem .98rem;
+  border: 1px solid var(--edge);
   border-radius: var(--radius-control);
-  background: var(--button-bg);
-  color: var(--button-ink);
+  background-color: var(--face);
+  color: var(--label);
   font: 600 .875rem/1.35 var(--font-ui);
   text-align: center;
   cursor: pointer;
 }
-.page-shell button:is(.admin-secondary-button, .schedule-action-button-secondary,
-  .table-action, .advising-detail-button, .student-directory-filter-button),
-.portal-view button:not([class]), .decision-dialog button[type='button'] {
-  --button-bg: var(--surface);
-  --button-edge: #b5aeb5;
-  --button-ink: var(--accent);
-  --button-hover: var(--surface-selected);
+.action[data-variant='primary'] {
+  --face: var(--accent);
+  --edge: var(--accent);
+  --label: #fff;
+  --hover: var(--accent-hover);
 }
-.page-shell button:is(.table-action, .advising-detail-button) {
+.action[data-variant='danger'] {
+  --face: var(--negative);
+  --edge: var(--negative);
+  --label: white;
+  --hover: #782b23;
+}
+.action[data-variant='danger-outline'] {
+  --edge: #c99c96;
+  --label: var(--negative);
+  --hover: #faeae7;
+}
+.action[data-variant='quiet'] {
+  --face: transparent;
+  --edge: transparent;
+  min-height: 36px;
+  padding: .32rem .4rem;
+  text-decoration: underline;
+  text-decoration-color: #beacba;
+  text-underline-offset: .21em;
+}
+.action[data-compact] {
   min-height: 34px;
-  padding: .38rem .7rem;
+  padding: .32rem .66rem;
   font-size: .8125rem;
 }
-.page-shell button.danger-button, .decision-dialog button.danger-button {
-  --button-bg: var(--negative);
-  --button-ink: #fff;
-  --button-edge: var(--negative);
-  --button-hover: #792b23;
+button.action:hover:enabled, button.action[aria-expanded='true'] {
+  background-color: var(--hover);
+  border-color: var(--label);
 }
-.page-shell button:is(.danger-outline-button, .table-action-danger,
-  .schedule-action-button-danger, .slot-change-review-reject) {
-  --button-bg: var(--surface);
-  --button-ink: var(--negative);
-  --button-edge: #c99d96;
-  --button-hover: #faeae7;
-}
-:is(.page-shell, .decision-dialog) button:is(.submit-button, .advising-search-button,
-  .schedule-action-button, .slot-change-review-button, .admin-secondary-button,
-  .table-action, .advising-detail-button, .student-directory-filter-button,
-  .danger-button, .danger-outline-button):hover:not(:disabled),
-.portal-view button:not([class]):hover:enabled, .decision-dialog button:hover:enabled {
-  background: var(--button-hover);
-  border-color: var(--button-ink);
-  color: var(--button-ink);
-}
-.page-shell button:is(.text-button, .link-button, .profile-email-action) {
-  border: 0;
-  border-radius: 2px;
-  padding: 5px 1px;
-  background: transparent;
-  color: var(--accent);
-  font: 600 .8125rem/1.45 var(--font-ui);
-  text-align: start;
-  text-decoration: underline;
-  text-decoration-color: #b7a1b2;
-  text-underline-offset: .22em;
-  cursor: pointer;
-}
-.page-shell button:is(.text-button, .link-button, .profile-email-action):hover:enabled {
-  color: var(--accent-hover);
-  text-decoration-color: currentColor;
-}
+button.action:is([data-variant='primary'], [data-variant='danger']):hover:enabled { border-color: var(--hover); }
+button.action[data-variant='quiet']:hover:enabled { border-color: transparent; text-decoration-color: currentColor; }
+.login-form .action { width: 100%; min-height: 48px; margin-top: 12px; }
+.login-form .action svg { margin-left: auto; }
+.login-form .action:has(svg) { justify-content: space-between; }
+.login-panel > .action { margin-top: 12px; }
+.student-directory-actions-cell .action { width: 100%; }
+.student-directory-actions-cell .action + .action { margin-top: 5px; }
+.offering-group-card > .action { justify-self: end; }
+.action.offering-course-link { padding-inline: 0; }
+.page-shell :is(button, input, select, textarea):disabled { opacity: .56; cursor: not-allowed; }
+.action[aria-busy='true'] { cursor: wait; }
+
 .page-shell :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea),
-.ui-dropdown .ui-dropdown-trigger, .decision-dialog textarea {
+.ui-dropdown .ui-dropdown-trigger {
   box-sizing: border-box;
   min-width: 0;
   min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid #aea8ac;
+  border: 1px solid #aaa2a9;
   border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--ink);
@@ -97,16 +90,11 @@
   color: var(--muted); font: 600 .8125rem var(--font-ui); cursor: pointer;
 }
 .password-visibility:hover { color: var(--accent); background: var(--surface-soft); }
-.page-shell :is(button, input, select, textarea):disabled, .decision-dialog button:disabled {
-  opacity: .57;
-  cursor: not-allowed;
-}
-:is(.page-shell, .decision-dialog) :is(button, a, summary, input, textarea, select):focus-visible,
-.ui-dropdown-menu:focus-visible {
+.page-shell :is(button, a, summary, input, textarea, select):focus-visible, .ui-dropdown-menu:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 .page-shell input:is([type='checkbox'], [type='radio']) { accent-color: var(--accent); }
 @media (pointer: coarse) {
-  .page-shell button:is(.table-action, .advising-detail-button, .text-button, .link-button) { min-height: 44px; }
+  button.action, .action[data-compact], .action[data-variant='quiet'] { min-height: 44px; }
 }

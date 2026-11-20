@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 
 import useNavigationState from '../hooks/useNavigationState.js';
 import Dropdown from '../components/Dropdown.jsx';
@@ -334,9 +335,9 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
             <h2>{selectedStudent.fullName}</h2>
             <p>{selectedStudent.studentType || 'Student'} profile</p>
           </div>
-          <button className="admin-secondary-button" type="button" onClick={() => setSelectedStudent(null)}>
+          <Button variant="quiet" type="button" onClick={() => setSelectedStudent(null)}>
             Back to student directory
-          </button>
+          </Button>
         </div>
 
         {error && <p className="form-error" role="alert">{error}</p>}
@@ -398,8 +399,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
           </dl>
 
           {userRole === 'administrator' && (
-            <button
-              className="admin-secondary-button"
+            <Button
               type="button"
               onClick={() => updateAccountStatus(selectedStudent)}
               disabled={updatingAccountStudentId === selectedStudent.id}
@@ -407,7 +407,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
               {updatingAccountStudentId === selectedStudent.id
                 ? 'Updating…'
                 : selectedStudent.isActive ? 'Deactivate account' : 'Activate account'}
-            </button>
+            </Button>
           )}
 
           {userRole === 'coordinator' && selectedStudent.role === 'advising_student' && (
@@ -435,29 +435,29 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
 
           {selectedStudent.role === 'advising_student' && (
             <div className="student-directory-profile-actions">
-              <button className="admin-secondary-button" type="button" onClick={() => setScheduleHistoryStudentId(selectedStudent.id)}>
+              <Button type="button" onClick={() => setScheduleHistoryStudentId(selectedStudent.id)}>
                 View schedule activity history
-              </button>
+              </Button>
               {userRole === 'coordinator' && (
                 <>
-                  <button className="admin-secondary-button" type="button" onClick={() => setDraftStudentId(selectedStudent.id)}>
+                  <Button type="button" onClick={() => setDraftStudentId(selectedStudent.id)}>
                     Create Open Draft Schedule
-                  </button>
-                  <button className="admin-secondary-button" type="button" onClick={() => setSlotRequestStudentId(selectedStudent.id)}>
+                  </Button>
+                  <Button type="button" onClick={() => setSlotRequestStudentId(selectedStudent.id)}>
                     Review slot-change requests
-                  </button>
-                  <button className="admin-secondary-button" type="button" onClick={() => setHistoryStudentId(selectedStudent.id)}>
+                  </Button>
+                  <Button type="button" onClick={() => setHistoryStudentId(selectedStudent.id)}>
                     View academic history
-                  </button>
-                  <button className="admin-secondary-button" type="button" onClick={() => setPreferencesStudentId(selectedStudent.id)}>
+                  </Button>
+                  <Button type="button" onClick={() => setPreferencesStudentId(selectedStudent.id)}>
                     View scheduling preferences
-                  </button>
-                  <button className="admin-secondary-button" type="button" onClick={() => setCandidatesStudentId(selectedStudent.id)}>
+                  </Button>
+                  <Button type="button" onClick={() => setCandidatesStudentId(selectedStudent.id)}>
                     View mandatory-course candidates
-                  </button>
-                  <button className="admin-secondary-button" type="button" onClick={() => setEligibleCoursesStudentId(selectedStudent.id)}>
+                  </Button>
+                  <Button type="button" onClick={() => setEligibleCoursesStudentId(selectedStudent.id)}>
                     View other eligible courses
-                  </button>
+                  </Button>
                 </>
               )}
             </div>
@@ -471,13 +471,12 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
     <section className="student-directory">
       <div className="admin-panel-heading">
         <h2>Student directory</h2>
-        <button
-          className="admin-secondary-button"
+        <Button
           type="button"
           onClick={() => setShowAllScheduleHistory(true)}
         >
           View All Schedule Activity History
-        </button>
+        </Button>
       </div>
 
       <div className="student-directory-filters">
@@ -489,8 +488,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
           onChange={(event) => setSearch(event.target.value)}
         />
 
-        <button
-          className="student-directory-filter-button"
+        <Button
           type="button"
           aria-label={`Filters${activeFilterCount > 0 ? `, ${activeFilterCount} active` : ''}`}
           aria-expanded={filtersOpen}
@@ -499,7 +497,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
         >
           <Filter size={17} aria-hidden="true" />
           Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
-        </button>
+        </Button>
       </div>
 
       {filtersOpen && (
@@ -566,8 +564,8 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
             </Dropdown>
           </label>
           {activeFilterCount > 0 && (
-            <button
-              className="text-button"
+            <Button
+              variant="quiet"
               type="button"
               onClick={() => setFilters({
                 studentType: '',
@@ -581,7 +579,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
               })}
             >
               Clear filters
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -640,33 +638,33 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
                   <td>{formatLastUpdated(student.lastUpdated)}</td>
                   <td>{student.isActive ? 'Active' : 'Inactive'}</td>
                   <td className="student-directory-actions-cell">
-                    <button
-                      className="table-action"
+                    <Button
+                      compact
                       type="button"
                       onClick={() => openStudent(student.id)}
                       disabled={openingStudentId === student.id}
                     >
                       {openingStudentId === student.id ? 'Loading…' : 'View'}
-                    </button>
-                    <button
-                      className="table-action"
+                    </Button>
+                    <Button
+                      compact
                       type="button"
                       onClick={() => setScheduleStudentId(student.id)}
                     >
                       Weekly schedule
-                    </button>
+                    </Button>
                     {userRole === 'coordinator' && student.role === 'advising_student' && (
-                      <button
-                        className="table-action"
+                      <Button
+                        compact
                         type="button"
                         onClick={() => setSlotRequestStudentId(student.id)}
                       >
                         Slot-change requests
-                      </button>
+                      </Button>
                     )}
                     {userRole === 'administrator' && (
-                      <button
-                        className="table-action"
+                      <Button
+                        compact
                         type="button"
                         onClick={() => updateAccountStatus(student)}
                         disabled={updatingAccountStudentId === student.id}
@@ -674,7 +672,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
                         {updatingAccountStudentId === student.id
                           ? 'Updating…'
                           : student.isActive ? 'Deactivate' : 'Activate'}
-                      </button>
+                      </Button>
                     )}
                   </td>
                 </tr>

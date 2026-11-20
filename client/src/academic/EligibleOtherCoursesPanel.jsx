@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
@@ -309,8 +310,8 @@ export default function EligibleOtherCoursesPanel({
         </div>
 
         <div className="advising-directory-actions">
-          <button
-            className="text-button"
+          <Button
+            variant="quiet"
             type="button"
             disabled={loading || Boolean(busyCourse)}
             onClick={() => {
@@ -319,16 +320,16 @@ export default function EligibleOtherCoursesPanel({
             }}
           >
             Refresh
-          </button>
+          </Button>
 
           {onBack && (
-            <button
-              className="text-button"
+            <Button
+              variant="quiet"
               type="button"
               onClick={onBack}
             >
               {backLabel}
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -351,10 +352,10 @@ export default function EligibleOtherCoursesPanel({
           <ul>{draft.schedule.courses.filter((course) => draft.review.removableCourseCodes.includes(course.courseCode)).map((course) => (
             <li key={course.courseCode}>
               {course.courseCode} · {course.courseName}{' '}
-              <button type="button" className="schedule-action-button" disabled={Boolean(busyCourse)}
+              <Button type="button" variant="primary" disabled={Boolean(busyCourse)}
                 aria-label={'Remove ' + course.courseCode + ' from draft'} onClick={() => removeCourse(course.courseCode)}>
                 {busyCourse === course.courseCode ? 'Removing…' : 'Remove from draft'}
-              </button>
+              </Button>
             </li>
           ))}</ul>
         </section>
@@ -395,13 +396,12 @@ export default function EligibleOtherCoursesPanel({
         <div role="alert" className="advising-directory-error">
           <p>{error}</p>
 
-          <button
-            className="text-button"
+          <Button
             type="button"
             onClick={() => setRefresh((value) => value + 1)}
           >
             Try again
-          </button>
+          </Button>
         </div>
       ) : !terms.length ? (
         <p>
@@ -479,8 +479,8 @@ export default function EligibleOtherCoursesPanel({
                           {alreadyAdded ? (
                             <span>In draft</span>
                           ) : (
-                            <button
-                              className="schedule-action-button"
+                            <Button
+                              variant="primary"
                               type="button"
                               disabled={!hasOpenDraft || !draft.review.mandatoryCourseSelectionCompleted || Boolean(busyCourse)}
                               onClick={() => addCourse(course.code)}
@@ -488,7 +488,7 @@ export default function EligibleOtherCoursesPanel({
                               {busyCourse === course.code
                                 ? 'Adding...'
                                 : 'Add to Draft Schedule'}
-                            </button>
+                            </Button>
                           )}
                         </td>
                       </tr>

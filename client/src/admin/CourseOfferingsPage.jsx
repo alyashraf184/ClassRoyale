@@ -1,3 +1,4 @@
+import Button from '../components/Button.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import { Fragment, useEffect, useState } from 'react';
 import LoadingState from '../components/LoadingState.jsx';
@@ -359,7 +360,7 @@ export default function CourseOfferingsPage() {
             <p>Set a meeting time, room and capacity for each group. Assigned students start at 0.</p>
           </div>
           <div className="offering-group-add-actions">
-            <button type="button" className="admin-secondary-button" onClick={addGroup}>Add group</button>
+            <Button type="button" onClick={addGroup}>Add group</Button>
           </div>
         </div>
         <div className="offering-group-list">
@@ -401,15 +402,15 @@ export default function CourseOfferingsPage() {
                 </div>
               </div>
               {additionalMeetings(group, index)}
-              <button type="button" className="table-action table-action-danger" onClick={() => removeGroup(index)}>Remove group</button>
+              <Button type="button" variant="danger-outline" compact onClick={() => removeGroup(index)}>Remove group</Button>
             </fieldset>
           ))}
         </div>
       </section>
       <div className="admin-form-actions">
-        <button type="submit" className="submit-button" disabled={isSaving}>
+        <Button type="submit" variant="primary" disabled={isSaving}>
           {isSaving ? 'Saving…' : editingOfferingId ? 'Save changes' : 'Create offering'}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -420,13 +421,13 @@ export default function CourseOfferingsPage() {
     <div className="course-offerings-page">
       <div className="admin-panel-heading">
         <h2>Course offerings</h2>
-        <button type="button" className="submit-button admin-add-button" onClick={isCreating ? () => {
+        <Button type="button" variant="primary" onClick={isCreating ? () => {
           setIsCreating(false);
           setEditingOfferingId(null);
           setError('');
         } : startCreate}>
           {isCreating ? 'Cancel' : 'Create New Offering'}
-        </button>
+        </Button>
       </div>
 
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -455,9 +456,9 @@ export default function CourseOfferingsPage() {
               {terms.map((term) => <option key={term._id} value={term._id}>{term.season} {term.year}</option>)}
             </Dropdown>
           </label>
-          <button type="submit" className="admin-secondary-button" disabled={isDuplicating}>
+          <Button type="submit" disabled={isDuplicating}>
             {isDuplicating ? 'Duplicating…' : 'Duplicate offerings'}
-          </button>
+          </Button>
         </div>
         {duplicationSummary && <div className="offering-duplication-summary" role="status">
           <strong>Copied {duplicationSummary.created.length} offering(s); skipped {duplicationSummary.skipped.length} existing offering(s).</strong>
@@ -552,7 +553,7 @@ export default function CourseOfferingsPage() {
                 <p>Set a meeting time, room and capacity for each group. Assigned students start at 0.</p>
               </div>
               <div className="offering-group-add-actions">
-                <button type="button" className="admin-secondary-button" onClick={addGroup}>Add group</button>
+                <Button type="button" onClick={addGroup}>Add group</Button>
               </div>
             </div>
             <div className="offering-group-list">
@@ -606,18 +607,18 @@ export default function CourseOfferingsPage() {
                     </div>
                   </div>
                   {additionalMeetings(group, index)}
-                  <button type="button" className="table-action table-action-danger"
+                  <Button type="button" variant="danger-outline" compact
                     onClick={() => removeGroup(index)} disabled={newOffering.groups.length === 1}>
                     Remove group
-                  </button>
+                  </Button>
                 </fieldset>
               ))}
             </div>
           </section>
           <div className="admin-form-actions">
-            <button type="submit" className="submit-button" disabled={isSaving}>
+            <Button type="submit" variant="primary" disabled={isSaving}>
               {isSaving ? 'Saving…' : editingOfferingId ? 'Save changes' : 'Create offering'}
-            </button>
+            </Button>
           </div>
         </form>
       )}
@@ -638,7 +639,7 @@ export default function CourseOfferingsPage() {
             <Fragment key={off._id}>
             <tr className={selectedOfferingId === off._id || editingOfferingId === off._id ? 'offering-row-expanded' : ''}>
               <td>
-                <button type="button" className="link-button offering-course-link"
+                <Button type="button" variant="quiet" className="offering-course-link"
                   onClick={() => {
                     setEditingOfferingId(null);
                     setIsCreating(false);
@@ -646,7 +647,7 @@ export default function CourseOfferingsPage() {
                   }}
                   aria-label={`View details for ${off.course?.code} in ${off.term?.season} ${off.term?.year}`}>
                   {off.course?.code} - {off.course?.name}
-                </button>
+                </Button>
               </td>
               <td>{off.term?.season} {off.term?.year}</td>
               <td>
@@ -660,20 +661,20 @@ export default function CourseOfferingsPage() {
               </td>
               <td>
                 <div className="table-actions">
-                <button type="button" className="table-action" onClick={() => {
+                <Button type="button" compact onClick={() => {
                   setSelectedOfferingId(null);
                   startEdit(off);
                 }}>
                   Edit
-                </button>
-                <button type="button" className="table-action" onClick={() => togglePublication(off)}
+                </Button>
+                <Button type="button" compact onClick={() => togglePublication(off)}
                   disabled={publishingOfferingId === off._id}>
                   {publishingOfferingId === off._id ? 'Updating…' : off.isPublished ? 'Unpublish' : 'Publish'}
-                </button>
-                <button type="button" className="table-action table-action-danger"
+                </Button>
+                <Button type="button" variant="danger-outline" compact
                   onClick={() => handleDelete(off._id)} disabled={isDeleting || publishingOfferingId === off._id}>
                   Delete
-                </button>
+                </Button>
                 </div>
               </td>
             </tr>
@@ -686,9 +687,9 @@ export default function CourseOfferingsPage() {
                       <h3 id={`offering-detail-heading-${off._id}`}>
                         {off.course?.code} — {off.course?.name}
                       </h3>
-                      <button type="button" className="text-button" onClick={() => setSelectedOfferingId(null)}>
+                      <Button type="button" variant="quiet" onClick={() => setSelectedOfferingId(null)}>
                         Close details
-                      </button>
+                      </Button>
                     </div>
                     <dl className="detail-grid offering-detail-grid">
                       <div><dt>Term</dt><dd>{off.term?.season} {off.term?.year}</dd></div>
