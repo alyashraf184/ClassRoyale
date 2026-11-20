@@ -144,3 +144,5 @@ vite.config.ts.timestamp-*
 
 # Test-data seed backups (server/src/scripts/seedTestData.js)
 server/seed-backups/
+
+/blobtesting.bundle
