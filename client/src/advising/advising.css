@@ -50,6 +50,9 @@
 .advising-detail-button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .advising-detail-section { padding: 24px 0; border-bottom: 1px solid var(--line); }
 .advising-detail-section h2 { margin: 0 0 16px; font-size: 22px; }
+.draft-setup { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.draft-term-field { width: 100%; max-width: 30rem; }
+.draft-setup p { margin: 0; }
 @media (max-width: 640px) {
   .advising-directory-heading { align-items: flex-start; flex-direction: column; }
   .advising-directory-heading h1 { font-size: 34px; }

@@ -4,26 +4,11 @@ import '../advising/advising.css';
 import './preferences.css';
 import LoadingState from '../components/LoadingState.jsx';
 import { selectPreferenceTermId } from './preferenceTermSelection.js';
-
-const TYPE_LABELS = {
-  prefer_day: 'Preferred day',
-  avoid_day: 'Avoided day',
-  prefer_time_range: 'Preferred time',
-  avoid_time_range: 'Avoided time',
-  preferred_group: 'Preferred group',
-  day_off: 'Day off',
-};
-const TIME_TYPES = ['prefer_time_range', 'avoid_time_range'];
+import RankedPreferences from './RankedPreferences.jsx';
 
 function cairoTime(value, options) {
   if (!value) return 'Not recorded';
   return new Intl.DateTimeFormat(undefined, { timeZone: 'Africa/Cairo', ...options }).format(new Date(value));
-}
-
-function describe(item) {
-  if (TIME_TYPES.includes(item.type)) return `${item.startTime}–${item.endTime} on ${item.day || 'any day'}`;
-  if (item.type === 'preferred_group') return `${item.courseCode || 'Course'} · ${item.groupType} ${item.groupNumber}${item.courseName ? ` (${item.courseName})` : ''}`;
-  return item.day;
 }
 
 // Requirement 58: a READ-ONLY view of one advising student's scheduling preferences for
@@ -110,16 +95,7 @@ export default function StudentPreferencesPanel({ studentId, initialTermId, onSe
               <div><dt>Last updated</dt><dd>{cairoTime(preferences.updatedAt, { dateStyle: 'long', timeStyle: 'short' })} (Cairo time)</dd></div>
               <div><dt>Student can still change them</dt><dd>{detail.isOpen ? 'Yes, until the advising deadline' : 'No, the advising deadline has passed'}</dd></div>
             </dl>
-            {preferences.items.length === 0 ? <p>No ranked preferences; the student left only a note.</p> : <ol className="preferences-list" aria-label="Preferences in priority order, 1 is the highest">
-              {preferences.items.map((item) => <li key={`${item.rank}-${item.type}`}>
-                <span className="preferences-rank" aria-hidden="true">{item.rank}</span>
-                <div className="preferences-item-text">
-                  <span className="preferences-item-type">{TYPE_LABELS[item.type] || item.type}</span>
-                  <strong><span className="preferences-sr-only">Priority {item.rank}: </span>{describe(item)}</strong>
-                </div>
-                {item.type === 'preferred_group' && item.currentlyAvailable === false && <span className="status-badge preferences-unavailable">No longer available</span>}
-              </li>)}
-            </ol>}
+            {preferences.items.length ? <RankedPreferences items={preferences.items} /> : <p>No ranked preferences submitted.</p>}
           </>}
         </section>
         {preferences?.note && <section className="advising-detail-section" aria-labelledby="staff-preferences-note-heading">
