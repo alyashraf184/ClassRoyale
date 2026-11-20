@@ -5,6 +5,15 @@
 ::view-transition-old(portal-content) { animation: content-out 100ms ease-out both; }
 ::view-transition-new(portal-content) { animation: content-in 200ms cubic-bezier(.2,.75,.3,1) both; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+/* Signing in or out swaps the logo between its plum and light versions. Flip it in one frame once
+   the content (with the plum welcome panel) is mostly faded in, so the light logo never sits on
+   paper. On ordinary navigation both snapshots are the same image, so the flip is invisible. */
+.wordmark img { view-transition-name: brand-logo; }
+::view-transition-group(brand-logo) { animation-duration: 200ms; }
+::view-transition-old(brand-logo) { animation: logo-flip-out 1ms linear 120ms both; }
+::view-transition-new(brand-logo) { animation: logo-flip-in 1ms linear 120ms both; }
+@keyframes logo-flip-out { to { opacity: 0; } }
+@keyframes logo-flip-in { from { opacity: 0; } }
 @keyframes content-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 @keyframes content-out { to { opacity: 0; } }
 @keyframes shade-in { from { opacity: 0; } to { opacity: 1; } }

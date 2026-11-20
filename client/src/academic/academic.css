@@ -44,7 +44,7 @@
 .exit-exam-rejection-notice p:last-child { margin-bottom: 0; }
 
 .exit-exam-form { display: grid; gap: 20px; max-width: 70ch; margin-top: 8px; }
-.exit-exam-form label { display: grid; gap: 8px; font-size: 13px; font-weight: 700; color: #33463d; }
+.exit-exam-form label { display: grid; gap: 8px; font-size: 13px; font-weight: 700; color: var(--ink-soft); }
 .exit-exam-form select { max-width: 420px; }
 .exit-exam-form-hint { margin: -10px 0 0; color: var(--muted); font-size: 13px; }
 .graduation-plan-submit-hint { margin: 10px 0 0; color: var(--muted); font-size: 13px; }

@@ -33,7 +33,7 @@
   padding-block: 11px; color: #494149; background: var(--surface-soft);
   font-size: .78rem; font-weight: 650; letter-spacing: .015em; text-transform: none;
 }
-.portal-view :is(.admin-table, .advising-directory-table, .schedule-table, .sc-table) tbody tr:hover { background: #f7f3ed; }
+.portal-view :is(.admin-table, .advising-directory-table, .schedule-table, .sc-table) tbody tr:hover { background: var(--surface-hover); }
 .portal-view :is(.academic-summary, .staff-metrics, .schedule-summary, .mandatory-removal-detail-grid) {
   gap: 0; border-block: 1px solid var(--line); background: var(--surface-soft);
 }

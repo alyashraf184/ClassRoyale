@@ -82,7 +82,7 @@ export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired }) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <Button type="submit" variant="primary">Search</Button>
+          <Button type="submit">Search</Button>
         </form>
 
         <Dropdown aria-label="Request status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>

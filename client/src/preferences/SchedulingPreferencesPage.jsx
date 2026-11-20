@@ -267,7 +267,7 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
                 </Dropdown>
               </div>
             </>}
-            <Button variant="primary" type="button" disabled={!draftReady || items.length >= MAX_ITEMS || saving} onClick={addPreference}>Add preference</Button>
+            <Button type="button" disabled={!draftReady || items.length >= MAX_ITEMS || saving} onClick={addPreference}>Add preference</Button>
           </div>
           {TIME_TYPES.includes(draft.type) && draft.startTime && draft.endTime && draft.startTime >= draft.endTime && <p className="advising-directory-error" role="alert">The start time must be before the end time.</p>}
           {items.length >= MAX_ITEMS && <p className="advising-filter-note">You have reached the limit of {MAX_ITEMS} preferences.</p>}

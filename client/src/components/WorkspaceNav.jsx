@@ -32,6 +32,16 @@ const workspaces = {
   ],
 };
 
+// The icon each destination uses in the sidebar, so other entry points (the home overview)
+// show the same symbol for the same place. Profile lives in the account menu.
+const iconByDestination = new Map([
+  ...Object.values(workspaces).flat().flatMap(([, items]) => items).map(([id, , Icon]) => [id, Icon]),
+  ['profile', BookOpen],
+]);
+export function destinationIcon(id) {
+  return iconByDestination.get(id) ?? LayoutDashboard;
+}
+
 export default function WorkspaceNav({ role, view, onNavigate, onProfile }) {
   const [expanded, setExpanded] = useState(false);
   const toggle = useRef(null);

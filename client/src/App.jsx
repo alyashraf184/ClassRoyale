@@ -4,7 +4,7 @@ import ExtraHoursApprovalsPage from './admin/ExtraHoursApprovalsPage.jsx';
 import useNavigationState, { animatePress, transitionNavigation } from './hooks/useNavigationState.js';
 import ExtraHoursRequestPanel from './advising/ExtraHoursRequestPanel.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Bell, CalendarDays } from 'lucide-react';
+import { ArrowRight, Bell } from 'lucide-react';
 import MyGraduationPlansPage from './academic/MyGraduationPlansPage.jsx';
 import StudentGraduationPlanPage from './academic/StudentGraduationPlanPage.jsx';
 import StudentExitExamStatusPage from './academic/StudentExitExamStatusPage.jsx';
@@ -649,7 +649,7 @@ export default function App() {
   }
 
   return (
-    <div onClickCapture={animatePress} className={`page-shell ${user ? 'page-shell-authenticated' : ''}`}>
+    <div onClickCapture={animatePress} className={`page-shell ${user ? 'page-shell-authenticated' : 'page-shell-guest'}`}>
       <a className="skip-link" href="#workspace-content" onClick={(event) => {
         event.preventDefault();
         document.getElementById('workspace-content')?.focus();
@@ -662,8 +662,8 @@ export default function App() {
             if (user) goToWorkspace('home');
             else returnToLogin();
           }}>
-          <span className="brand-mark" aria-hidden="true"><CalendarDays size={22} strokeWidth={1.7} /></span>
-          ClassRoyale
+          {/* Signed out, the logo sits on the plum welcome panel, so it uses the light version. */}
+          <img src={user ? '/classroyale-logo.png' : '/classroyale-logo-light.png'} alt="ClassRoyale" width="176" height="38" />
         </a>
 
         {user ? (

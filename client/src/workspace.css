@@ -1,10 +1,9 @@
 .page-shell { width: min(1520px, 100%); padding-inline: clamp(18px, 4vw, 68px); }
 .topbar { position: relative; z-index: 4; height: 76px; border-bottom: 1px solid var(--line); }
-.wordmark { gap: 11px; font: 600 30px/1 var(--font-display); letter-spacing: -.055em; }
-.brand-mark { display: grid; place-items: center; width: 35px; height: 35px; color: var(--signal); background: var(--accent); border-radius: 7px; }
+.wordmark { flex-shrink: 0; }
 .portal-label { gap: 8px; color: var(--muted); letter-spacing: 0; font: 500 13px var(--font-ui); }
 .service-indicator { width: 7px; height: 7px; }
-.account-avatar { background: var(--surface-selected); color: var(--accent); border-color: #d6c9d3; }
+.account-avatar { background: var(--surface-selected); color: var(--accent); border-color: var(--line-strong); }
 .account-menu summary { gap: 9px; }
 .account-name { color: var(--ink); }
 .notification-trigger { color: var(--ink); }
@@ -23,7 +22,7 @@
 .nav-item, .workspace-toggle {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; border: 0;
   border-radius: var(--radius-control); padding: 8px 10px; background: transparent;
-  color: #454047; text-align: left; cursor: pointer; font: 500 .875rem/1.35 var(--font-ui);
+  color: var(--ink-soft); text-align: left; cursor: pointer; font: 500 .875rem/1.35 var(--font-ui);
 }
 .nav-item svg { flex-shrink: 0; }
 .nav-item:hover, .workspace-toggle:hover { background: var(--surface-soft); }
@@ -88,6 +87,40 @@
 .overview-link > span { display: grid; gap: 4px; }
 .overview-link strong { color: var(--ink); font: 600 17px/1.35 var(--font-ui); }
 .overview-link small { color: var(--muted); font: 400 14px/1.45 var(--font-ui); }
+.overview-link-copy { flex: 1; min-width: 0; }
+/* Destination icons match the sidebar; tinted tiles on paper, signal lime on the plum feature. */
+.overview-icon { display: grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; border-radius: var(--radius-control); background: var(--surface-selected); color: var(--accent); }
+.overview-link > .overview-icon { align-self: center; }
+.feature-copy .overview-icon { width: 42px; height: 42px; background: #ffffff14; color: var(--signal); }
+.feature-copy .overview-icon svg { margin: 0; }
+
+/* Signed out: a split page. The plum welcome panel fills the left half from the top of the
+   window to the bottom; the transparent topbar floats over both halves (light logo on plum),
+   and the form and footer share the right half. */
+.page-shell-guest {
+  --guest-gutter: clamp(20px, 4vw, 68px);
+  /* Width of the plum welcome panel; the sign-in side, where the work happens, gets the rest. */
+  --guest-split: clamp(360px, 42%, 680px);
+  position: relative; width: 100%; padding-inline: 0;
+}
+.page-shell-guest > .topbar {
+  position: absolute; inset: 0 0 auto; z-index: 5; padding-inline: var(--guest-gutter);
+  border-bottom: 0; background: transparent;
+}
+.page-shell-guest .login-layout {
+  flex: 1; min-height: 100dvh; grid-template-columns: var(--guest-split) minmax(0, 1fr);
+  /* style.css centres login items vertically; the panel must stretch to the full height instead. */
+  align-content: stretch; align-items: stretch;
+  gap: 0; padding: 0;
+}
+.page-shell-guest .welcome-panel {
+  min-height: 0; border-radius: 0; animation: none;
+  padding: calc(76px + clamp(32px, 7vh, 88px)) var(--guest-gutter) clamp(32px, 5vh, 64px);
+}
+.page-shell-guest .login-panel { align-self: center; justify-self: center; padding: calc(76px + 24px) var(--guest-gutter) 96px; }
+.page-shell-guest > .footer {
+  position: absolute; right: 0; bottom: 0; width: calc(100% - var(--guest-split)); padding-inline: var(--guest-gutter); border-top: 0;
+}
 
 @media (max-width: 860px) {
   .page-shell-authenticated { display: flex; }
@@ -103,7 +136,13 @@
 @media (max-width: 680px) {
   .page-shell { width: 100%; }
   .topbar { height: 64px; }
-  .wordmark { font-size: 26px; gap: 8px; }
+  .wordmark img { width: 148px; }
+  .page-shell-guest .login-layout { min-height: 0; grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .page-shell-guest .welcome-panel { padding: calc(64px + 20px) 20px 24px; }
+  .page-shell-guest .login-panel { width: 100%; padding: 28px 20px 36px; }
+  /* The band under the topbar is plum on phones, so the status label turns light too. */
+  .page-shell-guest > .topbar .portal-label { color: #f0e1eb; }
+  .page-shell-guest > .footer { position: static; width: 100%; border-top: 1px solid var(--line); }
   .login-layout { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 22px 0 32px; align-content: start; }
   .welcome-panel { display: block; min-height: 0; padding: 22px; }
   .institution { font-size: 12px; margin-bottom: 12px; }
@@ -133,7 +172,7 @@
   .topbar .notification-dropdown { top: calc(100% + 4px); right: 0; width: min(370px, 100%); }
 }
 @media (max-width: 380px) {
-  .topbar .wordmark { font-size: 23px; gap: 6px; }
+  .topbar .wordmark img { width: 128px; }
   .topbar .topbar-actions { gap: 4px; }
   .account-menu .account-chevron { display: none; }
 }
