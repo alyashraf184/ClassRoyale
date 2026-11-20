@@ -1,3 +1,4 @@
+import useNavigationState from '../hooks/useNavigationState.js';
 import Dropdown from '../components/Dropdown.jsx';
 import Button from '../components/Button.jsx';
 import { useCallback, useEffect, useState } from 'react';
@@ -18,7 +19,7 @@ const emptyFilters = { search: '', status: '', course: '', advisor: '', submitte
 export default function StaffSlotChangePage({ onBack, onSessionExpired, role }) {
   const [filters, setFilters] = useState(emptyFilters), [applied, setApplied] = useState(emptyFilters), [options, setOptions] = useState(null);
   const [data, setData] = useState(null), [page, setPage] = useState(1), [error, setError] = useState(''), [loading, setLoading] = useState(true);
-  const [detail, setDetail] = useState(null), [compare, setCompare] = useState(null);
+  const [detail, setDetail] = useNavigationState(null), [compare, setCompare] = useState(null);
 
   useEffect(() => { call('/api/slot-change-requests/filter-options', onSessionExpired).then(setOptions).catch((failure) => setError(failure.message)); }, [onSessionExpired]);
   const load = useCallback(async () => {

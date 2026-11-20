@@ -19,7 +19,7 @@ export default function StudentSchedulePage({
   const [loading, setLoading] = useState(true);
   const [selectedCourseCode, setSelectedCourseCode] =
     useNavigationState('');
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useNavigationState(false);
   const [assignments, setAssignments] = useState([]);
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState('');

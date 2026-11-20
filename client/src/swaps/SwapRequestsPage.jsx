@@ -19,7 +19,7 @@ export default function SwapRequestsPage({ onBack, onSessionExpired }) {
   const [swapTarget, setSwapTarget] = useState(null);
   const [tab, setTab] = useNavigationState('request');
   const [destinations, setDestinations] = useState(null), [eligible, setEligible] = useState([]), [mine, setMine] = useState([]);
-  const [chosen, setChosen] = useState([]), [message, setMessage] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [loading, setLoading] = useState(true), [previewId, setPreviewId] = useState('');
+  const [chosen, setChosen] = useState([]), [message, setMessage] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [loading, setLoading] = useState(true), [previewId, setPreviewId] = useNavigationState('');
 
   const load = useCallback(async () => {
     setError(''); setLoading(true);
@@ -48,12 +48,23 @@ export default function SwapRequestsPage({ onBack, onSessionExpired }) {
         void act(`/api/swap-requests/${swapTarget.id}/complete`, null, 'Swap completed. Your schedule has changed.');
       }} />}
     <div className="page-heading-row"><h1>Schedule swaps</h1><Button variant="quiet" type="button" onClick={onBack}>Back to overview</Button></div>
-    <div className="swap-tabs" role="tablist">
+    <div className="swap-tabs" role="tablist" aria-label="Schedule swap views">
       {[['request', 'Request a swap'], ['eligible', `Open requests for my group (${eligible.length})`], ['mine', 'My swap requests']].map(([key, label]) =>
-        <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>)}
+        <button key={key} id={`swap-tab-${key}`} type="button" role="tab" aria-selected={tab === key}
+          aria-controls="swap-panel" tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)}
+          onKeyDown={(event) => {
+            const tabs = [...event.currentTarget.parentElement.querySelectorAll('[role="tab"]')];
+            const index = tabs.indexOf(event.currentTarget);
+            const next = { ArrowLeft: (index + 2) % 3, ArrowRight: (index + 1) % 3, Home: 0, End: 2 }[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            tabs[next].focus();
+            tabs[next].click();
+          }}>{label}</button>)}
     </div>
     {error && <p role="alert">{error}</p>}{message && <p role="status">{message}</p>}
 
+    <div id="swap-panel" role="tabpanel" aria-labelledby={`swap-tab-${tab}`} tabIndex={0}>
     {tab === 'request' && (loading ? <p className="page-loading-state" role="status">Loading…</p> : error && !destinations ? null : hasOpen ? <p>You already have an open swap request. Withdraw it from “My swap requests” to submit a new one.</p>
       : !destinations.destinations.length ? <p role="status">No eligible destination groups are available.</p> : <>
         <p>Select every group you would accept. Anyone currently in one of these groups can complete the swap.</p>
@@ -78,5 +89,6 @@ export default function SwapRequestsPage({ onBack, onSessionExpired }) {
       <p>Submitted {dateText(request.submittedAt)}{request.withdrawnAt ? ` · Withdrawn ${dateText(request.withdrawnAt)}` : ''}{request.expiredAt ? ` · Expired ${dateText(request.expiredAt)}` : ''}</p>
       {request.role === 'submitted' && request.status === 'Open' && <div className="swap-actions"><Button variant="danger-outline" type="button" disabled={busy} onClick={() => act(`/api/swap-requests/${request.id}/withdraw`, null, 'Swap request withdrawn.')}>Withdraw request</Button></div>}
     </article>))}
+    </div>
   </section>;
 }

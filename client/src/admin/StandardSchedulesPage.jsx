@@ -1,3 +1,4 @@
+import useNavigationState from '../hooks/useNavigationState.js';
 import Button from '../components/Button.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useMemo, useState } from 'react';
@@ -28,7 +29,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpen] = useNavigationState(false);
   const [form, setForm] = useState({
     term: '', major: 'CSEN', semester: '1', studyGroup: '', courses: [emptyCourse()],
   });

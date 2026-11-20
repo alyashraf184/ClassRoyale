@@ -1,9 +1,9 @@
 import Button from './components/Button.jsx';
 import StudentExtraHoursPaymentPanel from './advising/StudentExtraHoursPaymentPanel.jsx';
 import ExtraHoursApprovalsPage from './admin/ExtraHoursApprovalsPage.jsx';
-import useNavigationState from './hooks/useNavigationState.js';
+import useNavigationState, { animatePress, transitionNavigation } from './hooks/useNavigationState.js';
 import ExtraHoursRequestPanel from './advising/ExtraHoursRequestPanel.jsx';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Bell, CalendarDays } from 'lucide-react';
 import MyGraduationPlansPage from './academic/MyGraduationPlansPage.jsx';
 import StudentGraduationPlanPage from './academic/StudentGraduationPlanPage.jsx';
@@ -113,7 +113,25 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
 
-  const [currentView, setCurrentView] = useNavigationState('home');
+  const [currentView, changeView] = useState('home');
+
+  function setCurrentView(view) {
+    const hash = `#/${view}`;
+    if (window.location.hash !== hash) window.history.pushState(null, '', hash);
+    transitionNavigation(() => changeView(view));
+  }
+
+  function enterSession(account, restore = false) {
+    const destination = (restore && window.location.hash.match(/^#\/([\w-]+)$/)?.[1]) || signedInView(account);
+    window.history.replaceState(null, '', `#/${destination}`);
+    transitionNavigation(() => { setUser(account); changeView(destination); });
+  }
+
+  const clearSession = useCallback(() => {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    setAuthView('login');
+    transitionNavigation(() => { setUser(null); setProfile(null); changeView('home'); });
+  }, [setAuthView]);
 
   const [errorMessage, setErrorMessage] = useState('');
   const [profileError, setProfileError] = useState('');
@@ -141,22 +159,26 @@ export default function App() {
   const notificationMenuRef = useRef(null);
 
   useEffect(() => {
-    if (!user) return undefined;
-    const viewFromLocation = () => {
-      const view = window.location.hash.replace(/^#\/?/, '');
-      if (view) setCurrentView(view);
-    };
-    viewFromLocation();
-    window.addEventListener('popstate', viewFromLocation);
-    return () => window.removeEventListener('popstate', viewFromLocation);
-  }, [user]);
-
-  useEffect(() => {
     if (!user) return;
-    const currentPath = window.location.hash.replace(/^#\/?/, '');
-    if (currentPath === currentView) return;
-    window.history.pushState({}, '', `#/${currentView}`);
-  }, [currentView, user]);
+    const fromHistory = () => {
+      const view = window.location.hash.slice(2) || signedInView(user);
+      setAuthView('login');
+      transitionNavigation(() => changeView(view));
+    };
+    window.addEventListener('hashchange', fromHistory);
+    return () => window.removeEventListener('hashchange', fromHistory);
+  }, [user, setAuthView]);
+
+  const previousScreen = useRef('');
+  useEffect(() => {
+    const screen = [user?.role, currentView, authView].join('/');
+    if (previousScreen.current && previousScreen.current !== screen) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      const region = document.getElementById('workspace-content');
+      if (!region?.contains(document.activeElement)) region?.focus({ preventScroll: true });
+    }
+    previousScreen.current = screen;
+  }, [currentView, authView, user?.role]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -216,8 +238,7 @@ export default function App() {
       const result = await response.json();
 
       if (response.status === 401) {
-        setUser(null);
-        setCurrentView('home');
+        clearSession();
         return;
       }
 
@@ -263,8 +284,7 @@ export default function App() {
       const result = await response.json();
 
       if (response.status === 401) {
-        setUser(null);
-        setCurrentView('home');
+        clearSession();
         return;
       }
 
@@ -298,9 +318,8 @@ export default function App() {
       notificationMenuRef.current.open = false;
     }
 
-    setCurrentView('notifications');
-
-    void loadNotifications();
+    if (currentView === 'notifications') void loadNotifications();
+    else goToWorkspace('notifications');
   }
 
   useEffect(() => {
@@ -326,8 +345,7 @@ export default function App() {
 
         const result = await response.json();
 
-        setUser(result.user);
-        setCurrentView(signedInView(result.user));
+        enterSession(result.user, true);
         setApiAvailable(true);
       } catch (error) {
         if (error.name !== 'AbortError') {
@@ -397,8 +415,7 @@ export default function App() {
         return;
       }
 
-      setUser(result.user);
-      setCurrentView(signedInView(result.user));
+      enterSession(result.user);
       setPassword('');
       setApiAvailable(true);
     } catch {
@@ -426,15 +443,12 @@ export default function App() {
         throw new Error('Logout request failed.');
       }
 
-      setUser(null);
-      setProfile(null);
+      clearSession();
 
       setNotifications([]);
       setRecentNotifications([]);
 
       setUnreadCount(0);
-
-      setCurrentView('home');
 
       setEmail('');
       setPassword('');
@@ -452,13 +466,22 @@ export default function App() {
     setCurrentView(view);
   }
 
-  async function openProfile() {
+  function openProfile() {
     if (accountMenuRef.current) {
       accountMenuRef.current.open = false;
     }
 
-    goToWorkspace('profile');
+    if (currentView === 'profile') void loadProfile();
+    else goToWorkspace('profile');
+  }
 
+  useEffect(() => {
+    if (!user) return;
+    if (currentView === 'profile') void loadProfile();
+    if (currentView === 'notifications') void loadNotifications();
+  }, [currentView, user]);
+
+  async function loadProfile() {
     setProfile(null);
     setProfileError('');
 
@@ -472,8 +495,7 @@ export default function App() {
       const result = await response.json();
 
       if (response.status === 401) {
-        setUser(null);
-        setCurrentView('home');
+        clearSession();
         return;
       }
 
@@ -623,13 +645,11 @@ export default function App() {
 
     setAuthView('login');
 
-    setCurrentView(
-      user && profile ? 'profile' : 'home'
-    );
+    if (user) setCurrentView(profile ? 'profile' : 'home');
   }
 
   return (
-    <main className={`page-shell ${user ? 'page-shell-authenticated' : ''}`}>
+    <main onClickCapture={animatePress} className={`page-shell ${user ? 'page-shell-authenticated' : ''}`}>
       <a className="skip-link" href="#workspace-content" onClick={(event) => {
         event.preventDefault();
         document.getElementById('workspace-content')?.focus();
@@ -813,111 +833,63 @@ export default function App() {
         <AdminArea
           userRole={user.role}
           onExit={() => setCurrentView('home')}
-          onSessionExpired={() => {
-            setUser(null);
-            setCurrentView('home');
-          }}
+          onSessionExpired={clearSession}
         />
       ) : currentView === 'advising-students' && user?.role === 'advisor' ? (
-        <AdvisingStudentsPage onBack={() => setCurrentView('home')} onSessionExpired={() => {
-          setUser(null);
-          setCurrentView('home');
-        }} />
+        <AdvisingStudentsPage onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
       ) : currentView === 'request-extra-hours' && ['advisor', 'coordinator'].includes(user?.role) ? (
         <ExtraHoursRequestPanel 
           onBack={() => setCurrentView('home')} 
-          onSessionExpired={() => {
-            setUser(null);
-            setCurrentView('home');
-          }} 
+          onSessionExpired={clearSession} 
         />
       ) : currentView === 'extra-hours-approvals' && user?.role === 'coordinator' ? (
         <ExtraHoursApprovalsPage 
           onBack={() => setCurrentView('admin')} 
-          onSessionExpired={() => {
-            setUser(null);
-            setCurrentView('home');
-          }} 
+          onSessionExpired={clearSession} 
         />
       ) : currentView === 'student-extra-hours' && user?.role === 'advising_student' ? ( // <-- ADDED
         <StudentExtraHoursPaymentPanel 
           onBack={() => setCurrentView('home')} 
-          onSessionExpired={() => {
-            setUser(null);
-            setCurrentView('home');
-          }} 
+          onSessionExpired={clearSession} 
         />
       ) : currentView === 'my-graduation-plans' && user?.role === 'advisor' ? (
-        <MyGraduationPlansPage onBack={() => setCurrentView('home')} onSessionExpired={() => {
-          setUser(null);
-          setCurrentView('home');
-        }} />
+        <MyGraduationPlansPage onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
       ) : currentView === 'graduation-plan' && user?.role === 'advising_student' ? (
-        <StudentGraduationPlanPage onBack={() => setCurrentView('home')} onSessionExpired={() => {
-          setUser(null);
-          setCurrentView('home');
-        }} />
+        <StudentGraduationPlanPage onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
       ) : currentView === 'exit-exam-status' && user?.role === 'advising_student' ? (
-        <StudentExitExamStatusPage onBack={() => setCurrentView('home')} onSessionExpired={() => {
-          setUser(null);
-          setCurrentView('home');
-        }} />
+        <StudentExitExamStatusPage onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
       ) : currentView === 'schedule' && user ? (
         <StudentSchedulePage
           onBack={() => setCurrentView('home')}
-          onSessionExpired={() => {
-            setUser(null);
-            setCurrentView('home');
-          }}
+          onSessionExpired={clearSession}
         />
       ) : currentView === 'swap-destinations' && user?.role === 'normal_student' ? (
         <SwapDestinationsPage
           onBack={() => setCurrentView('home')}
-          onSessionExpired={() => {
-            setUser(null);
-            setCurrentView('home');
-          }}
+          onSessionExpired={clearSession}
         />
       ) : currentView === 'swap-requests' && user?.role === 'normal_student' ? (
-        <SwapRequestsPage onBack={() => setCurrentView('home')} onSessionExpired={() => {
-            setUser(null);
-            setCurrentView('home');
-          }} />
+        <SwapRequestsPage onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
       ) : ['slot-changes', 'slot-change-requests'].includes(currentView) && user?.role === 'advising_student' ? (
-        <StudentSlotChangePage onBack={() => setCurrentView('home')} onSessionExpired={() => {
-            setUser(null);
-            setCurrentView('home');
-          }} />
+        <StudentSlotChangePage onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
       ) : currentView === 'staff-slot-changes' && ['advisor', 'coordinator'].includes(user?.role) ? (
-        <StaffSlotChangePage role={user.role} onBack={() => setCurrentView(user.role === 'coordinator' ? 'admin' : 'home')} onSessionExpired={() => {
-            setUser(null);
-            setCurrentView('home');
-          }} />
+        <StaffSlotChangePage role={user.role} onBack={() => setCurrentView(user.role === 'coordinator' ? 'admin' : 'home')} onSessionExpired={clearSession} />
       ) : currentView === 'academic-history' && user?.role === 'advising_student' ? (
         <AcademicHistoryView
           endpoint="/api/academic-history/me"
           backLabel="Back to overview"
           onBack={() => setCurrentView('home')}
-          onSessionExpired={() => {
-            setUser(null);
-            setCurrentView('home');
-          }}
+          onSessionExpired={clearSession}
         />
       ) : currentView === 'scheduling-preferences' && user?.role === 'advising_student' ? (
         <SchedulingPreferencesPage
           onBack={() => setCurrentView('home')}
-          onSessionExpired={() => {
-            setUser(null);
-            setCurrentView('home');
-          }}
+          onSessionExpired={clearSession}
         />
       ) : currentView === 'wallet' && user?.role === 'advising_student' ? (
         <WalletPage
           onBack={() => setCurrentView('home')}
-          onSessionExpired={() => {
-            setUser(null);
-            setCurrentView('home');
-          }}
+          onSessionExpired={clearSession}
         />
       ) : currentView === 'profile' && user ? (
         <section

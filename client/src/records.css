@@ -74,7 +74,6 @@
 .slot-group { text-transform: capitalize; }
 .day-off { margin-inline: 3px; color: var(--muted); }
 .portal-view .schedule-status-note { display: block; width: fit-content; border: 0; border-left: 3px solid var(--accent); border-radius: 0; background: var(--surface-selected); color: var(--ink); }
-.portal-view .swap-tabs button[aria-selected='true'] { --button-bg: var(--accent); --button-ink: white; --button-hover: var(--accent-hover); text-decoration: none; }
 
 .record-filters, .record-filters form, .record-actions, .record-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .record-filters { align-items: end; margin-bottom: 20px; }

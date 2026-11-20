@@ -1,3 +1,4 @@
+import useNavigationState from '../hooks/useNavigationState.js';
 import Button from '../components/Button.jsx';
 import { useEffect, useState } from 'react';
 import LoadingState from '../components/LoadingState.jsx';
@@ -9,8 +10,8 @@ export default function AdvisorsPage({ onSessionExpired }) {
   const [advisors, setAdvisors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState('');
-  const [isAdding, setIsAdding] = useState(false);
-  const [isRemoving, setIsRemoving] = useState(false);
+  const [isAdding, setIsAdding] = useNavigationState(false);
+  const [isRemoving, setIsRemoving] = useNavigationState(false);
   const [email, setEmail] = useState('');
   const [lookup, setLookup] = useState(null);
   const [lookupState, setLookupState] = useState('idle');

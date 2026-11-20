@@ -1,3 +1,4 @@
+import useNavigationState from '../hooks/useNavigationState.js';
 import Button from '../components/Button.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import { Fragment, useEffect, useState } from 'react';
@@ -11,16 +12,16 @@ export default function CourseOfferingsPage() {
   const [terms, setTerms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [selectedOfferingId, setSelectedOfferingId] = useState(null);
+  const [selectedOfferingId, setSelectedOfferingId] = useNavigationState(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [publishingOfferingId, setPublishingOfferingId] = useState(null);
-  const [isCreating, setIsCreating] = useState(false);
+  const [isCreating, setIsCreating] = useNavigationState(false);
   const [sourceYear, setSourceYear] = useState('');
   const [sourceSeason, setSourceSeason] = useState('');
   const [targetTermId, setTargetTermId] = useState('');
   const [isDuplicating, setIsDuplicating] = useState(false);
   const [duplicationSummary, setDuplicationSummary] = useState(null);
-  const [editingOfferingId, setEditingOfferingId] = useState(null);
+  const [editingOfferingId, setEditingOfferingId] = useNavigationState(null);
   const [isSaving, setIsSaving] = useState(false);
   const [newOffering, setNewOffering] = useState({
     course: '', term: '', instructors: '', eligibleMajors: [], eligibleSemesters: '',

@@ -1,34 +1,33 @@
-/* One persistent snapshot region keeps the background and navigation stationary. */
+/* Only the workspace content changes between routes. Navigation and the masthead stay in place. */
 .portal-view { view-transition-name: portal-content; }
-::view-transition-group(portal-content) { animation-duration: 260ms; animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
-::view-transition-old(portal-content) { animation: portal-exit 140ms ease-out both; }
-::view-transition-new(portal-content) { animation: portal-enter 260ms cubic-bezier(.22, 1, .36, 1) both; }
-::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 ::view-transition { pointer-events: none; }
-@keyframes portal-enter {
-  from { opacity: 0; transform: translateY(7px); }
-  to { opacity: 1; transform: translateY(0); }
+::view-transition-group(portal-content) { animation-duration: 200ms; }
+::view-transition-old(portal-content) { animation: content-out 100ms ease-out both; }
+::view-transition-new(portal-content) { animation: content-in 200ms cubic-bezier(.2,.75,.3,1) both; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+@keyframes content-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@keyframes content-out { to { opacity: 0; } }
+@keyframes shade-in { from { opacity: 0; } to { opacity: 1; } }
+
+.page-shell :is(button, summary, a[href]), .ui-dropdown-option {
+  transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease,
+    box-shadow 130ms ease, translate 90ms ease;
 }
-@keyframes portal-exit {
-  from { opacity: 1; }
-  to { opacity: 0; }
+.page-shell :is(button:enabled, summary, a[href]):active, .ui-dropdown-option:not(.is-disabled):active {
+  translate: 0 1px;
 }
-/* Mount transitions also cover fetched content and browsers without snapshots. */
-.page-shell :is(.admin-section, .advising-students-page, .student-directory-detail,
-  .offering-detail-panel, .login-panel, .student-schedule-page, .home-overview,
-  .profile-page, .notifications-page, .wallet-page, .swap-card, [role='tabpanel']) {
-  animation: portal-enter 240ms cubic-bezier(.22, 1, .36, 1);
+.ui-dropdown-arrow, .account-chevron { transition: rotate 150ms ease, transform 150ms ease; }
+.ui-dropdown-menu, .decision-dialog[open], details[open] > :is(.notification-dropdown, .account-dropdown),
+.student-directory-filter-menu, .decision-history, .swap-card, .offering-detail-panel {
+  animation: content-in 160ms ease-out;
 }
-.page-shell :is(button, a, summary) {
-  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
-}
-.page-shell :is(.account-dropdown, .notification-dropdown) {
-  animation: portal-enter 160ms ease-out;
-}
+.decision-dialog[open]::backdrop { animation: shade-in 140ms ease-out; }
+@media (max-width: 860px) { .workspace-nav nav.is-open { animation: content-in 150ms ease-out; } }
 @media (prefers-reduced-motion: reduce) {
-  .page-shell *, .page-shell *::before, .page-shell *::after { animation: none !important; transition: none !important; }
+  *, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .page-shell :is(button, summary, a[href]):active, .ui-dropdown-option:active { translate: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 @media print {
-  .page-shell * { animation: none !important; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }

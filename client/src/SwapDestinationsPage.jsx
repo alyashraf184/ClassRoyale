@@ -1,10 +1,11 @@
+import useNavigationState from './hooks/useNavigationState.js';
 import Button from './components/Button.jsx';
 import Dropdown from './components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
 import ScheduleGrid from './swaps/ScheduleGrid.jsx';
 export default function SwapDestinationsPage({ onBack, onSessionExpired }) {
   const [data, setData] = useState(null), [error, setError] = useState(''), [loading, setLoading] = useState(true);
-  const [selectedId, setSelectedId] = useState(''), [refresh, setRefresh] = useState(0);
+  const [selectedId, setSelectedId] = useNavigationState(''), [refresh, setRefresh] = useState(0);
   const [actionError, setActionError] = useState(''), [actionLoading, setActionLoading] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
