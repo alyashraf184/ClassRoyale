@@ -35,3 +35,14 @@
   .record-tools details[open] .record-tool-links { animation: content-in 150ms ease-out; }
   .record-tools summary svg { transition: rotate 150ms ease; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .overview-feature .planner-stack, .feature-copy > svg, .overview-link > svg {
+    transition: translate 180ms cubic-bezier(.2,.75,.3,1);
+  }
+  .overview-feature:focus-visible .planner-stack { translate: -4px -3px; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .overview-feature:hover .planner-stack { translate: -4px -3px; }
+  .overview-feature:hover .feature-copy > svg, .overview-link:hover > svg { translate: 3px 0; }
+}

@@ -147,3 +147,9 @@
   .directory-register td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 3px; font-size: .75rem; color: var(--muted); font-weight: 600; }
 }
 @media print { .record-tools { display: none; } }
+
+@media (max-width: 640px) {
+  .portal-view :is(.page-heading, .page-heading-row, .admin-heading, .advising-directory-heading,
+    .profile-page-heading, .notifications-page-heading) { align-items: flex-start; }
+  .portal-view .weekly-grid .weekly-day + .weekly-day { border-top: 1px solid var(--line); }
+}

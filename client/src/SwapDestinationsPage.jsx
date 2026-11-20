@@ -1,4 +1,5 @@
 import useNavigationState from './hooks/useNavigationState.js';
+import LoadingState from './components/LoadingState.jsx';
 import Button from './components/Button.jsx';
 import Dropdown from './components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
@@ -51,12 +52,8 @@ export default function SwapDestinationsPage({ onBack, onSessionExpired }) {
           } catch (failure) { setActionError(failure.message); } finally { setActionLoading(false); }
         }}>{actionLoading ? 'Submitting…' : 'Submit swap request'}</Button>{actionError && <p role="alert">{actionError}</p>}</>}
         <h2>Group {selected.groupNumber} — complete weekly schedule</h2>
-        <div className="weekly-grid">{days.map((day) => <section className="weekly-day" key={day}><h3>{day}</h3>
-          {slots.filter((slot) => slot.day === day).sort((a, b) => a.startTime.localeCompare(b.startTime)).map((slot) => <article className="weekly-slot" key={`${slot.courseCode}-${slot.type}-${slot.startTime}`}><strong>{slot.courseCode}</strong><span>{slot.courseName}</span><span>{slot.type} · {slot.groupNumber}</span><span>{slot.startTime}–{slot.endTime}</span><span>{slot.room}</span></article>)}
-          {!slots.some((slot) => slot.day === day) && <p className="day-off">Day off</p>}
-        </section>)}</div>
+        <ScheduleGrid courses={selected.courses} />
       </>}
     </>}
   </section>;
 }
-import LoadingState from './components/LoadingState.jsx';

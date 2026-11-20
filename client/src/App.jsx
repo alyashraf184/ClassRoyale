@@ -649,7 +649,7 @@ export default function App() {
   }
 
   return (
-    <main onClickCapture={animatePress} className={`page-shell ${user ? 'page-shell-authenticated' : ''}`}>
+    <div onClickCapture={animatePress} className={`page-shell ${user ? 'page-shell-authenticated' : ''}`}>
       <a className="skip-link" href="#workspace-content" onClick={(event) => {
         event.preventDefault();
         document.getElementById('workspace-content')?.focus();
@@ -822,7 +822,7 @@ export default function App() {
 
       {user && <WorkspaceNav role={user.role} view={currentView} onNavigate={goToWorkspace} onProfile={openProfile} />}
 
-      <div className="portal-view" id="workspace-content" tabIndex={-1} key={currentView}>
+      <main className="portal-view" id="workspace-content" tabIndex={-1} key={currentView}>
       {calendarMessage && (
         <p className="profile-status" role="status">{calendarMessage}</p>
       )}
@@ -840,17 +840,17 @@ export default function App() {
       ) : currentView === 'request-extra-hours' && ['advisor', 'coordinator'].includes(user?.role) ? (
         <ExtraHoursRequestPanel 
           onBack={() => setCurrentView('home')} 
-          onSessionExpired={clearSession} 
+          onSessionExpired={clearSession}
         />
       ) : currentView === 'extra-hours-approvals' && user?.role === 'coordinator' ? (
         <ExtraHoursApprovalsPage 
           onBack={() => setCurrentView('admin')} 
-          onSessionExpired={clearSession} 
+          onSessionExpired={clearSession}
         />
       ) : currentView === 'student-extra-hours' && user?.role === 'advising_student' ? ( // <-- ADDED
         <StudentExtraHoursPaymentPanel 
           onBack={() => setCurrentView('home')} 
-          onSessionExpired={clearSession} 
+          onSessionExpired={clearSession}
         />
       ) : currentView === 'my-graduation-plans' && user?.role === 'advisor' ? (
         <MyGraduationPlansPage onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
@@ -1503,12 +1503,12 @@ export default function App() {
         </section>
       )}
 
-      </div>
+      </main>
 
       <footer className="footer">
         <span>German University in Cairo</span>
         <span>Student &amp; Advising Services</span>
       </footer>
-    </main>
+    </div>
   );
 }

@@ -131,18 +131,18 @@ export default function Dropdown({ children, value = '', onChange, multiple = fa
 
   return <div className={`ui-dropdown ${className}`}>
     <button {...props} id={controlId} ref={trigger} type="button" className="ui-dropdown-trigger" disabled={disabled}
-      aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? menuId : undefined} aria-required={required || undefined}
+      aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? menuId : undefined} aria-describedby={[`${controlId}-value`, props['aria-describedby']].filter(Boolean).join(' ')}
       onClick={() => open ? close() : show()} onKeyDown={(event) => {
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); show(); }
       }}>
-      <span className="ui-dropdown-value">{display}</span><ChevronDown className="ui-dropdown-arrow" size={16} aria-hidden="true" />
+      <span id={`${controlId}-value`} className="ui-dropdown-value">{display}</span><ChevronDown className="ui-dropdown-arrow" size={16} aria-hidden="true" />
     </button>
     {!multiple && <select className="ui-dropdown-native" tabIndex={-1} aria-hidden="true" name={name} value={value}
       disabled={disabled} required={required} onChange={onChange} onInvalid={(event) => { event.preventDefault(); trigger.current?.focus(); show(); }}>
       {children}
     </select>}
     {open && position && createPortal(<div id={menuId} ref={menu} className="ui-dropdown-menu" style={position} role="listbox" tabIndex={-1}
-      aria-label={props['aria-label'] || trigger.current?.labels?.[0]?.textContent?.trim() || 'Options'}
+      aria-labelledby={controlId}
       aria-multiselectable={multiple || undefined} aria-activedescendant={options[active] ? `${menuId}-${active}` : undefined} onKeyDown={onKeyDown}>
       {options.map((option, index) => {
         const checked = multiple && option.value === '' ? values.length === 0 : values.includes(option.value);

@@ -49,9 +49,6 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
   margin-top: 0;
 }
 
-.student-schedule-page .weekly-schedule-primary .weekly-grid {
-  gap: 10px;
-}
 
 .student-schedule-page .weekly-schedule-primary .weekly-day {
   min-height: 210px;

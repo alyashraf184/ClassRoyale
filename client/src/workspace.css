@@ -127,3 +127,13 @@
   .workspace-nav, .skip-link, .planner-art { display: none !important; }
   .page-shell.page-shell-authenticated { display: block; width: 100%; padding: 0; }
 }
+
+@media (max-width: 640px) {
+  .topbar .topbar-actions, .topbar .notification-menu { position: static; }
+  .topbar .notification-dropdown { top: calc(100% + 4px); right: 0; width: min(370px, 100%); }
+}
+@media (max-width: 380px) {
+  .topbar .wordmark { font-size: 23px; gap: 6px; }
+  .topbar .topbar-actions { gap: 4px; }
+  .account-menu .account-chevron { display: none; }
+}
