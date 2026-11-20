@@ -319,8 +319,9 @@ export default function StudentSchedulePage({
 
           {data.review.canEdit && (
             <div className="schedule-page-actions">
+              {/* One primary action: marking ready until the student can review, then processing. */}
               <Button
-                variant="primary"
+                variant={schedule.status === 'ready_for_student_review' ? 'secondary' : 'primary'}
                 type="button"
                 disabled={
                   saving ||
@@ -344,7 +345,7 @@ export default function StudentSchedulePage({
               </Button>
 
               <Button
-                variant="primary"
+                variant={schedule.status === 'ready_for_student_review' ? 'primary' : 'secondary'}
                 type="button"
                 disabled={
                   saving || !data.review.complete

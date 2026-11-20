@@ -1,5 +1,6 @@
 import { ArrowRight, Bell } from 'lucide-react';
 import PlannerArtwork from './PlannerArtwork.jsx';
+import { destinationIcon } from './WorkspaceNav.jsx';
 
 const schedule = ['schedule', 'My schedule', 'View your timetable, rooms and course groups.'];
 const destinations = {
@@ -13,6 +14,7 @@ const destinations = {
 
 export default function HomeOverview({ user, unreadCount, onNavigate, onNotifications, onProfile }) {
   const [primary, ...secondary] = destinations[user.role] || destinations.teaching_assistant;
+  const PrimaryIcon = destinationIcon(primary[0]);
   const date = new Date();
   return <section className="overview" aria-labelledby="overview-title">
     <header className="overview-heading">
@@ -20,16 +22,24 @@ export default function HomeOverview({ user, unreadCount, onNavigate, onNotifica
       <time dateTime={date.toLocaleDateString('en-CA')}>{date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</time>
     </header>
     <button type="button" className="overview-feature" onClick={() => primary[0] === 'profile' ? onProfile() : onNavigate(primary[0])}>
-      <span className="feature-copy"><strong>{primary[1]}</strong><span>{primary[2]}</span><ArrowRight size={26} aria-hidden="true" /></span>
+      <span className="feature-copy">
+        <span className="overview-icon" aria-hidden="true"><PrimaryIcon size={20} strokeWidth={1.8} /></span>
+        <strong>{primary[1]}</strong><span>{primary[2]}</span><ArrowRight size={26} aria-hidden="true" />
+      </span>
       <PlannerArtwork />
     </button>
     <div className="overview-links">
-      {secondary.map(([id, name, description]) => <button key={id} type="button" className="overview-link"
-        onClick={() => id === 'profile' ? onProfile() : onNavigate(id)}>
-        <span><strong>{name}</strong><small>{description}</small></span><ArrowRight size={19} aria-hidden="true" />
-      </button>)}
+      {secondary.map(([id, name, description]) => {
+        const Icon = destinationIcon(id);
+        return <button key={id} type="button" className="overview-link"
+          onClick={() => id === 'profile' ? onProfile() : onNavigate(id)}>
+          <span className="overview-icon" aria-hidden="true"><Icon size={18} strokeWidth={1.8} /></span>
+          <span className="overview-link-copy"><strong>{name}</strong><small>{description}</small></span><ArrowRight size={19} aria-hidden="true" />
+        </button>;
+      })}
       <button className="overview-link notification-link" type="button" onClick={onNotifications}>
-        <span><strong>Notifications</strong><small>{unreadCount ? `${unreadCount} unread` : 'View your notification history.'}</small></span><Bell size={18} aria-hidden="true" />
+        <span className="overview-icon" aria-hidden="true"><Bell size={18} strokeWidth={1.8} /></span>
+        <span className="overview-link-copy"><strong>Notifications</strong><small>{unreadCount ? `${unreadCount} unread` : 'View your notification history.'}</small></span><ArrowRight size={19} aria-hidden="true" />
       </button>
     </div>
   </section>;
