@@ -4,6 +4,7 @@ import App from './App.jsx';
 import './style.css';
 import './theme.css';
 import './components/controls.css';
+import './workspace.css';
 import './motion.css';
 
 createRoot(document.getElementById('root')).render(

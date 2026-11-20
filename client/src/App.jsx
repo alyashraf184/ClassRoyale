@@ -3,7 +3,7 @@ import ExtraHoursApprovalsPage from './admin/ExtraHoursApprovalsPage.jsx';
 import useNavigationState from './hooks/useNavigationState.js';
 import ExtraHoursRequestPanel from './advising/ExtraHoursRequestPanel.jsx';
 import { useEffect, useRef, useState } from 'react';
-import { Bell, BookOpen, CalendarDays, ClipboardList, CreditCard, FileClock, GraduationCap, History, LayoutDashboard, Settings, Users } from 'lucide-react';
+import { ArrowRight, Bell, CalendarDays } from 'lucide-react';
 import MyGraduationPlansPage from './academic/MyGraduationPlansPage.jsx';
 import StudentGraduationPlanPage from './academic/StudentGraduationPlanPage.jsx';
 import StudentExitExamStatusPage from './academic/StudentExitExamStatusPage.jsx';
@@ -20,7 +20,9 @@ import WalletPage from './wallet/WalletPage.jsx';
 import PasswordInput from './components/PasswordInput.jsx';
 import CalendarConnectionPanel from './CalendarConnectionPanel.jsx';
 import LoadingState from './components/LoadingState.jsx';
-import AnimatedBackground from './components/AnimatedBackground.jsx';
+import HomeOverview from './components/HomeOverview.jsx';
+import WorkspaceNav from './components/WorkspaceNav.jsx';
+import PlannerArtwork from './components/PlannerArtwork.jsx';
 
 const LOGIN_RETRY_LIMIT = 3;
 
@@ -37,55 +39,6 @@ function roleLabel(role) {
 
 function signedInView(user) {
   return ['administrator', 'coordinator'].includes(user.role) ? 'admin' : 'home';
-}
-
-function navigationGroups(user) {
-  if (user.role === 'normal_student') {
-    return [{
-      label: 'My workspace',
-      items: [
-        ['home', 'Overview', LayoutDashboard],
-        ['schedule', 'My schedule', CalendarDays],
-        ['swap-destinations', 'Swap groups', Users],
-      ],
-    }];
-  }
-  if (user.role === 'advising_student') {
-    return [{
-      label: 'My workspace',
-      items: [
-        ['home', 'Overview', LayoutDashboard],
-        ['schedule', 'My schedule', CalendarDays],
-        ['scheduling-preferences', 'Scheduling preferences', ClipboardList],
-        ['slot-change-requests', 'Slot-change requests', FileClock],
-        ['academic-history', 'Academic history', History],
-        ['graduation-plan', 'Graduation plan', GraduationCap],
-        ['exit-exam-status', 'Exit-exam requests', FileClock],
-        ['wallet', 'My wallet', CreditCard],
-        ['student-extra-hours', 'Extra Hours Payment', CreditCard], // <-- ADDED
-      ],
-    }];
-  }
-  if (user.role === 'advisor') {
-    return [{
-      label: 'Advising',
-      items: [
-        ['home', 'Overview', LayoutDashboard],
-        ['advising-students', 'Student directory', Users],
-        ['request-extra-hours', 'Extra hours request', FileClock],
-        ['my-graduation-plans', 'My graduation plans', GraduationCap],
-      ],
-    }];
-  }
-  return [{
-    label: 'Workspace',
-    items: [
-      ['home', 'Overview', LayoutDashboard],
-      ['admin', user.role === 'coordinator' ? 'Operations' : 'Administration', Settings],
-      ...(user.role === 'coordinator' ? [['request-extra-hours', 'Extra hours request', FileClock]] : []),
-      ['extra-hours-approvals', 'Extra Hours Approvals', FileClock],
-    ],
-  }];
 }
 
 function notificationDate(value) {
@@ -142,60 +95,6 @@ function NotificationItem({
         </label>
       )}
     </article>
-  );
-}
-
-function HomeOverview({ user, profile, unreadCount, onNavigate }) {
-  const details = profile || user;
-  const isStudent = ['normal_student', 'advising_student'].includes(user.role);
-  const isAdvisingStudent = user.role === 'advising_student';
-  const isStaff = ['advisor', 'administrator', 'coordinator'].includes(user.role);
-  const cards = isStudent
-    ? [
-        ['schedule', CalendarDays, 'View your schedule', 'See this week’s classes, rooms, and course groups.'],
-        ...(isAdvisingStudent ? [['scheduling-preferences', ClipboardList, 'Review preferences', 'Update your course priorities before the next scheduling cycle.']] : [['swap-destinations', Users, 'Explore swap groups', 'Find available groups and track swap requests.']]),
-        [isAdvisingStudent ? 'academic-history' : 'profile', isAdvisingStudent ? History : BookOpen, isAdvisingStudent ? 'Review academic history' : 'View your profile', isAdvisingStudent ? 'Check your completed, current, and remaining courses.' : 'Review your account and student information.'],
-      ]
-    : isStaff
-      ? [
-          [user.role === 'advisor' ? 'advising-students' : 'admin', user.role === 'advisor' ? Users : LayoutDashboard, user.role === 'advisor' ? 'Open student directory' : 'Open operations', user.role === 'advisor' ? 'Review assigned students and their workflow progress.' : 'See pending work and manage portal operations.'],
-          ['profile', BookOpen, 'Review your profile', 'Keep your account and contact details up to date.'],
-          [user.role === 'advisor' ? 'profile' : 'admin', user.role === 'advisor' ? BookOpen : Settings, user.role === 'advisor' ? 'Account details' : 'Manage portal setup', user.role === 'advisor' ? 'Review your role and account information.' : 'Manage terms, courses, and operational configuration.'],
-        ]
-      : [];
-
-  return (
-    <section className="home-overview" aria-labelledby="home-overview-title">
-      <div className="home-overview-hero">
-        <div>
-          <p className="eyebrow">YOUR WORKSPACE</p>
-          <h1 id="home-overview-title">Good to see you, {details.fullName?.split(' ')[0] || 'there'}.</h1>
-          <p>Everything you need for your university schedule, in one place.</p>
-        </div>
-        <div className="home-overview-date">
-          <span>{new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(new Date())}</span>
-          <strong>{new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric' }).format(new Date())}</strong>
-        </div>
-      </div>
-
-      <div className="home-overview-heading">
-        <div><p className="eyebrow">QUICK ACCESS</p><h2>What would you like to do?</h2></div>
-      </div>
-      <div className="home-overview-actions">
-        {cards.map(([view, Icon, title, copy]) => (
-          <button type="button" className="home-action-card" key={view} onClick={() => onNavigate(view)}>
-            <span className="home-action-icon"><Icon size={20} strokeWidth={1.8} aria-hidden="true" /></span>
-            <span><strong>{title}</strong><small>{copy}</small></span>
-            <span className="home-action-arrow" aria-hidden="true">→</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="home-overview-footer">
-        <span className="home-overview-footer-mark" aria-hidden="true">CR</span>
-        <p>ClassRoyale keeps your schedule, requests, and progress connected.</p>
-      </div>
-    </section>
   );
 }
 
@@ -547,12 +446,17 @@ export default function App() {
     }
   }
 
+  function goToWorkspace(view) {
+    setAuthView('login');
+    setCurrentView(view);
+  }
+
   async function openProfile() {
     if (accountMenuRef.current) {
       accountMenuRef.current.open = false;
     }
 
-    setCurrentView('profile');
+    goToWorkspace('profile');
 
     setProfile(null);
     setProfileError('');
@@ -724,16 +628,21 @@ export default function App() {
   }
 
   return (
-    <>
-    <AnimatedBackground subdued={Boolean(user)} />
     <main className={`page-shell ${user ? 'page-shell-authenticated' : ''}`}>
+      <a className="skip-link" href="#workspace-content" onClick={(event) => {
+        event.preventDefault();
+        document.getElementById('workspace-content')?.focus();
+      }}>Skip to content</a>
       <header className="topbar">
-        <a
-          className="wordmark"
-          href="/"
-          aria-label="ClassRoyale home"
-        >
-          <img src="/classroyale-logo.png" alt="ClassRoyale" />
+        <a className="wordmark" href={user ? '#/home' : '/'} aria-label="ClassRoyale home"
+          onClick={(event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            if (user) goToWorkspace('home');
+            else returnToLogin();
+          }}>
+          <span className="brand-mark" aria-hidden="true"><CalendarDays size={22} strokeWidth={1.7} /></span>
+          ClassRoyale
         </a>
 
         {user ? (
@@ -863,126 +772,6 @@ export default function App() {
                   Profile
                 </button>
 
-                {[
-                  'normal_student',
-                  'advising_student',
-                ].includes(user.role) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (accountMenuRef.current) {
-                        accountMenuRef.current.open = false;
-                      }
-                      setCurrentView('schedule');
-                    }}
-                  >
-                    My schedule
-                  </button>
-                )}
-
-                {user.role === 'normal_student' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (accountMenuRef.current) {
-                        accountMenuRef.current.open = false;
-                      }
-                      setCurrentView('swap-destinations');
-                    }}
-                  >
-                    Swap destination groups
-                  </button>
-                )}
-
-                {user.role === 'advising_student' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (accountMenuRef.current) {
-                        accountMenuRef.current.open = false;
-                      }
-                      setCurrentView('academic-history');
-                    }}
-                  >
-                    Academic history
-                  </button>
-                )}
-
-                {user.role === 'advising_student' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (accountMenuRef.current) {
-                        accountMenuRef.current.open = false;
-                      }
-                      setCurrentView('scheduling-preferences');
-                    }}
-                  >
-                    Scheduling preferences
-                  </button>
-                )}
-
-                {user.role === 'advising_student' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (accountMenuRef.current) {
-                        accountMenuRef.current.open = false;
-                      }
-                      setCurrentView('wallet');
-                    }}
-                  >
-                    My wallet
-                  </button>
-                )}
-
-                {user.role === 'normal_student' && (
-                  <button type="button" onClick={() => {
-                    if (accountMenuRef.current) accountMenuRef.current.open = false;
-                    setCurrentView('swap-requests');
-                  }}>Schedule swaps</button>
-                )}
-
-                {user.role === 'advising_student' && (
-                  <button type="button" onClick={() => {
-                    if (accountMenuRef.current) accountMenuRef.current.open = false;
-                    setCurrentView('slot-changes');
-                  }}>Slot-change requests</button>
-                )}
-
-                {['advisor', 'coordinator'].includes(user.role) && (
-                  <button type="button" onClick={() => {
-                    if (accountMenuRef.current) accountMenuRef.current.open = false;
-                    setCurrentView('staff-slot-changes');
-                  }}>Slot-change requests</button>
-                )}
-
-                {user.role === 'advisor' && (
-                  <button type="button" onClick={() => {
-                    if (accountMenuRef.current) accountMenuRef.current.open = false;
-                    setCurrentView('advising-students');
-                  }}>Advising students</button>
-                )}
-
-                {[
-                  'administrator',
-                  'coordinator',
-                ].includes(user.role) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (accountMenuRef.current) {
-                        accountMenuRef.current.open =
-                          false;
-                      }
-
-                      setCurrentView('admin');
-                    }}
-                  >
-                    Administration
-                  </button>
-                )}
-
                 <button
                   type="button"
                   onClick={handleLogout}
@@ -1005,46 +794,14 @@ export default function App() {
               }`}
             />
 
-            <span>GUC UNIVERSITY SCHEDULE</span>
+            <span>{isCheckingSession ? 'Connecting' : apiAvailable ? 'Portal online' : 'Portal offline'}</span>
           </div>
         )}
       </header>
 
-      {user && (
-        <aside className="portal-sidebar" aria-label="Primary navigation">
-          <div className="portal-sidebar-heading">
-            <span className="portal-sidebar-kicker">WORKSPACE</span>
-            <span className="portal-sidebar-role">{roleLabel(user.role)}</span>
-          </div>
-          <nav>
-            {navigationGroups(user).map((group) => (
-              <div className="portal-nav-group" key={group.label}>
-                <p>{group.label}</p>
-                {group.items.map(([view, label, Icon]) => (
-                  <button
-                    className={currentView === view ? 'is-active' : ''}
-                    type="button"
-                    key={view}
-                    aria-current={currentView === view ? 'page' : undefined}
-                    onClick={() => setCurrentView(view)}
-                  >
-                    <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
-                    <span>{label}</span>
-                  </button>
-                ))}
-              </div>
-            ))}
-          </nav>
-          <div className="portal-sidebar-footer">
-            <button type="button" onClick={openProfile}>
-              <BookOpen size={17} strokeWidth={1.8} aria-hidden="true" />
-              <span>Profile</span>
-            </button>
-          </div>
-        </aside>
-      )}
+      {user && <WorkspaceNav role={user.role} view={currentView} onNavigate={goToWorkspace} onProfile={openProfile} />}
 
-      <div className={`portal-view ${currentView === 'home' ? 'portal-view-home' : ''}`} key={currentView}>
+      <div className="portal-view" id="workspace-content" tabIndex={-1} key={currentView}>
       {calendarMessage && (
         <p className="profile-status" role="status">{calendarMessage}</p>
       )}
@@ -1125,7 +882,7 @@ export default function App() {
             setUser(null);
             setCurrentView('home');
           }} />
-      ) : currentView === 'slot-changes' && user?.role === 'advising_student' ? (
+      ) : ['slot-changes', 'slot-change-requests'].includes(currentView) && user?.role === 'advising_student' ? (
         <StudentSlotChangePage onBack={() => setCurrentView('home')} onSessionExpired={() => {
             setUser(null);
             setCurrentView('home');
@@ -1442,7 +1199,8 @@ export default function App() {
       ) : user && authView === 'login' ? (
         <HomeOverview
           user={user}
-          profile={profile}
+          onProfile={openProfile}
+          onNotifications={openAllNotifications}
           unreadCount={unreadCount}
           onNavigate={setCurrentView}
         />
@@ -1452,36 +1210,15 @@ export default function App() {
           aria-labelledby="page-title"
         >
           <div className="welcome-panel">
-            <img className="welcome-logo" src="/classroyale-logo.png" alt="ClassRoyale" />
-            <p className="eyebrow">
-              ADVISING PORTAL · GUC
-            </p>
-
-            <h1 id="page-title">
-              Your university
-              <br />
-              schedule.
-            </h1>
-
-            <p className="welcome-copy">
-              View your timetable, manage course preferences,
-              and follow your advising progress.
-            </p>
-
-            <div
-              className="welcome-rule"
-              aria-hidden="true"
-            >
-              <span>PLAN</span>
-              <span>·</span>
-              <span>ADVISE</span>
-              <span>·</span>
-              <span>PROGRESS</span>
+            <div className="welcome-intro">
+              <p className="institution">German University in Cairo</p>
+              <h1 id="page-title">Academic<br /><em>planner.</em></h1>
+              <p className="welcome-copy">Your timetable, course preferences and advising record.</p>
             </div>
+            <PlannerArtwork />
           </div>
 
-          <section
-            className="login-panel"
+          <section className="login-panel" key={authView}
             aria-labelledby="login-title"
           >
             {isCheckingSession ? (
@@ -1497,9 +1234,6 @@ export default function App() {
                 className="signed-in-state"
                 role="status"
               >
-                <p className="section-label">
-                  SIGNED IN
-                </p>
 
                 <h2 id="login-title">
                   Welcome, {user.fullName}.
@@ -1525,9 +1259,6 @@ export default function App() {
             ) : authView ===
               'request-reset' ? (
               <>
-                <p className="section-label">
-                  ACCOUNT RECOVERY
-                </p>
 
                 <h2 id="login-title">
                   Forgot password?
@@ -1724,9 +1455,6 @@ export default function App() {
                 className="reset-complete"
                 role="status"
               >
-                <p className="section-label">
-                  PASSWORD UPDATED
-                </p>
 
                 <h2 id="login-title">
                   You’re all set.
@@ -1748,18 +1476,13 @@ export default function App() {
               </div>
             ) : (
               <>
-                <p className="section-label">
-                  ACCOUNT ACCESS
-                </p>
 
                 <h2 id="login-title">
                   Sign in
                 </h2>
 
                 <p className="form-intro">
-                  Use the GUC email and
-                  password associated with
-                  your account.
+                  Enter your university email and password.
                 </p>
 
                 <form
@@ -1839,11 +1562,7 @@ export default function App() {
                 </button>
 
                 <p className="domain-note">
-                  Students use
-                  {' '}
-                  @student.guc.edu.eg · Staff use
-                  {' '}
-                  @guc.edu.eg
+                  Student email ends in @student.guc.edu.eg. Staff use @guc.edu.eg.
                 </p>
               </>
             )}
@@ -1854,15 +1573,9 @@ export default function App() {
       </div>
 
       <footer className="footer">
-        <span>
-          GERMAN UNIVERSITY IN CAIRO
-        </span>
-
-        <span>
-          STUDENT &amp; ADVISING SERVICES
-        </span>
+        <span>German University in Cairo</span>
+        <span>Student &amp; Advising Services</span>
       </footer>
     </main>
-    </>
   );
 }
