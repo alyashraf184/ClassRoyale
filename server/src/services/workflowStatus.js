@@ -1,8 +1,20 @@
 import ScheduleDraft from '../models/ScheduleDraft.js';
+import AdvisingRequest from '../models/AdvisingRequest.js';
+import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
 import SwapRequest from '../models/SwapRequest.js';
 import { deriveBlockingStep, deriveWorkflowStatus } from '../utils/workflowStatus.js';
 import { hasCurrentReview } from './scheduleVisibility.js';
 import { assessDraft } from './draftReviewService.js';
+
+function groupRecords(records, keyFor) {
+  const groups = new Map();
+  for (const record of records) {
+    const key = keyFor(record);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(record);
+  }
+  return groups;
+}
 
 export async function getWorkflowStateMap(students) {
   const advisingStudents = students.filter((student) => student.role === 'advising_student');
@@ -11,10 +23,19 @@ export async function getWorkflowStateMap(students) {
         student: { $in: advisingStudents.map((student) => student._id) },
         finalizedAt: null,
       })
-      .select('student term updatedAt validatedAt validatedFingerprint reviewFingerprint readyForStudentReviewAt readyForStudentReviewBy finalizedAt courses requiredCourses validationIssues mandatoryCourseSelectionCompleted bachelorProject')
+      .select('student term updatedAt validatedAt validatedFingerprint reviewFingerprint readyForStudentReviewAt readyForStudentReviewBy finalizedAt courses requiredCourses validationIssues mandatoryCourseSelectionCompleted bachelorProject workflowHistory.action')
       .sort({ updatedAt: -1, _id: -1 })
       .lean()
     : [];
+  const studentIds = advisingStudents.map((student) => student._id);
+  const [pending, settlements] = studentIds.length ? await Promise.all([
+    AdvisingRequest.find({ student: { $in: studentIds }, status: 'pending' }).select('student type').lean(),
+    ExtraHoursRequest.find({ student: { $in: studentIds }, term: { $in: drafts.map((draft) => draft.term) },
+      status: { $in: ['Pending', 'Approved', 'Awaiting Payment Choice', 'Deferred', 'Paid'] } })
+      .select('student term status').lean(),
+  ]) : [[], []];
+  const pendingByStudent = groupRecords(pending, (item) => String(item.student));
+  const paymentsByDraft = groupRecords(settlements, (item) => String(item.student) + '/' + String(item.term));
   const normalStudents = students.filter((student) => student.role === 'normal_student');
   const swapRequests = normalStudents.length
     ? await SwapRequest.find({
@@ -42,7 +63,6 @@ export async function getWorkflowStateMap(students) {
   return new Map(students.map((student) => {
     const draft = activeDrafts.get(String(student._id)) ?? null;
     const swapRequest = latestSwapRequests.get(String(student._id));
-    const stored = student.studentProfile?.scheduleStatus;
     const swapStatus = swapRequest?.status === 'open'
       ? 'Swap Request Open'
       : swapRequest
@@ -50,9 +70,10 @@ export async function getWorkflowStateMap(students) {
         : null;
     const derivedStudent = swapStatus && student.role === 'normal_student'
       ? { ...student, studentProfile: { ...student.studentProfile, scheduleStatus: swapStatus } }
-      : draft && ['Not Started', 'Draft', 'Ready for Student Review'].includes(stored)
-      ? { ...student, studentProfile: { ...student.studentProfile, scheduleStatus: null } } : student;
-    const status = deriveWorkflowStatus(derivedStudent, draft);
+      : student;
+    const status = deriveWorkflowStatus(derivedStudent, draft,
+      pendingByStudent.get(String(student._id)), paymentsByDraft.get(String(student._id) + '/' + String(draft?.term)));
+
     const dates = [student.updatedAt, student.studentProfile?.processedSchedule?.processedAt, draft?.updatedAt, swapRequest?.updatedAt]
       .filter(Boolean)
       .map((date) => new Date(date));

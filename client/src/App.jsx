@@ -82,6 +82,7 @@ function navigationGroups(user) {
     items: [
       ['home', 'Overview', LayoutDashboard],
       ['admin', user.role === 'coordinator' ? 'Operations' : 'Administration', Settings],
+      ...(user.role === 'coordinator' ? [['request-extra-hours', 'Extra hours request', FileClock]] : []),
       ['extra-hours-approvals', 'Extra Hours Approvals', FileClock],
     ],
   }];
@@ -1064,7 +1065,7 @@ export default function App() {
           setUser(null);
           setCurrentView('home');
         }} />
-      ) : currentView === 'request-extra-hours' && user?.role === 'advisor' ? (
+      ) : currentView === 'request-extra-hours' && ['advisor', 'coordinator'].includes(user?.role) ? (
         <ExtraHoursRequestPanel 
           onBack={() => setCurrentView('home')} 
           onSessionExpired={() => {

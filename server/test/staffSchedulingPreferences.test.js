@@ -36,10 +36,10 @@ test('requirement 58: Advisors and Coordinators view an advising student\'s sche
       { advisor: advisor._id, status: 'active' }, { advisor: otherAdvisor._id, status: 'active' }, { advisor: removed._id, status: 'removed' },
     ]);
     const own = await create('Alpha Student', 'advising_student', { studentProfile: {
-      studentId: '64-12345', major: 'CSEN', assignedAdvisor: advisor._id, scheduleStatus: 'Draft', academicStanding: 'PRIVATE-STANDING',
+      studentId: '64-12345', major: 'CSEN', currentSemester: 'Winter 2026', assignedAdvisor: advisor._id, scheduleStatus: 'Draft', academicStanding: 'PRIVATE-STANDING',
     } });
-    const second = await create('Beta Student', 'advising_student', { studentProfile: { studentId: '64-23456', major: 'DMET', assignedAdvisor: otherAdvisor._id } });
-    const unassigned = await create('Gamma Student', 'advising_student', { studentProfile: { studentId: '64-34567' } });
+    const second = await create('Beta Student', 'advising_student', { studentProfile: { studentId: '64-23456', major: 'DMET', currentSemester: 'Winter 2026', assignedAdvisor: otherAdvisor._id } });
+    const unassigned = await create('Gamma Student', 'advising_student', { studentProfile: { studentId: '64-34567', currentSemester: 'Winter 2026' } });
     const silent = await create('Missing Profile Student', 'advising_student');
     const inactiveStudent = await create('Inactive Student', 'advising_student', { isActive: false });
 
@@ -167,9 +167,9 @@ test('requirement 58: Advisors and Coordinators view an advising student\'s sche
       assert.equal((await view(own, spring)).body.preferences, null);
       // A set the student cleared reads as nothing submitted.
       const cookie = await cookieFor(unassigned);
-      await studentSave(cookie, [{ type: 'day_off', day: 'Monday' }], { expectedVersion: 0 });
+      assert.equal((await studentSave(cookie, [{ type: 'day_off', day: 'Monday' }], { expectedVersion: 0 })).status, 200);
       assert.equal((await view(unassigned)).body.preferences.items.length, 1);
-      await studentSave(cookie, [], { expectedVersion: 1, note: '' });
+      assert.equal((await studentSave(cookie, [], { expectedVersion: 1, note: '' })).status, 200);
       assert.equal((await view(unassigned)).body.preferences, null);
       assert.equal((await terms(unassigned)).body.terms.find((row) => row.id === String(winter._id)).hasPreferences, false);
     });

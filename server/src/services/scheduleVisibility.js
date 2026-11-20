@@ -20,7 +20,8 @@ export function draftFingerprint(draft, offerings = []) {
     issues: (draft.validationIssues ?? []).map((issue) => ({ message: issue.message, blocking: issue.blocking })), sources })).digest('hex');
 }
 export function isCompleteDraft(draft, offerings = null, { requireValidation = true } = {}) {
-  if (!draft || draft.finalizedAt || (requireValidation && !draft.validatedAt) || !draft.courses?.length) return false;
+  if (!draft || draft.finalizedAt || (requireValidation && !draft.validatedAt) || !Array.isArray(draft.courses)
+    || (!draft.courses.length && !draft.bachelorProject?.season)) return false;
   if (draft.validationIssues?.some((issue) => issue.blocking !== false)) return false;
   const ids = draft.courses.map((course) => id(course.course));
   if (new Set(ids).size !== ids.length || (draft.requiredCourses ?? []).some((courseId) => !ids.includes(id(courseId)))) return false;
@@ -52,8 +53,9 @@ export function hasCurrentReview(draft, offerings = []) {
 }
 export function selectVisibleSchedule(student, draft, staff = false, offerings = []) {
   const processed = student.studentProfile?.processedSchedule;
-  const usable = processed?.processedAt && processed.courses?.length && allCourseMeetings(processed.courses).length
-    && allCourseMeetings(processed.courses).every(validMeeting);
+  const projectOnly = processed?.bachelorProject?.season && processed.courses?.length === 0;
+  const meetings = allCourseMeetings(processed?.courses ?? []);
+  const usable = processed?.processedAt && (projectOnly || (meetings.length && meetings.every(validMeeting)));
   if (usable && (!draft || new Date(processed.processedAt) >= new Date(draft.updatedAt))) return { ...processed, status: 'processed' };
   if (student.role === 'advising_student' && draft && !draft.finalizedAt) {
     const ready = hasCurrentReview(draft, offerings);

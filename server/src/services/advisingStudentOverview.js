@@ -8,7 +8,7 @@ import {
 const PROBATION_GPA_MIN = 3.7;
 
 function semesterNumber(value) {
-  const match = /^semester\s+(\d+)$/i.exec(typeof value === 'string' ? value.trim() : '');
+  const match = /^(?:semester\s*)?(\d+)$/i.exec(String(value ?? '').trim());
   return match ? Number(match[1]) : null;
 }
 
@@ -34,9 +34,12 @@ export function calculateCreditHourAllowance(currentSemester, gpa) {
   };
 }
 
+function isRpw(course) {
+  return /^RPW(?=\s|\d|$)/i.test(course.code ?? '') || /\bresearch paper writing\b/i.test(course.name ?? '');
+}
+
 function isEnglishCourse(course) {
-  return /^(?:AS|RPW)\s/i.test(course.code ?? '')
-    || /\benglish\b|\bresearch paper writing\b/i.test(course.name ?? '');
+  return isRpw(course) || /^AS(?=\s|\d|$)/i.test(course.code ?? '') || /\benglish\b/i.test(course.name ?? '');
 }
 
 function unavailableEligibility(reason) {
@@ -59,8 +62,8 @@ export function calculateBachelorProjectEligibility({ major, courses, records })
     && course.recommendedSemester <= 6);
   const englishCourses = courses.filter(isEnglishCourse);
   if (!programCourses.length
-    || !englishCourses.some((course) => /^AS\s/i.test(course.code ?? '') || /\benglish\b/i.test(course.name ?? ''))
-    || !englishCourses.some((course) => /^RPW\s/i.test(course.code ?? ''))) {
+    || !englishCourses.some((course) => /^AS(?=\s|\d|$)/i.test(course.code ?? '') || /\benglish\b/i.test(course.name ?? ''))
+    || !englishCourses.some(isRpw)) {
     return unavailableEligibility('The required curriculum is not available.');
   }
 
@@ -71,8 +74,7 @@ export function calculateBachelorProjectEligibility({ major, courses, records })
   const passed = (attempts) => attempts.some((record) => record.status === 'completed'
     && typeof record.grade === 'number' && record.grade <= PASSING_GRADE_MAX);
   const failedWithoutPass = (attempts) => attempts.some((record) => record.status === 'completed'
-    && typeof record.grade === 'number' && record.grade > PASSING_GRADE_MAX)
-    && !attempts.some((record) => record.status === 'current' || record.status === 'unattended');
+    && typeof record.grade === 'number' && record.grade > PASSING_GRADE_MAX);
 
   const missingEnglishCourseCodes = englishCourses
     .filter((course) => !passed(attemptsFor(course)))
@@ -118,7 +120,7 @@ export async function buildAdvisingStudentOverview(studentId) {
     Course.find({
       $or: [
         { ...programCourseFilter(program), recommendedSemester: { $gte: 1, $lte: 6 } },
-        { code: /^(?:AS|RPW)\s/i },
+        { code: /^(?:AS|RPW)(?=\s|\d|$)/i },
         { name: /\benglish\b|\bresearch paper writing\b/i },
       ],
     }).select('code name faculty majors recommendedSemester').lean(),

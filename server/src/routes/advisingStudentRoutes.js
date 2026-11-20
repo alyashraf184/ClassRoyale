@@ -93,7 +93,7 @@ router.get('/', async (request, response) => {
     ];
   }
   const students = await User.find(query)
-    .select('fullName email role isActive studentProfile.studentId studentProfile.studentType studentProfile.major studentProfile.currentSemester studentProfile.academicStanding studentProfile.assignedAdvisor studentProfile.scheduleStatus studentProfile.blockingStep updatedAt')
+    .select('fullName email role isActive studentProfile.studentId studentProfile.studentType studentProfile.major studentProfile.currentSemester studentProfile.academicStanding studentProfile.assignedAdvisor studentProfile.scheduleStatus studentProfile.blockingStep studentProfile.processedSchedule.processedAt updatedAt')
     .populate({ path: 'studentProfile.assignedAdvisor', select: 'fullName email isActive' })
     .sort({ fullName: 1, _id: 1 }).lean();
   const workflowStates = await getWorkflowStateMap(students);

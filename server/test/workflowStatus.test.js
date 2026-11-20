@@ -73,7 +73,7 @@ test('workflow statuses are derived from completed schedule and draft state', ()
   assert.equal(deriveWorkflowStatus({
     ...advising,
     studentProfile: { scheduleStatus: 'Awaiting Payment Choice' },
-  }), 'Awaiting Payment Choice');
+  }), 'Not Started');
   assert.equal(deriveWorkflowStatus({
     ...advising,
     studentProfile: { scheduleStatus: 'Advisor review required' },
@@ -97,4 +97,15 @@ test('normal-student swap lifecycle statuses are supported', () => {
       studentProfile: { scheduleStatus: status },
     }), status);
   }
+});
+
+test('59 advising status follows open approvals and settlement actions', () => {
+  const student = { role: 'advising_student', studentProfile: { scheduleStatus: 'Processed' } };
+  const draft = { updatedAt: new Date(), readyForStudentReviewAt: new Date(), readyForStudentReviewBy: 'advisor' };
+  for (const [payment, expected] of [['Pending', 'Pending Approval'], ['Awaiting Payment Choice', 'Awaiting Payment Choice'],
+    ['Deferred', 'Deferred to Next Installment'], ['Paid', 'Ready to Process']]) {
+    assert.equal(deriveWorkflowStatus(student, draft, [], [{ status: payment }]), expected);
+  }
+  assert.equal(deriveWorkflowStatus(student, draft, [{ type: 'mandatory_course_removal' }]), 'Pending Approval');
+  assert.equal(deriveWorkflowStatus(student, draft, [{ type: 'slot_change' }]), 'Change Request Pending');
 });

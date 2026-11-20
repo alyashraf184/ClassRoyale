@@ -114,3 +114,15 @@ test('requirement 59 bachelor eligibility counts shared courses in every program
   const csen = calculateBachelorProjectEligibility({ major: 'csen', courses: programmeCourses, records: passed('s1', 'd1', 'as', 'rpw') });
   assert.deepEqual(csen.incompleteCourseCodes, ['CSEN 502']);
 });
+
+test('59 one failed course remains eligible during a retake after passing English and RPW', () => {
+  const records = allPassed.map((record, index) => index === 0 ? { ...record, grade: 5 } : record);
+  records.push({ course: 'c1', status: 'current' });
+  assert.equal(calculateBachelorProjectEligibility({ major: 'CSEN', courses, records }).eligible, true);
+});
+
+test('59 accepts stored semester numbers and identifies RPW by its catalogue title', () => {
+  assert.equal(calculateCreditHourAllowance('5', 3.7).allowedHours, 23);
+  const renamed = courses.map((course) => course._id === 'rpw' ? { ...course, code: 'LANG 401' } : course);
+  assert.equal(calculateBachelorProjectEligibility({ major: 'CSEN', courses: renamed, records: allPassed }).eligible, true);
+});

@@ -1,5 +1,6 @@
 
 import CourseOffering from '../models/CourseOffering.js';
+import { courseApprovals, draftCreditHours } from './draftCreditHours.js';
 import Course from '../models/Course.js';
 import AcademicRecord from '../models/AcademicRecord.js';
 import User from '../models/User.js';
@@ -11,6 +12,7 @@ import {
   draftFingerprint,
   validMeeting,
 } from './scheduleVisibility.js';
+import { removableDraftCourses } from './eligibleDraftCourse.js';
 import { SLOT_TYPES, meetingsOf } from './scheduleMeetings.js';
 import { assessBachelorProjectCourseMix } from './bachelorProjectRules.js';
 
@@ -55,7 +57,6 @@ export async function assessDraft(draft) {
     offerings,
     mandatory,
     overview,
-    projectCourseMix,
     courses,
     records,
   ] = await Promise.all([
@@ -71,10 +72,6 @@ export async function assessDraft(draft) {
     buildMandatoryCandidates(draft.student),
 
     buildAdvisingStudentOverview(draft.student),
-
-    draft.bachelorProject?.season
-      ? assessBachelorProjectCourseMix(draft.courses)
-      : { issues: [] },
 
     Course.find({
       _id: {
@@ -131,7 +128,7 @@ export async function assessDraft(draft) {
     }
   }
 
-  if (!draft.courses.length) {
+  if (!draft.courses.length && !draft.bachelorProject?.season) {
     issues.push('The draft schedule contains no courses.');
   }
 
@@ -146,15 +143,15 @@ export async function assessDraft(draft) {
 
   const allowedHours = overview?.creditHourAllowance?.allowedHours;
 
-  const totalHours = draft.courses.reduce((sum, item) => {
-    const course = catalogue.get(id(item.course));
-    return sum + Number(course?.creditHours ?? item.creditHours ?? 0);
-  }, 0);
+  const approvals = await courseApprovals(draft, overview?.creditHourAllowance);
+  const credits = draftCreditHours(draft.courses.map((item) => ({
+    course: id(item.course), creditHours: catalogue.get(id(item.course))?.creditHours ?? item.creditHours ?? 0,
+  })), allowedHours, approvals);
 
   // Do not reject a schedule when allowance is unavailable.
-  if (allowedHours != null && totalHours > allowedHours) {
+  if (credits.exceedsAllowance) {
     issues.push(
-      `Credit-hour limit exceeded: ${totalHours} selected, ${allowedHours} allowed.`
+      `Credit-hour limit exceeded: ${credits.selected} selected, ${allowedHours} allowed plus ${credits.extra} approved extra.`
     );
   }
 
@@ -317,6 +314,9 @@ export async function assessDraft(draft) {
   }
 
   // Preserve bachelor-project validation.
+  const projectCourseMix = draft.bachelorProject?.season
+    ? await assessBachelorProjectCourseMix(draft.courses, draft, overview?.creditHourAllowance)
+    : { issues: [] };
   const bachelorProjectIssues = draft.bachelorProject?.season
     ? [
         ...(overview?.bachelorProjectEligibility?.eligible === true
@@ -356,6 +356,8 @@ export async function assessDraft(draft) {
   return {
     offerings,
     reviewerValid,
+    creditHours: credits,
+    removableCourseCodes: removableDraftCourses(draft, mandatory?.mandatory ?? []).map((row) => row.courseCode),
     complete: slotsComplete && uniqueIssues.length === 0,
     fingerprint: draftFingerprint(draft, offerings),
     issues: uniqueIssues,

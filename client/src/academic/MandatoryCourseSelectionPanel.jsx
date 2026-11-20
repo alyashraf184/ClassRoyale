@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import DraftCreditSummary from './DraftCreditSummary.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 
 function sameIds(left, right) {
@@ -74,24 +75,22 @@ export default function MandatoryCourseSelectionPanel({ studentId, draftId, revi
   const totalCreditHours = selectedCreditHours + otherDraftCreditHours;
 
   const allowedHours = data?.creditHourAllowance?.allowedHours ?? null;
-  const standardHours = data?.creditHourAllowance?.standardHours ?? null;
-
-  const extraCreditHours = standardHours == null || allowedHours == null
-    ? null
-    : Math.max(0, allowedHours - standardHours);
+  const extraCreditHours = (data?.otherExtraHours ?? 0) + (data?.candidates ?? [])
+    .filter((course) => selectedIds.has(course.courseId))
+    .reduce((sum, course) => sum + course.approvedExtraHours, 0);
 
   const remainingCreditHours = allowedHours == null
     ? null
-    : Math.max(0, allowedHours - totalCreditHours);
+    : Math.max(0, allowedHours + extraCreditHours - totalCreditHours);
 
-  const overAllowance = allowedHours != null && totalCreditHours > allowedHours;
+  const overAllowance = allowedHours != null && totalCreditHours > allowedHours + extraCreditHours;
 
   const unavailableSelection = data?.candidates.some((course) => (
-    course.courseId && selectedIds.has(course.courseId) && !course.available
+    course.courseId && selectedIds.has(course.courseId) && !course.available && !data.selectedCourseIds.includes(course.courseId)
   ));
 
   const hasChanges = data && (
-    !sameIds(selectedCourseIds, data.selectedCourseIds)
+    data.draft.selectionNeedsRepair || !sameIds(selectedCourseIds, data.selectedCourseIds)
     || (data.candidates.length > 0 && !data.draft.mandatoryCourseSelectionCompleted)
   );
 
@@ -162,27 +161,7 @@ export default function MandatoryCourseSelectionPanel({ studentId, draftId, revi
         </div>
       ) : data && (
         <>
-          <div className="schedule-summary" role="status">
-            <div>
-              <span>Selected credit hours</span>
-              <strong>{totalCreditHours}</strong>
-            </div>
-
-            <div>
-              <span>Allowed credit hours</span>
-              <strong>{allowedHours ?? 'Not available'}</strong>
-            </div>
-
-            <div>
-              <span>Extra credit hours</span>
-              <strong>{extraCreditHours ?? 'Not available'}</strong>
-            </div>
-
-            <div>
-              <span>Remaining credit hours</span>
-              <strong>{remainingCreditHours ?? 'Not available'}</strong>
-            </div>
-          </div>
+          <DraftCreditSummary selected={totalCreditHours} allowed={allowedHours} extra={extraCreditHours} remaining={remainingCreditHours} />
 
           <p>
             Selected mandatory courses: {selectedCreditHours} credit hours

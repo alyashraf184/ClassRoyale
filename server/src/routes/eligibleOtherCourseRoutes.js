@@ -9,9 +9,12 @@ import {
 import { buildMandatoryCandidates } from '../services/mandatoryCandidatesService.js';
 import { buildAdvisingStudentOverview } from '../services/advisingStudentOverview.js';
 import ScheduleDraft from '../models/ScheduleDraft.js';
+import { planEligibleAddition } from '../services/eligibleDraftCourse.js';
+import { courseApprovals } from '../services/draftCreditHours.js';
 import Course from '../models/Course.js';
 import CourseOffering from '../models/CourseOffering.js';
-import { SLOT_TYPES } from '../services/scheduleMeetings.js';
+import { assessBachelorProjectCourseMix } from '../services/bachelorProjectRules.js';
+import { releaseCourseSeats } from '../services/releaseCourseSeats.js';
 
 const router = Router();
 
@@ -95,25 +98,6 @@ router.post('/students/:id/terms/:termId/courses', async (request, response) => 
       });
     }
 
-    const mandatory = await buildMandatoryCandidates(studentId);
-
-    if (!mandatory) {
-      return response.status(404).json({
-        error: 'Student mandatory-course information is unavailable.',
-      });
-    }
-
-    const isMandatory = mandatory.mandatory.some(
-      (course) => course.courseCode.toUpperCase()
-        === selectedCourse.code.toUpperCase()
-    );
-
-    if (isMandatory) {
-      return response.status(400).json({
-        error: 'Mandatory courses must be added through mandatory-course selection.',
-      });
-    }
-
     const overview = await buildAdvisingStudentOverview(studentId);
     const allowedHours = overview?.creditHourAllowance?.allowedHours;
 
@@ -133,18 +117,6 @@ router.post('/students/:id/terms/:termId/courses', async (request, response) => 
       });
     }
 
-    const offering = await CourseOffering.findOne({
-      term: termId,
-      course: course._id,
-      isPublished: true,
-    });
-
-    if (!offering) {
-      return response.status(400).json({
-        error: 'A published course offering is required.',
-      });
-    }
-
     const result = await mongoose.connection.transaction(async (session) => {
       const draft = await ScheduleDraft.findOne({
         student: studentId,
@@ -159,58 +131,16 @@ router.post('/students/:id/terms/:termId/courses', async (request, response) => 
         );
       }
 
-      if (draft.updatedAt.toISOString() !== revision) {
-        throw Object.assign(
-          new Error('The draft changed. Refresh and try again.'),
-          { status: 409 }
-        );
+      const offering = await CourseOffering.findOne({ term: termId, course: course._id, isPublished: true,
+        eligibleMajors: eligible.student.major, eligibleSemesters: eligible.student.currentSemester,
+      }).sort({ _id: 1 }).session(session);
+      if (!offering) throw Object.assign(new Error('A matching published offering is required.'), { status: 409 });
+      const approvals = await courseApprovals(draft, overview.creditHourAllowance, session);
+      const nextCourses = planEligibleAddition(draft, revision, course, offering, allowedHours, approvals);
+      if (draft.bachelorProject?.season) {
+        const mix = await assessBachelorProjectCourseMix(nextCourses, draft, overview.creditHourAllowance, session);
+        if (mix.issues.length) throw Object.assign(new Error(mix.issues[0]), { status: 409 });
       }
-
-      if (!draft.mandatoryCourseSelectionCompleted) {
-        throw Object.assign(
-          new Error('Complete mandatory-course selection first.'),
-          { status: 400 }
-        );
-      }
-
-      const alreadyAdded = draft.courses.some(
-        (item) => String(item.course) === String(course._id)
-          || item.courseCode?.toUpperCase() === selectedCourse.code.toUpperCase()
-      );
-
-      if (alreadyAdded) {
-        throw Object.assign(
-          new Error('This course is already in the draft schedule.'),
-          { status: 409 }
-        );
-      }
-
-      const selectedHours = draft.courses.reduce(
-        (total, item) => total + Number(item.creditHours || 0),
-        0
-      );
-
-      if (selectedHours + Number(course.creditHours) > allowedHours) {
-        throw Object.assign(
-          new Error('Adding this course would exceed the credit-hour allowance.'),
-          { status: 400 }
-        );
-      }
-
-      const requiredSlotTypes = SLOT_TYPES
-        .filter(([, , count]) => offering[count] > 0)
-        .map(([type]) => type);
-
-      const nextCourses = [
-        ...draft.courses.map((item) => item.toObject()),
-        {
-          course: course._id,
-          courseCode: course.code,
-          courseName: course.name,
-          creditHours: course.creditHours,
-          requiredSlotTypes,
-        },
-      ];
 
       const update = await ScheduleDraft.updateOne(
         {
@@ -339,64 +269,7 @@ router.delete('/students/:id/terms/:termId/courses/:courseCode', async (request,
         );
       }
 
-      // Return any assigned group seats before removing the course.
-      const hasAssignedGroups = SLOT_TYPES.some(
-        ([type]) => courseToRemove[type]?.groupNumber
-      );
-
-      if (hasAssignedGroups) {
-        const offering = await CourseOffering.findOne({
-          term: termId,
-          course: courseToRemove.course,
-        }).session(session);
-
-        if (!offering) {
-          throw Object.assign(
-            new Error('The course offering could not be found.'),
-            { status: 409 }
-          );
-        }
-
-        for (const [type, label] of SLOT_TYPES) {
-          const groupNumber = courseToRemove[type]?.groupNumber;
-          if (!groupNumber) continue;
-
-          const group = offering.groups.find(
-            (item) => item.type === label
-              && item.groupNumber === groupNumber
-          );
-
-          if (!group) {
-            throw Object.assign(
-              new Error('An assigned course group could not be found.'),
-              { status: 409 }
-            );
-          }
-
-          const update = await CourseOffering.updateOne(
-            {
-              _id: offering._id,
-              groups: {
-                $elemMatch: {
-                  _id: group._id,
-                  assignedCount: { $gt: 0 },
-                },
-              },
-            },
-            {
-              $inc: { 'groups.$.assignedCount': -1 },
-            },
-            { session }
-          );
-
-          if (!update.matchedCount) {
-            throw Object.assign(
-              new Error('A group assignment changed. Refresh and try again.'),
-              { status: 409 }
-            );
-          }
-        }
-      }
+      await releaseCourseSeats(termId, courseToRemove, session);
 
       const nextCourses = draft.courses
         .filter((item) => item.courseCode?.toUpperCase() !== courseCode)

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { courseApprovals, draftCreditHours } from './draftCreditHours.js';
 import Course from '../models/Course.js';
 import CourseOffering from '../models/CourseOffering.js';
 import ScheduleDraft from '../models/ScheduleDraft.js';
@@ -7,6 +8,7 @@ import User from '../models/User.js';
 import { buildMandatoryCandidates } from './mandatoryCandidatesService.js';
 import { buildAdvisingStudentOverview } from './advisingStudentOverview.js';
 import { programForMajor } from './academicHistoryService.js';
+import { releaseCourseSeats } from './releaseCourseSeats.js';
 import { SLOT_TYPES } from './scheduleMeetings.js';
 import { assessBachelorProjectCourseMix, bachelorProjectCourseIssueMessage } from './bachelorProjectRules.js';
 
@@ -41,6 +43,7 @@ async function loadContext(studentId, session = null) {
   const overview = await buildAdvisingStudentOverview(student._id);
   if (!candidates || !overview) return null;
 
+  const approvals = await courseApprovals(draft, overview.creditHourAllowance, session);
   const candidateCodes = candidates.mandatory.map((candidate) => candidate.courseCode);
   const catalogue = await withSession(Course.find({ code: { $in: candidateCodes } })
     .select('code name creditHours recommendedSemester prerequisites offeringSeasons'), session).lean();
@@ -91,6 +94,7 @@ async function loadContext(studentId, session = null) {
       reasons: candidate.reasons,
       prerequisites: candidate.prerequisites,
       offeringSeasons: candidate.offeringSeasons,
+      approvedExtraHours: Math.min(candidate.creditHours, approvals[courseId] ?? 0),
       selected: Boolean((courseId && (draftCourseIds.has(courseId) || requiredCourseIds.has(courseId)))
         || draft.courses.some((draftCourse) => draftCourse.courseCode === candidate.courseCode)),
       available: !availabilityReason,
@@ -121,10 +125,12 @@ async function loadContext(studentId, session = null) {
     candidates: candidateRows,
     candidateIdSet,
     selectedCourseIds,
+    selectionNeedsRepair: selectedCourseIds.some((courseId) => !draftCourseIds.has(courseId) || !requiredCourseIds.has(courseId)),
     selectedCreditHours,
     otherDraftCreditHours,
+    otherExtraHours: draftCreditHours(draft.courses.filter((row) => !candidateIdSet.has(id(row.course))), allowedHours, approvals).extra,
     totalCreditHours,
-    remainingCreditHours: allowedHours == null ? null : Math.max(0, allowedHours - totalCreditHours),
+    remainingCreditHours: draftCreditHours(draft.courses, allowedHours, approvals).remaining,
   };
 }
 
@@ -146,12 +152,14 @@ function responseFor(context) {
       } : null,
       revision: context.draft.updatedAt.toISOString(),
       mandatoryCourseSelectionCompleted: context.draft.mandatoryCourseSelectionCompleted,
+      selectionNeedsRepair: context.selectionNeedsRepair,
     },
     creditHourAllowance: context.overview.creditHourAllowance,
     candidates: context.candidates,
     selectedCourseIds: context.selectedCourseIds,
     selectedCreditHours: context.selectedCreditHours,
     otherDraftCreditHours: context.otherDraftCreditHours,
+    otherExtraHours: context.otherExtraHours,
     totalCreditHours: context.totalCreditHours,
     remainingCreditHours: context.remainingCreditHours,
   };
@@ -160,27 +168,6 @@ function responseFor(context) {
 export async function getMandatoryCourseSelection(studentId) {
   const context = await loadContext(studentId);
   return context ? responseFor(context) : null;
-}
-
-async function releaseRemovedAssignments(removedCourses, offeringByCourse, session) {
-  for (const course of removedCourses) {
-    const offering = (offeringByCourse.get(id(course.course)) ?? [])[0];
-    if (!offering) continue;
-    for (const [type, label] of SLOT_TYPES) {
-      const groupNumber = course[type]?.groupNumber;
-      if (!groupNumber) continue;
-      const index = offering.groups.findIndex((group) => group.type === label && group.groupNumber === groupNumber);
-      if (index < 0 || Number(offering.groups[index].assignedCount) < 1) continue;
-      const path = `groups.${index}.assignedCount`;
-      const result = await CourseOffering.updateOne({
-        _id: offering._id,
-        [`groups.${index}._id`]: offering.groups[index]._id,
-        [path]: { $gt: 0 },
-      }, { $inc: { [path]: -1 } }, { session });
-      if (!result.matchedCount) fail('An offering group changed while saving. Refresh and try again.', 409);
-      offering.groups[index].assignedCount -= 1;
-    }
-  }
 }
 
 export async function saveMandatoryCourseSelection(studentId, { revision, courseIds }) {
@@ -213,7 +200,9 @@ export async function saveMandatoryCourseSelection(studentId, { revision, course
     const selectedCreditHours = candidates
       .filter((candidate) => selectedIds.has(candidate.courseId))
       .reduce((sum, candidate) => sum + candidate.creditHours, 0);
-    if (selectedCreditHours + context.otherDraftCreditHours > (allowance ?? Infinity)) {
+    const approved = context.otherExtraHours + candidates.filter((row) => selectedIds.has(row.courseId))
+      .reduce((sum, row) => sum + row.approvedExtraHours, 0);
+    if (selectedCreditHours + context.otherDraftCreditHours > (allowance ?? Infinity) + approved) {
       fail('Selected mandatory courses exceed the available credit-hour allowance. Select fewer courses or remove other courses first.');
     }
 
@@ -223,7 +212,7 @@ export async function saveMandatoryCourseSelection(studentId, { revision, course
       && context.selectedCourseIds.every((courseId) => selectedIds.has(courseId));
     const sameRequiredIds = requiredCandidateIds.size === selectedIds.size
       && [...selectedIds].every((courseId) => requiredCandidateIds.has(courseId));
-    if (draft.mandatoryCourseSelectionCompleted && sameSelectedIds && sameRequiredIds) {
+    if (draft.mandatoryCourseSelectionCompleted && !context.selectionNeedsRepair && sameSelectedIds && sameRequiredIds) {
       return { draftId: draft._id, revision: draft.updatedAt.toISOString(), wasReadyForReview: false, changed: false };
     }
 
@@ -245,12 +234,12 @@ export async function saveMandatoryCourseSelection(studentId, { revision, course
     const otherCourses = draft.courses.filter((course) => !candidateIdSet.has(id(course.course))).map((course) => course.toObject());
     const nextCourses = [...selectedCourses, ...otherCourses];
     if (draft.bachelorProject?.season) {
-      const courseMix = await assessBachelorProjectCourseMix(nextCourses);
+      const courseMix = await assessBachelorProjectCourseMix(nextCourses, draft, context.overview.creditHourAllowance, session);
       const courseIssue = bachelorProjectCourseIssueMessage(courseMix);
       if (courseIssue) fail(courseIssue, 409);
     }
     const removedCourses = draft.courses.filter((course) => candidateIdSet.has(id(course.course)) && !selectedIds.has(id(course.course)));
-    await releaseRemovedAssignments(removedCourses, context.offeringByCourse, session);
+    for (const course of removedCourses) await releaseCourseSeats(draft.term, course, session);
 
     const wasReadyForReview = Boolean(draft.readyForStudentReviewAt);
     const result = await ScheduleDraft.updateOne({

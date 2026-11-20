@@ -12,7 +12,8 @@ export async function fetchTranscriptPdf(baseEndpoint, academicYear, { fetchImpl
     throw new Error('The server did not return a PDF. Please try again.');
   }
   const blob = await response.blob();
-  if (await blob.slice(0, 5).text() !== '%PDF-') {
+  const trailer = await blob.slice(-1024).text();
+  if (await blob.slice(0, 5).text() !== '%PDF-' || !trailer.trimEnd().endsWith('%%EOF')) {
     throw new Error('The downloaded PDF is invalid. Please try again.');
   }
   const suppliedName = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '')?.[1];

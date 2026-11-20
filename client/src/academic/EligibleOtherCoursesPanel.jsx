@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
 import './academic.css';
 import Dropdown from '../components/Dropdown.jsx';
+import DraftCreditSummary from './DraftCreditSummary.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 
 export default function EligibleOtherCoursesPanel({
@@ -187,7 +188,7 @@ export default function EligibleOtherCoursesPanel({
   }
 
   async function addCourse(courseCode) {
-    if (!hasOpenDraft || busyCourse) return;
+    if (!hasOpenDraft || !draft.review.mandatoryCourseSelectionCompleted || busyCourse) return;
 
     setBusyCourse(courseCode);
     setActionError('');
@@ -230,7 +231,7 @@ export default function EligibleOtherCoursesPanel({
 
   // Requirement 72: Remove a non-mandatory course from the draft.
   async function removeCourse(courseCode) {
-    if (!hasOpenDraft || busyCourse) return;
+    if (!draft?.review?.canEdit || !draftTermId || busyCourse) return;
 
     const confirmed = window.confirm(
       `Remove ${courseCode} from this draft schedule?`
@@ -244,7 +245,7 @@ export default function EligibleOtherCoursesPanel({
 
     try {
       const response = await fetch(
-        `${baseUrl}/${encodeURIComponent(courseCode)}`,
+        `/api/eligible-other-courses/students/${encodeURIComponent(studentId)}/terms/${encodeURIComponent(draftTermId)}/courses/${encodeURIComponent(courseCode)}`,
         {
           method: 'DELETE',
           credentials: 'include',
@@ -340,6 +341,27 @@ export default function EligibleOtherCoursesPanel({
         courses with unmet prerequisites are excluded.
       </p>
 
+      {draft?.review?.creditHours && <section aria-label="Draft credit totals">
+        <h2>Credit hours for {draft.schedule.term.name}</h2>
+        <DraftCreditSummary {...draft.review.creditHours} />
+      </section>}
+      {actionMessage && <p role="status">{actionMessage}</p>}
+      {actionError && <p className="schedule-assignment-error" role="alert">{actionError}</p>}
+      {draft?.review?.canEdit && draft.review.removableCourseCodes?.length > 0 && (
+        <section className="advising-detail-section" aria-label="Selected non-mandatory courses">
+          <h2>Non-mandatory courses in {draft.schedule.term.name}</h2>
+          <ul>{draft.schedule.courses.filter((course) => draft.review.removableCourseCodes.includes(course.courseCode)).map((course) => (
+            <li key={course.courseCode}>
+              {course.courseCode} · {course.courseName}{' '}
+              <button type="button" className="schedule-action-button" disabled={Boolean(busyCourse)}
+                aria-label={'Remove ' + course.courseCode + ' from draft'} onClick={() => removeCourse(course.courseCode)}>
+                {busyCourse === course.courseCode ? 'Removing…' : 'Remove from draft'}
+              </button>
+            </li>
+          ))}</ul>
+        </section>
+      )}
+      {hasOpenDraft && !draft.review.mandatoryCourseSelectionCompleted && <p role="status">Complete mandatory course selection before adding other courses.</p>}
       {!loading && termList?.availabilityMessage && (
         <p role="status">{termList.availabilityMessage}</p>
       )}
@@ -404,16 +426,6 @@ export default function EligibleOtherCoursesPanel({
             </p>
           )}
 
-          {actionMessage && (
-            <p role="status">{actionMessage}</p>
-          )}
-
-          {actionError && (
-            <p className="schedule-assignment-error" role="alert">
-              {actionError}
-            </p>
-          )}
-
           {detail.courses.length ? (
             <div
               className="advising-directory-table-wrap"
@@ -439,7 +451,7 @@ export default function EligibleOtherCoursesPanel({
 
                 <tbody>
                   {detail.courses.map((course) => {
-                    const alreadyAdded = addedCourses.has(
+                    const alreadyAdded = sameTerm && addedCourses.has(
                       course.code.toUpperCase()
                     );
 
@@ -467,21 +479,12 @@ export default function EligibleOtherCoursesPanel({
 
                         <td>
                           {alreadyAdded ? (
-                            <button
-                              className="schedule-action-button schedule-action-button-danger"
-                              type="button"
-                              disabled={!hasOpenDraft || Boolean(busyCourse)}
-                              onClick={() => removeCourse(course.code)}
-                            >
-                              {busyCourse === course.code
-                                ? 'Removing...'
-                                : 'Remove from Draft Schedule'}
-                            </button>
+                            <span>In draft</span>
                           ) : (
                             <button
                               className="schedule-action-button"
                               type="button"
-                              disabled={!hasOpenDraft || Boolean(busyCourse)}
+                              disabled={!hasOpenDraft || !draft.review.mandatoryCourseSelectionCompleted || Boolean(busyCourse)}
                               onClick={() => addCourse(course.code)}
                             >
                               {busyCourse === course.code

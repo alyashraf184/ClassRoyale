@@ -82,15 +82,15 @@ function readPost({ studentId, direction, kind, amountMinor, related, occurredAt
 // new latest entry. The unique source index makes it idempotent: posting the same refund
 // or payment again returns the existing entry ({ created: false }) and changes nothing.
 // A debit larger than the current balance is refused, so a balance never goes negative.
-export async function postWalletTransaction(input) {
+export async function postWalletTransaction(input, session = null) {
   const post = readPost(input ?? {});
-  if (!await User.exists({ _id: post.student, role: 'advising_student' })) {
+  if (!await User.exists({ _id: post.student, role: 'advising_student' }).session(session)) {
     throw new WalletError('UNKNOWN_STUDENT', 'Wallet entries can only be posted for an advising student.');
   }
   const source = { 'related.sourceModel': post.related.sourceModel, 'related.sourceId': post.related.sourceId, kind: post.kind };
 
   for (let attempt = 1; attempt <= MAX_POST_ATTEMPTS; attempt += 1) {
-    const existing = await WalletTransaction.findOne(source).lean();
+    const existing = await WalletTransaction.findOne(source).session(session).lean();
     if (existing) {
       if (String(existing.student) !== String(post.student)) {
         throw new WalletError('SOURCE_CONFLICT', 'This refund or payment was already posted to another wallet.');
@@ -98,19 +98,20 @@ export async function postWalletTransaction(input) {
       return { transaction: existing, created: false };
     }
 
-    const latest = await latestEntry(post.student).select('seq balanceAfterMinor').lean();
+    const latest = await latestEntry(post.student).select('seq balanceAfterMinor').session(session).lean();
     const balance = latest?.balanceAfterMinor ?? 0;
     const balanceAfterMinor = post.direction === 'credit' ? balance + post.amountMinor : balance - post.amountMinor;
     if (balanceAfterMinor < 0) throw new WalletError('INSUFFICIENT_BALANCE', 'The wallet balance is too low for this payment.');
     if (!Number.isSafeInteger(balanceAfterMinor)) throw new WalletError('INVALID_INPUT', 'The resulting balance is too large.');
 
     try {
-      const created = await WalletTransaction.create({ ...post, seq: (latest?.seq ?? 0) + 1, balanceAfterMinor, currency: WALLET_CURRENCY });
-      await notifyWalletTransaction(post.student, created);
+      const [created] = await WalletTransaction.create([{ ...post, seq: (latest?.seq ?? 0) + 1, balanceAfterMinor, currency: WALLET_CURRENCY }], { session });
+      // A caller that owns a transaction sends the notification after it commits.
+      if (!session) await notifyWalletTransaction(post.student, created);
       return { transaction: created.toObject(), created: true };
     } catch (error) {
       // Another post took this seq, or the same source was posted meanwhile: look again.
-      if (error.code !== 11000) throw error;
+      if (session || error.code !== 11000) throw error;
     }
   }
   throw new WalletError('BUSY', 'The wallet is busy. Try posting again.');

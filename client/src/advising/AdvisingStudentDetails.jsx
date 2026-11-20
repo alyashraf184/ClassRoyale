@@ -5,6 +5,8 @@ import LoadingState from '../components/LoadingState.jsx';
 import { useEffect, useRef, useState } from 'react';
 import AcademicHistoryView from '../academic/AcademicHistoryView.jsx';
 import StudentPreferencesPanel from '../preferences/StudentPreferencesPanel.jsx';
+import RankedPreferences from '../preferences/RankedPreferences.jsx';
+import Dropdown from '../components/Dropdown.jsx';
 import MandatoryCandidatesPanel from '../academic/MandatoryCandidatesPanel.jsx';
 import EligibleOtherCoursesPanel from '../academic/EligibleOtherCoursesPanel.jsx';
 import ExitExamRequestPanel from '../academic/ExitExamRequestPanel.jsx';
@@ -169,19 +171,12 @@ export function CreateDraftSchedulePanel({ studentId, onBack, onSessionExpired, 
     }
   }
 
-  const displayValue = (value) => {
-    if (value === null || value === undefined || value === '') return '';
-    if (typeof value === 'object') return JSON.stringify(value);
-    return String(value);
-  };
-
   return (
     <section className="advising-students-page">
       <div className="advising-directory-heading">
         <div>
-          <p className="eyebrow">REQUIREMENT 62</p>
           <h1>Create Open Draft Schedule</h1>
-          <p>Select a term and review any submitted student preferences.</p>
+          <p className="advising-directory-intro">Select a term to review the student’s preferences before creating a draft.</p>
         </div>
         <button type="button" className="text-button" onClick={onBack}>
           Back to advising details
@@ -191,61 +186,42 @@ export function CreateDraftSchedulePanel({ studentId, onBack, onSessionExpired, 
       {loading ? (
         <LoadingState label="Loading available terms" />
       ) : (
-        <section className="advising-detail-section">
-          <h2>Select Term</h2>
-
-          <label htmlFor="draft-term">Academic term</label>
-          <select
-            id="draft-term"
-            value={selectedTerm}
-            onChange={(event) => {
-              setSelectedTerm(event.target.value);
-              setMessage('');
-              setError('');
-            }}
-          >
-            <option value="">Select a term</option>
-            {terms.map((term) => (
-              <option key={term.id} value={term.id}>
-                {term.name}
-                {term.hasPreferences ? ' — Preferences submitted' : ' — No preferences'}
-              </option>
-            ))}
-          </select>
+        <div className="advising-detail-section draft-setup">
+          <div className="advising-search-field draft-term-field">
+            <label htmlFor="draft-term">Academic term</label>
+            <Dropdown
+              id="draft-term"
+              value={selectedTerm}
+              disabled={saving || terms.length === 0}
+              onChange={(event) => {
+                setSelectedTerm(event.target.value);
+                setMessage('');
+                setError('');
+              }}
+            >
+              <option value="">Select a term</option>
+              {terms.map((term) => (
+                <option key={term.id} value={term.id}>
+                  {term.name}{term.hasPreferences ? ' — Preferences submitted' : ' — No preferences'}
+                </option>
+              ))}
+            </Dropdown>
+          </div>
 
           {!terms.length && (
             <p>No available academic terms were found.</p>
           )}
 
           {selectedTerm && (
-            <section className="advising-detail-section">
+            <section>
               <h2>Student Scheduling Preferences</h2>
 
               {loadingPreferences ? (
                 <LoadingState label="Loading student preferences" />
+              ) : preferences?.items?.length ? (
+                <RankedPreferences items={preferences.items} />
               ) : preferences ? (
-                <>
-                  <p>Submitted preferences are shown for reference only.</p>
-
-                  {preferences.items?.length ? (
-                    <ol>
-                      {preferences.items.map((item, index) => (
-                        <li key={index}>
-                          {Object.entries(item)
-                            .filter(([key]) => key !== '_id')
-                            .map(([key, value]) => `${key}: ${displayValue(value)}`)
-                            .join(' · ')}
-                        </li>
-                      ))}
-                    </ol>
-                  ) : (
-                    <p>No ranked preferences submitted.</p>
-                  )}
-
-                  {preferences.note && (
-                    <p><strong>Student note:</strong> {preferences.note}</p>
-                  )}
-                </>
+                <p>No ranked preferences submitted.</p>
               ) : (
                 !error && (
                   <p>
@@ -257,11 +233,19 @@ export function CreateDraftSchedulePanel({ studentId, onBack, onSessionExpired, 
             </section>
           )}
 
-          {error && <p role="alert">{error}</p>}
-          {message && <p role="status">{message}</p>}
+          {selectedTerm && preferences?.note && (
+            <section>
+              <h2>Student’s note</h2>
+              <p className="preferences-note-text">{preferences.note}</p>
+            </section>
+          )}
+
+          {error && <p className="advising-directory-error" role="alert">{error}</p>}
+          {message && <p className="admin-notice" role="status">{message}</p>}
 
           <div className="advising-directory-actions">
             <button
+              className="schedule-action-button"
               type="button"
               disabled={!selectedTerm || loadingPreferences || saving || Boolean(message)}
               onClick={createDraft}
@@ -269,7 +253,7 @@ export function CreateDraftSchedulePanel({ studentId, onBack, onSessionExpired, 
               {saving ? 'Creating draft...' : 'Create Open Draft Schedule'}
             </button>
           </div>
-        </section>
+        </div>
       )}
     </section>
   );
@@ -362,10 +346,10 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
         </div>
 
         <div className="advising-directory-actions">
-          <button type="button" onClick={() => setShowCreateDraft(true)}>
+          <button className="schedule-action-button" type="button" onClick={() => setShowCreateDraft(true)}>
             Create Open Draft Schedule
           </button>
-          <button type="button" onClick={() => setShowSchedule(true)}>View weekly schedule</button>
+          <button className="text-button" type="button" onClick={() => setShowSchedule(true)}>View weekly schedule</button>
           <button className="text-button" type="button" onClick={() => setShowSlotRequests(true)}>Review slot-change requests</button>
           <button className="text-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh details</button>
           <button className="text-button" type="button" onClick={() => setShowHistory(true)}>View academic history</button>

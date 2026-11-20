@@ -32,12 +32,12 @@ async function loadContext(studentId, session = null) {
 
   let termQuery = Term.findById(draft.term).select('name season year');
   if (session) termQuery = termQuery.session(session);
-  const [term, overview, courseMix] = await Promise.all([
+  const [term, overview] = await Promise.all([
     termQuery.lean(),
     buildAdvisingStudentOverview(student._id),
-    assessBachelorProjectCourseMix(draft.courses),
   ]);
   if (!overview) return null;
+  const courseMix = await assessBachelorProjectCourseMix(draft.courses, draft, overview.creditHourAllowance, session);
   return { student, draft, term, overview, courseMix };
 }
 
