@@ -34,7 +34,7 @@ test('72 an unpublished selection remains removable, and mandatory or required s
   ] };
   assert.deepEqual(removableDraftCourses(draft, [{ courseCode: 'CS 303' }]), [draft.courses[0]]);
   const slot = { groupNumber: 'L1', room: 'C1', day: 'Sunday', startTime: '08:00', endTime: '10:00' };
-  const group = { ...slot, _id: 'g1', type: 'Lecture' };
+  const group = { ...slot, type: 'Lecture' };
   t.mock.method(CourseOffering, 'find', (filter) => {
     assert.deepEqual(filter, { term: 'winter', course: 'chosen' });
     return { select() { return this; }, session() { return this; }, async lean() {
@@ -43,8 +43,10 @@ test('72 an unpublished selection remains removable, and mandatory or required s
   });
   const update = t.mock.method(CourseOffering, 'updateOne', async (filter, change) => {
     assert.equal(filter._id, 'right');
-    assert.deepEqual(filter.groups.$elemMatch, { _id: 'g1', assignedCount: { $gt: 0 } });
-    assert.deepEqual(change, { $inc: { 'groups.$.assignedCount': -1 } });
+    assert.equal(filter['groups.0.type'], 'Lecture');
+    assert.equal(filter['groups.0.groupNumber'], 'L1');
+    assert.deepEqual(filter['groups.0.assignedCount'], { $gt: 0 });
+    assert.deepEqual(change, { $inc: { 'groups.0.assignedCount': -1 } });
     return { matchedCount: 1 };
   });
   await releaseCourseSeats('winter', { ...draft.courses[0], lecture: slot }, null);

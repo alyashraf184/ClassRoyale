@@ -3,9 +3,10 @@ import Button from './components/Button.jsx';
 import useNavigationState from './hooks/useNavigationState.js';
 import Dropdown from './components/Dropdown.jsx';
 import LoadingState from './components/LoadingState.jsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import MandatoryCourseSelectionPanel from './academic/MandatoryCourseSelectionPanel.jsx';
 import BachelorProjectPanel from './academic/BachelorProjectPanel.jsx';
+import DraftCreditSummary from './academic/DraftCreditSummary.jsx';
 
 import ScheduleGrid, { meetingsFor as meetingsOf } from './swaps/ScheduleGrid.jsx';
 
@@ -17,9 +18,10 @@ export default function StudentSchedulePage({
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const draftEditorRef = useRef(null);
   const [selectedCourseCode, setSelectedCourseCode] =
     useNavigationState('');
-  const [editing, setEditing] = useNavigationState(false);
+  const [editing, setEditing] = useState(false);
   const [assignments, setAssignments] = useState([]);
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState('');
@@ -73,6 +75,12 @@ export default function StudentSchedulePage({
     void load();
   }, [studentId]);
 
+  useEffect(() => {
+    if (editing) {
+      draftEditorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [editing, data]);
+
   async function saveAction(
     path,
     method,
@@ -109,9 +117,9 @@ export default function StudentSchedulePage({
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          [result.error, ...(result.issues || [])].join(' ')
-        );
+        const message = [result.error, ...(result.issues || [])].join(' ');
+        if (response.status === 409) await load();
+        throw new Error(message);
       }
 
       setEditing(false);
@@ -296,13 +304,27 @@ export default function StudentSchedulePage({
         >
           <h2>Draft review</h2>
 
-          {data.review.issues.length > 0 && (
-            <ul>
-              {data.review.issues.map((issue) => (
-                <li key={issue}>{issue}</li>
-              ))}
-            </ul>
+          {data.review.canEdit && data.review.creditHours && (
+            <DraftCreditSummary
+              selected={data.review.creditHours.selected}
+              allowed={data.review.creditHours.allowed}
+              extra={data.review.creditHours.extra}
+              remaining={data.review.creditHours.remaining}
+            />
           )}
+
+          <section aria-labelledby="draft-validation-issues-heading">
+            <h3 id="draft-validation-issues-heading">Validation issues</h3>
+            {data.review.issues.length > 0 ? (
+              <ul>
+                {data.review.issues.map((issue) => (
+                  <li key={issue}>{issue}</li>
+                ))}
+              </ul>
+            ) : (
+              <p>No validation issues found.</p>
+            )}
+          </section>
 
           {actionError && (
             <p
@@ -339,9 +361,11 @@ export default function StudentSchedulePage({
               <Button
                 type="button"
                 disabled={saving}
+                aria-expanded={editing}
+                aria-controls="draft-assignment-editor"
                 onClick={() => setEditing(!editing)}
               >
-                Edit draft assignments
+                {editing ? 'Cancel editing' : 'Edit draft assignments'}
               </Button>
 
               <Button
@@ -364,6 +388,7 @@ export default function StudentSchedulePage({
               studentId={studentId}
               draftId={data.review.draftId}
               revision={data.review.revision}
+              showCreditSummary={Boolean(data.review.creditHours)}
               onSessionExpired={onSessionExpired}
               onSaved={load}
             />
@@ -380,6 +405,8 @@ export default function StudentSchedulePage({
 
           {editing && data.review.canEdit && (
             <form
+              id="draft-assignment-editor"
+              ref={draftEditorRef}
               onSubmit={(event) => {
                 event.preventDefault();
                 saveAction('draft-groups', 'PUT', {
@@ -387,6 +414,11 @@ export default function StudentSchedulePage({
                 });
               }}
             >
+              <p>
+                You can save this draft before every course has its required groups.
+                It will remain open for you to continue editing later.
+              </p>
+
               <div className="schedule-slot-editor">
                 {schedule.courses.length > 0 ? (
                   <label>
@@ -647,7 +679,7 @@ export default function StudentSchedulePage({
                   saving || !assignments.length
                 }
               >
-                Save draft assignments
+                Save draft and continue later
               </Button>
             </form>
           )}

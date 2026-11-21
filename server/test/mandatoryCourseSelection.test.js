@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import express from 'express';
 import test from 'node:test';
 import mongoose from 'mongoose';
-import { connectToTestDatabase, dropTestDatabase } from './mongoTestDatabase.js';
+import { connectToTestDatabase } from './mongoTestDatabase.js';
 import AcademicRecord from '../src/models/AcademicRecord.js';
 import AdvisorMembership from '../src/models/AdvisorMembership.js';
 import Course from '../src/models/Course.js';
@@ -35,12 +35,16 @@ test('requirement 63: staff select mandatory courses within the allowance before
     } });
     const noDraftStudent = await makeUser('No Draft Student', 'advising_student');
     const advisor = await makeUser('Selection Advisor', 'advisor');
+    const otherAdvisor = await makeUser('Other Selection Advisor', 'advisor');
     const coordinator = await makeUser('Selection Coordinator', 'coordinator');
     const administrator = await makeUser('Selection Administrator', 'administrator');
     const normalStudent = await makeUser('Selection Normal', 'normal_student');
     const inactiveAdvisor = await makeUser('Selection Removed Advisor', 'advisor');
+    student.studentProfile.assignedAdvisor = advisor._id;
+    await student.save();
     await AdvisorMembership.create([
       { advisor: advisor._id, status: 'active' },
+      { advisor: otherAdvisor._id, status: 'active' },
       { advisor: inactiveAdvisor._id, status: 'removed' },
     ]);
 
@@ -116,7 +120,12 @@ test('requirement 63: staff select mandatory courses within the allowance before
     assert.deepEqual(initial.body.selectedCourseIds, [String(retired._id)]);
     assert.equal((await assessDraft(draft.toObject())).issues.some((issue) => issue.includes('Required mandatory course')), true);
 
-    for (const actor of [advisor, coordinator]) assert.equal((await call(actor, path)).status, 200);
+    for (const actor of [advisor, coordinator, otherAdvisor]) assert.equal((await call(actor, path)).status, 200);
+    const unassignedSelection = (await call(otherAdvisor, path)).body;
+    for (const field of ['creditHourAllowance', 'selectedCreditHours', 'otherDraftCreditHours', 'otherExtraHours', 'totalCreditHours', 'remainingCreditHours']) {
+      assert.equal(field in unassignedSelection, true);
+    }
+    assert.equal('approvedExtraHours' in unassignedSelection.candidates[0], true);
     for (const [actor, expected] of [
       [null, 401], [administrator, 403], [normalStudent, 403], [student, 403], [inactiveAdvisor, 403],
     ]) assert.equal((await call(actor, path)).status, expected);
@@ -171,6 +180,11 @@ test('requirement 63: staff select mandatory courses within the allowance before
     assert.equal((await CourseOffering.findOne({ course: second._id, term: term._id })).groups[0].assignedCount, 0);
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
-    await dropTestDatabase(database);
+    if (mongoose.connection.readyState === 1) {
+      for (const collection of await mongoose.connection.db.collections()) {
+        await collection.deleteMany({});
+      }
+      await mongoose.disconnect();
+    }
   }
 });

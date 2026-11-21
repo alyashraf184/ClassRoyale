@@ -6,7 +6,18 @@ export function snapshotGroup(group) {
   return { groupNumber: group.groupNumber, ...meetings[0], meetings };
 }
 export function allCourseMeetings(courses) {
-  return (courses ?? []).flatMap((course) => SLOT_TYPES.flatMap(([type]) => meetingsOf(course[type])
-    .map((meeting) => ({ day: meeting.day, startTime: meeting.startTime, endTime: meeting.endTime, room: meeting.room,
-      type, groupNumber: course[type].groupNumber, courseCode: course.courseCode ?? course.course?.code, courseName: course.courseName }))));
+  return (courses ?? []).flatMap((course) => SLOT_TYPES.flatMap(([type]) => {
+    const slot = course[type];
+    if (!slot?.groupNumber) return [];
+    return meetingsOf(slot).map((meeting) => ({
+      day: meeting.day,
+      startTime: meeting.startTime,
+      endTime: meeting.endTime,
+      room: meeting.room,
+      type,
+      groupNumber: slot.groupNumber,
+      courseCode: course.courseCode ?? course.course?.code,
+      courseName: course.courseName,
+    }));
+  }));
 }

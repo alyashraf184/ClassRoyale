@@ -7,10 +7,49 @@ import { validMeeting } from './scheduleVisibility.js';
 
 function fail(message, status = 400) { throw Object.assign(new Error(message), { status }); }
 
-export function assertNoAssignmentOverlaps(courses) {
+export function assertNoAssignmentOverlaps(courses, existingCourses = []) {
+  const existingConflicts = new Set(
+    findAssignmentOverlaps(existingCourses).map((conflict) => conflict.key)
+  );
+  assertNoNewAssignmentOverlaps(courses, existingConflicts);
+}
+
+function overlapKey(first, second) {
+  const identity = ({ courseCode, courseName, type, groupNumber, day, startTime, endTime, room }) => [
+    courseCode || courseName || 'Course',
+    type,
+    groupNumber,
+    day,
+    startTime,
+    endTime,
+    room,
+  ];
+  return JSON.stringify([identity(first), identity(second)].sort((a, b) =>
+    JSON.stringify(a).localeCompare(JSON.stringify(b))));
+}
+
+function describeMeeting(meeting) {
+  return `${meeting.courseCode || meeting.courseName || 'Course'} ${meeting.type} group ${meeting.groupNumber} (${meeting.day} ${meeting.startTime}-${meeting.endTime})`;
+}
+
+function findAssignmentOverlaps(courses) {
   const meetings = allCourseMeetings(courses);
-  if (meetings.some((m, i) => meetings.slice(i + 1).some((n) => m.day === n.day && m.startTime < n.endTime && n.startTime < m.endTime))) {
-    fail('Selected slots overlap another lecture, tutorial or lab.');
+  const conflicts = [];
+  for (let i = 0; i < meetings.length; i += 1) {
+    for (const other of meetings.slice(i + 1)) {
+      const current = meetings[i];
+      if (current.day !== other.day || current.startTime >= other.endTime || other.startTime >= current.endTime) continue;
+      conflicts.push({ first: current, second: other, key: overlapKey(current, other) });
+    }
+  }
+  return conflicts;
+}
+
+function assertNoNewAssignmentOverlaps(courses, existingConflicts) {
+  const conflicts = findAssignmentOverlaps(courses);
+  const newConflict = conflicts.find((conflict) => !existingConflicts.has(conflict.key));
+  if (newConflict) {
+    fail(`${describeMeeting(newConflict.first)} overlaps ${describeMeeting(newConflict.second)}.`);
   }
 }
 
@@ -61,22 +100,28 @@ export async function assignDraftGroups(studentId, { revision, courses: selectio
       }
       return updated;
     });
-    assertNoAssignmentOverlaps(courses);
+    assertNoAssignmentOverlaps(courses, draft.courses);
     for (const { offering, group, delta } of deltas) {
-      const index = offering.groups.indexOf(group);
+      const index = offering.groups.findIndex((candidate) =>
+        candidate.type === group.type && candidate.groupNumber === group.groupNumber);
+      if (index < 0) fail('The selected group changed. Refresh and choose again.', 409);
       const path = `groups.${index}.assignedCount`;
-      const filter = { _id: offering._id, isPublished: true, [`groups.${index}._id`]: group._id };
+      const filter = {
+        _id: offering._id,
+        isPublished: true,
+        [`groups.${index}.type`]: group.type,
+        [`groups.${index}.groupNumber`]: group.groupNumber,
+      };
       if (delta > 0) {
-        filter.$expr = { $lt: [
-          { $ifNull: [{ $arrayElemAt: ['$groups.assignedCount', index] }, 0] },
-          { $arrayElemAt: ['$groups.maxCapacity', index] },
-        ] };
+        if (group.assignedCount >= group.maxCapacity) {
+          fail(`${group.type} group ${group.groupNumber} has no remaining seats. Refresh and choose another group.`, 409);
+        }
       } else {
         // Legacy drafts may predate seat accounting; never make a count negative.
         filter[path] = { $gt: 0 };
       }
       const result = await CourseOffering.updateOne(filter, { $inc: { [path]: delta } }, { session });
-      if (delta > 0 && !result.matchedCount) fail(`${group.type} group ${group.groupNumber} has no remaining seats. Refresh and choose another group.`, 409);
+      if (delta > 0 && !result.matchedCount) fail('The selected group changed while saving. Refresh and choose again.', 409);
     }
     const wasReadyForReview = Boolean(draft.readyForStudentReviewAt);
     const result = await ScheduleDraft.updateOne({ _id: draft._id, updatedAt: draft.updatedAt, finalizedAt: null }, { $set: { courses } }, { session, runValidators: true });

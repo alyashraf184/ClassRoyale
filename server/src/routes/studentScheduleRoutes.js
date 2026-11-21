@@ -70,7 +70,7 @@ async function currentSchedule(req, res, staff = false) {
       ...(staff && draft && schedule.status !== 'processed' ? { review: { draftId: draft._id, revision: draft.updatedAt,
         mandatoryCourseSelectionCompleted: draft.mandatoryCourseSelectionCompleted === true,
         removableCourseCodes: assessment.removableCourseCodes,
-        creditHours: assessment.creditHours,
+        ...(['advisor', 'coordinator'].includes(req.authenticatedUserRole) ? { creditHours: assessment.creditHours } : {}),
         complete: assessment.complete, issues: assessment.issues,
         canEdit: ['advisor', 'coordinator'].includes(req.authenticatedUserRole),
         offerings: assessment.offerings.map((o) => ({ course: o.course._id, code: o.course.code,
@@ -126,6 +126,15 @@ router.post(
       if (!student) {
         return res.status(404).json({
           error: 'Active advising student not found.'
+        });
+      }
+
+      // Advisors may create drafts only for their assigned students. Coordinators
+      // are not individually assigned to students in the current data model.
+      if (req.authenticatedUserRole === 'advisor'
+        && String(student.studentProfile?.assignedAdvisor ?? '') !== String(req.authenticatedUserId)) {
+        return res.status(403).json({
+          error: 'You may create a draft schedule only for your assigned advising students.'
         });
       }
 
@@ -259,13 +268,17 @@ for (const action of ['process', 'reopen']) {
 
         if (!staff) fail(403, 'Staff member not found.');
 
-        const previousProcessedCount = draft.workflowHistory.filter(
+        const workflowHistory = draft.workflowHistory ?? [];
+        const previousProcessedCount = workflowHistory.filter(
           (entry) => entry.action === 'processed'
+        ).length;
+        const previousReopenedCount = workflowHistory.filter(
+          (entry) => entry.action === 'reopened'
         ).length;
 
         const scheduleVersion = action === 'process'
-          ? previousProcessedCount + 1
-          : previousProcessedCount;
+          ? Math.max(previousProcessedCount, previousReopenedCount) + 1
+          : Math.max(previousProcessedCount, 1);
 
         draft.workflowHistory.push({ action: action === 'process' ? 'processed' : 'reopened', actor: req.authenticatedUserId, at, ...(action === 'reopen' ? { reason } : {}) });
 

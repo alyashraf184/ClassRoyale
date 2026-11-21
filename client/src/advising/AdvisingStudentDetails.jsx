@@ -44,6 +44,8 @@ export function CreateDraftSchedulePanel({ studentId, onBack, onSessionExpired, 
   const [preferences, setPreferences] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadingPreferences, setLoadingPreferences] = useState(false);
+  const [preferencesLoadFailed, setPreferencesLoadFailed] = useState(false);
+  const [preferencesRefresh, setPreferencesRefresh] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -90,6 +92,7 @@ export function CreateDraftSchedulePanel({ studentId, onBack, onSessionExpired, 
   useEffect(() => {
     if (!selectedTerm) {
       setPreferences(null);
+      setPreferencesLoadFailed(false);
       return;
     }
 
@@ -99,6 +102,7 @@ export function CreateDraftSchedulePanel({ studentId, onBack, onSessionExpired, 
       setLoadingPreferences(true);
       setError('');
       setPreferences(null);
+      setPreferencesLoadFailed(false);
 
       try {
         const response = await fetch(
@@ -123,6 +127,7 @@ export function CreateDraftSchedulePanel({ studentId, onBack, onSessionExpired, 
       } catch (failure) {
         if (!controller.signal.aborted) {
           setError(failure.message);
+          setPreferencesLoadFailed(true);
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -133,10 +138,10 @@ export function CreateDraftSchedulePanel({ studentId, onBack, onSessionExpired, 
 
     loadPreferences();
     return () => controller.abort();
-  }, [studentId, selectedTerm, onSessionExpired]);
+  }, [studentId, selectedTerm, onSessionExpired, preferencesRefresh]);
 
   async function createDraft() {
-    if (!selectedTerm || saving || loadingPreferences) return;
+    if (!selectedTerm || saving || loadingPreferences || preferencesLoadFailed) return;
 
     setSaving(true);
     setError('');
@@ -243,13 +248,23 @@ export function CreateDraftSchedulePanel({ studentId, onBack, onSessionExpired, 
           )}
 
           {error && <p className="advising-directory-error" role="alert">{error}</p>}
+          {preferencesLoadFailed && (
+            <Button
+              variant="quiet"
+              type="button"
+              disabled={loadingPreferences || saving}
+              onClick={() => setPreferencesRefresh((value) => value + 1)}
+            >
+              Retry loading preferences
+            </Button>
+          )}
           {message && <p className="admin-notice" role="status">{message}</p>}
 
           <div className="advising-directory-actions">
             <Button
               variant="primary"
               type="button"
-              disabled={!selectedTerm || loadingPreferences || saving || Boolean(message)}
+              disabled={!selectedTerm || loadingPreferences || preferencesLoadFailed || saving || Boolean(message)}
               onClick={createDraft}
             >
               {saving ? 'Creating draft...' : 'Create Open Draft Schedule'}
@@ -261,7 +276,7 @@ export function CreateDraftSchedulePanel({ studentId, onBack, onSessionExpired, 
   );
 }
 
-export default function AdvisingStudentDetails({ studentId, onBack, onSessionExpired }) {
+export default function AdvisingStudentDetails({ studentId, userId, onBack, onSessionExpired }) {
   const [student, setStudent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -347,9 +362,11 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
         </div>
 
         <div className="advising-directory-actions">
-          <Button variant="primary" type="button" onClick={() => setShowCreateDraft(true)}>
-            Create open draft schedule
-          </Button>
+          {student?.assignedAdvisor?.id === userId && (
+            <Button variant="primary" type="button" onClick={() => setShowCreateDraft(true)}>
+              Create open draft schedule
+            </Button>
+          )}
           <Button variant="quiet" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh details</Button>
           <Button variant="quiet" type="button" onClick={onBack}>Back to results</Button>
         </div>
@@ -362,6 +379,11 @@ export default function AdvisingStudentDetails({ studentId, onBack, onSessionExp
         </div>
       ) : student && (
         <>
+          {student.assignedAdvisor?.id !== userId && (
+            <p className="advising-directory-intro">
+              Only this student’s assigned Advisor or a Coordinator can create an open draft schedule.
+            </p>
+          )}
           <RecordTools groups={[
             ['Schedule tools', [
               ['Weekly schedule', () => setShowSchedule(true)],
