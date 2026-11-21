@@ -6,6 +6,8 @@ import { deriveBlockingStep, deriveWorkflowStatus } from '../utils/workflowStatu
 import { hasCurrentReview } from './scheduleVisibility.js';
 import { assessDraft } from './draftReviewService.js';
 
+const DRAFT_ASSESSMENT_BATCH_SIZE = 8;
+
 function groupRecords(records, keyFor) {
   const groups = new Map();
   for (const record of records) {
@@ -47,17 +49,27 @@ export async function getWorkflowStateMap(students) {
     if (!latestSwapRequests.has(String(request.student))) latestSwapRequests.set(String(request.student), request);
   }
 
-  const activeDrafts = new Map();
+  const latestDrafts = [];
+  const seenStudents = new Set();
   for (const draft of drafts) {
-    if (!activeDrafts.has(String(draft.student))) {
+    const studentId = String(draft.student);
+    if (seenStudents.has(studentId)) continue;
+    seenStudents.add(studentId);
+    latestDrafts.push(draft);
+  }
+
+  const activeDrafts = new Map();
+  for (let index = 0; index < latestDrafts.length; index += DRAFT_ASSESSMENT_BATCH_SIZE) {
+    const assessedDrafts = await Promise.all(latestDrafts.slice(index, index + DRAFT_ASSESSMENT_BATCH_SIZE).map(async (draft) => {
       const assessment = await assessDraft(draft);
-      activeDrafts.set(String(draft.student), {
+      return [String(draft.student), {
         ...draft,
         readyForStudentReviewAt: assessment.complete && assessment.reviewerValid && hasCurrentReview(draft, assessment.offerings)
           ? draft.readyForStudentReviewAt
           : null,
-      });
-    }
+      }];
+    }));
+    for (const [studentId, draft] of assessedDrafts) activeDrafts.set(studentId, draft);
   }
 
   return new Map(students.map((student) => {

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
-import { connectToTestDatabase, dropTestDatabase } from './mongoTestDatabase.js';
+import mongoose from 'mongoose';
+import { connectToTestDatabase } from './mongoTestDatabase.js';
 import User from '../src/models/User.js';
 import ScheduleDraft from '../src/models/ScheduleDraft.js';
 import Course from '../src/models/Course.js';
@@ -13,6 +14,8 @@ import Term from '../src/models/Term.js';
 import AdvisorMembership from '../src/models/AdvisorMembership.js';
 import ScheduleActivityHistory from '../src/models/ScheduleActivityHistory.js';
 import router from '../src/routes/studentScheduleRoutes.js';
+import scheduleActivityHistoryRouter from '../src/routes/scheduleActivityHistoryRoutes.js';
+import { recordScheduleActivity } from '../src/services/scheduleActivityHistoryService.js';
 import { isCompleteDraft, draftFingerprint, hasCurrentReview, selectVisibleSchedule } from '../src/services/scheduleVisibility.js';
 import { snapshotGroup } from '../src/services/scheduleMeetings.js';
 import { getWorkflowStateMap } from '../src/services/workflowStatus.js';
@@ -53,14 +56,20 @@ test('review actions enforce role, completeness, concurrency and approval invali
 
     // Requirement 123: Give the test student a student ID.
     const student = await make('student', 'advising_student');
-    student.set('studentProfile.studentId', 'TEST12345');
+    student.set('studentProfile.studentId', '01-12345');
     await student.save();
 
     const normal = await make('normal', 'normal_student');
     const advisor = await make('advisor', 'advisor');
+    const otherAdvisor = await make('other-advisor', 'advisor');
     const coordinator = await make('coordinator', 'coordinator');
     const admin = await make('admin', 'administrator');
-    await AdvisorMembership.create({ advisor: advisor._id, status: 'active' });
+    student.set('studentProfile.assignedAdvisor', advisor._id);
+    await student.save();
+    await AdvisorMembership.create([
+      { advisor: advisor._id, status: 'active' },
+      { advisor: otherAdvisor._id, status: 'active' },
+    ]);
     const term = await Term.create({ season: 'Winter', year: 2026, name: 'Winter 2026',
       termStart: new Date('2026-10-01'), termEnd: new Date('2027-01-31'), teachingStart: new Date('2026-10-01'), teachingEnd: new Date('2027-01-20'),
       advisingDeadline: new Date('2026-09-30'), swapDeadline: new Date('2026-11-01') });
@@ -72,6 +81,7 @@ test('review actions enforce role, completeness, concurrency and approval invali
     app.use(express.json());
     app.use((req, _res, next) => { req.session = { userId: req.headers['x-user'] }; next(); });
     app.use('/schedule', router);
+    app.use('/schedule/history', scheduleActivityHistoryRouter);
     server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
     const base = 'http://127.0.0.1:' + server.address().port + '/schedule';
     const call = async (actor, url, method = 'GET', body) => {
@@ -80,9 +90,16 @@ test('review actions enforce role, completeness, concurrency and approval invali
     };
     const staffPath = '/students/' + student._id;
 
-    await t.test('complete but unmarked stays hidden; all three staff roles can read', async () => {
+    await t.test('complete but unmarked stays hidden; Advisors and Coordinators see draft credit hours', async () => {
       assert.equal((await call(student, '/me/current')).status, 404);
       for (const actor of [advisor, coordinator, admin]) assert.equal((await call(actor, staffPath + '/current')).status, 200);
+      assert.equal('creditHours' in (await call(advisor, staffPath + '/current')).body.review, true);
+      assert.equal('creditHours' in (await call(coordinator, staffPath + '/current')).body.review, true);
+      const otherAdvisorSchedule = (await call(otherAdvisor, staffPath + '/current')).body;
+      assert.equal('creditHours' in otherAdvisorSchedule.review, true);
+      const coordinatorSchedule = (await call(coordinator, staffPath + '/current')).body;
+      assert.equal('creditHours' in coordinatorSchedule.review, true);
+      assert.equal('creditHours' in (await call(admin, staffPath + '/current')).body.review, false);
       assert.equal((await call(null, '/me/current')).status, 401);
       assert.equal((await call(student, staffPath + '/current')).status, 403);
       assert.equal((await call(normal, '/me/current')).status, 404);
@@ -115,6 +132,8 @@ test('review actions enforce role, completeness, concurrency and approval invali
       assert.equal((await call(student, '/me/current')).status, 404);
       current = (await call(advisor, staffPath + '/current')).body;
       assert.equal(current.schedule.status, 'draft');
+      assert.equal(current.schedule.courses[0].lecture.groupNumber, '1');
+      assert.equal(current.schedule.courses[0].lab, null);
       assert.equal(current.review.complete, false);
       assert.equal((await call(advisor, staffPath + '/process', 'POST', { revision: current.review.revision })).status, 400);
       assert.equal((await call(advisor, staffPath + '/review-ready', 'POST', { revision: current.review.revision })).status, 400);
@@ -144,7 +163,7 @@ test('review actions enforce role, completeness, concurrency and approval invali
       });
 
       assert.ok(processedHistory);
-      assert.equal(processedHistory.studentId, 'TEST12345');
+      assert.equal(processedHistory.studentId, '01-12345');
       assert.equal(processedHistory.action, 'Processed');
       assert.equal(processedHistory.scheduleVersion, 1);
       assert.equal(processedHistory.staffName, coordinator.fullName);
@@ -173,7 +192,7 @@ test('review actions enforce role, completeness, concurrency and approval invali
       });
 
       assert.ok(reopenedHistory);
-      assert.equal(reopenedHistory.studentId, 'TEST12345');
+      assert.equal(reopenedHistory.studentId, '01-12345');
       assert.equal(reopenedHistory.action, 'Reopened');
       assert.equal(reopenedHistory.scheduleVersion, 1);
       assert.equal(reopenedHistory.staffName, advisor.fullName);
@@ -199,6 +218,84 @@ test('review actions enforce role, completeness, concurrency and approval invali
       assert.equal((await call(advisor, staffPath + '/review-ready', 'POST', { revision: current.review.revision })).status, 200);
     });
 
+    await t.test('legacy schedules retain version numbering when reopened and processed again', async () => {
+      const legacyStudent = await make('legacy-student', 'advising_student');
+      legacyStudent.set('studentProfile.studentId', '01-54321');
+      const processedAt = new Date('2026-10-10T10:00:00.000Z');
+      legacyStudent.studentProfile.processedSchedule = {
+        processedAt,
+        term: term._id,
+        courses: [courseSnapshot],
+      };
+      legacyStudent.studentProfile.scheduleStatus = 'Processed';
+      await legacyStudent.save();
+
+      await ScheduleDraft.create({
+        student: legacyStudent._id,
+        term: term._id,
+        courses: [courseSnapshot],
+        finalizedAt: processedAt,
+        workflowHistory: [],
+      });
+
+      const reopen = await call(coordinator, `/students/${legacyStudent._id}/reopen`, 'POST', {
+        revision: processedAt.toISOString(),
+        reason: 'Record a legacy schedule reopening',
+      });
+      assert.equal(reopen.status, 200, JSON.stringify(reopen.body));
+
+      const reopenedEntry = await ScheduleActivityHistory.findOne({
+        student: legacyStudent._id,
+        action: 'Reopened',
+      });
+      assert.equal(reopenedEntry.scheduleVersion, 1);
+
+      const legacySchedule = await call(advisor, `/students/${legacyStudent._id}/current`);
+      assert.equal(legacySchedule.status, 200);
+      const process = await call(advisor, `/students/${legacyStudent._id}/process`, 'POST', {
+        revision: legacySchedule.body.review.revision,
+      });
+      assert.equal(process.status, 200, JSON.stringify(process.body));
+
+      const processedEntry = await ScheduleActivityHistory.findOne({
+        student: legacyStudent._id,
+        action: 'Processed',
+      });
+      assert.equal(processedEntry.scheduleVersion, 2);
+    });
+
+    await t.test('Coordinator and Administrator can view student and global history', async () => {
+      const anotherStudent = await make('another-student', 'advising_student');
+      anotherStudent.set('studentProfile.studentId', '01-65432');
+      await anotherStudent.save();
+      await recordScheduleActivity({
+        student: anotherStudent,
+        staff: coordinator,
+        action: 'Processed',
+        scheduleVersion: 1,
+      });
+
+      for (const actor of [coordinator, admin]) {
+        const studentHistory = await call(actor, `/history/students/${student._id}`);
+        assert.equal(studentHistory.status, 200);
+        assert.equal(studentHistory.body.history.length, 2);
+        assert.ok(studentHistory.body.history.every((entry) => entry.studentId === '01-12345'));
+
+        const allHistory = await call(actor, '/history');
+        assert.equal(allHistory.status, 200);
+        const studentIds = new Set(allHistory.body.history.map((entry) => entry.studentId));
+        assert.ok(studentIds.has('01-12345'));
+        assert.ok(studentIds.has('01-54321'));
+        assert.ok(studentIds.has('01-65432'));
+      }
+
+      assert.equal((await call(advisor, '/history')).status, 403);
+      assert.equal((await call(student, '/history')).status, 403);
+      assert.equal((await call(null, '/history')).status, 401);
+      assert.equal((await call(coordinator, '/history/students/not-an-object-id')).status, 400);
+      assert.equal((await call(coordinator, `/history/students/${normal._id}`)).status, 404);
+    });
+
     await t.test('raw edits and offering changes cannot reuse an old approval', async () => {
       await ScheduleDraft.collection.updateOne({ _id: draft._id }, { $set: { 'courses.0.lab.meetings.0.room': 'CHANGED' } });
       assert.equal((await call(student, '/me/current')).status, 404);
@@ -220,6 +317,11 @@ test('review actions enforce role, completeness, concurrency and approval invali
     });
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
-    await dropTestDatabase(database);
+    if (mongoose.connection.readyState === 1) {
+      for (const collection of await mongoose.connection.db.collections()) {
+        await collection.deleteMany({});
+      }
+      await mongoose.disconnect();
+    }
   }
 });

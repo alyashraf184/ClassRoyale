@@ -34,6 +34,7 @@
     "seed:scheduling-preferences": "node src/scripts/seedSchedulingPreferences.js",
     "test:scheduling-preferences": "node --test test/schedulingPreferences.test.js",
     "test:staff-scheduling-preferences": "node --test test/staffSchedulingPreferences.test.js",
+    "test:draft-creation": "node --test test/draftCreation.test.js",
     "test:mandatory-candidates": "node --test test/mandatoryCandidates.test.js",
     "test:mandatory-course-removal-requests": "node --test test/mandatoryCourseRemovalRequests.test.js",
     "test:mandatory-course-removal-request-list": "node --test test/mandatoryCourseRemovalRequestList.test.js",

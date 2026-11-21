@@ -8,7 +8,7 @@ import AdvisingStudentDetails from './AdvisingStudentDetails.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 import './advising.css';
 
-export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
+export default function AdvisingStudentsPage({ userId, onBack, onSessionExpired }) {
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -81,7 +81,7 @@ export default function AdvisingStudentsPage({ onBack, onSessionExpired }) {
     return () => controller.abort();
   }, [refresh, search, filters]);
 
-  if (selectedStudentId) return <AdvisingStudentDetails studentId={selectedStudentId}
+  if (selectedStudentId) return <AdvisingStudentDetails studentId={selectedStudentId} userId={userId}
     onBack={() => setSelectedStudentId(null)} onSessionExpired={onSessionExpired} />;
 
   return (

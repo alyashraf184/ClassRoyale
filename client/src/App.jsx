@@ -836,7 +836,7 @@ export default function App() {
           onSessionExpired={clearSession}
         />
       ) : currentView === 'advising-students' && user?.role === 'advisor' ? (
-        <AdvisingStudentsPage onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
+        <AdvisingStudentsPage userId={user.id} onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
       ) : currentView === 'request-extra-hours' && ['advisor', 'coordinator'].includes(user?.role) ? (
         <ExtraHoursRequestPanel 
           onBack={() => setCurrentView('home')} 

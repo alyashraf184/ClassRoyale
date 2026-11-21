@@ -5,7 +5,7 @@ import express from 'express';
 import session from 'express-session';
 import test from 'node:test';
 import mongoose from 'mongoose';
-import { connectToTestDatabase, dropTestDatabase } from './mongoTestDatabase.js';
+import { connectToTestDatabase } from './mongoTestDatabase.js';
 import AcademicRecord from '../src/models/AcademicRecord.js';
 import AdvisorMembership from '../src/models/AdvisorMembership.js';
 import Course from '../src/models/Course.js';
@@ -206,6 +206,11 @@ test('requirement 70: eligible courses use published offerings, term seasons, pr
     if (server) {
       await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     }
-    await dropTestDatabase(databaseName);
+    if (mongoose.connection.readyState === 1) {
+      for (const collection of await mongoose.connection.db.collections()) {
+        await collection.deleteMany({});
+      }
+      await mongoose.disconnect();
+    }
   }
 });

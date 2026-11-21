@@ -13,14 +13,19 @@ export async function releaseCourseSeats(term, course, session) {
   for (const [type, label] of assigned) {
     const slot = course[type];
     let matches = offerings.flatMap((offering) => offering.groups
-      .filter((group) => group.type === label && group.groupNumber === slot.groupNumber)
-      .map((group) => ({ offering, group })));
+      .flatMap((group, index) => group.type === label && group.groupNumber === slot.groupNumber
+        ? [{ offering, group, index }]
+        : []));
     if (matches.length > 1) matches = matches.filter(({ group }) => meetingKey(group) === meetingKey(slot));
     if (matches.length !== 1) throw Object.assign(new Error('Cannot identify the assigned offering group. Refresh and try again.'), { status: 409 });
-    const { offering, group } = matches[0];
+    const { offering, group, index } = matches[0];
+    const path = `groups.${index}.assignedCount`;
     const result = await CourseOffering.updateOne({
-      _id: offering._id, groups: { $elemMatch: { _id: group._id, assignedCount: { $gt: 0 } } },
-    }, { $inc: { 'groups.$.assignedCount': -1 } }, { session });
+      _id: offering._id,
+      [`groups.${index}.type`]: label,
+      [`groups.${index}.groupNumber`]: group.groupNumber,
+      [path]: { $gt: 0 },
+    }, { $inc: { [path]: -1 } }, { session });
     if (!result.matchedCount) throw Object.assign(new Error('An offering group changed while removing the course. Refresh and try again.'), { status: 409 });
   }
 }

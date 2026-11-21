@@ -98,13 +98,14 @@ router.get(
 
       const students = await User.find(query)
         .select(
-          'fullName email role isActive studentProfile advisorAssignmentVersion createdAt updatedAt'
+          'fullName email role isActive studentProfile.studentId studentProfile.studentType studentProfile.major studentProfile.currentSemester studentProfile.academicStanding studentProfile.assignedAdvisor studentProfile.scheduleStatus studentProfile.standardScheduleGroup studentProfile.processedSchedule.processedAt advisorAssignmentVersion createdAt updatedAt'
         )
         .populate({
           path: 'studentProfile.assignedAdvisor',
           select: 'fullName email isActive',
         })
-        .sort({ fullName: 1 });
+        .sort({ fullName: 1 })
+        .lean();
       const workflowStates = await getWorkflowStateMap(students);
 
       const result = students.map((student) => {
@@ -145,6 +146,7 @@ router.get(
         students: filteredStudents,
       });
     } catch (error) {
+      console.error('Unable to load student directory:', error.message);
       return response.status(500).json({
         error: 'Unable to load student directory.',
       });

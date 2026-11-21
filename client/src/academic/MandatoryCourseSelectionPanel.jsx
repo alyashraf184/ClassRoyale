@@ -9,7 +9,7 @@ function sameIds(left, right) {
   return sortedLeft.length === sortedRight.length && sortedLeft.every((id, index) => id === sortedRight[index]);
 }
 
-export default function MandatoryCourseSelectionPanel({ studentId, draftId, revision, onSessionExpired, onSaved }) {
+export default function MandatoryCourseSelectionPanel({ studentId, draftId, revision, showCreditSummary, onSessionExpired, onSaved }) {
   const [data, setData] = useState(null);
   const [selectedCourseIds, setSelectedCourseIds] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -161,16 +161,20 @@ export default function MandatoryCourseSelectionPanel({ studentId, draftId, revi
         </div>
       ) : data && (
         <>
-          <DraftCreditSummary selected={totalCreditHours} allowed={allowedHours} extra={extraCreditHours} remaining={remainingCreditHours} />
+          {showCreditSummary && (
+            <DraftCreditSummary selected={totalCreditHours} allowed={allowedHours} extra={extraCreditHours} remaining={remainingCreditHours} />
+          )}
 
-          <p>
-            Selected mandatory courses: {selectedCreditHours} credit hours
-            {otherDraftCreditHours > 0 && (
-              <>
-                {' · '}Other draft courses: {otherDraftCreditHours} credit hours
-              </>
-            )}
-          </p>
+          {showCreditSummary && (
+            <p>
+              Selected mandatory courses: {selectedCreditHours} credit hours
+              {otherDraftCreditHours > 0 && (
+                <>
+                  {' · '}Other draft courses: {otherDraftCreditHours} credit hours
+                </>
+              )}
+            </p>
+          )}
 
           {overAllowance && (
             <p
