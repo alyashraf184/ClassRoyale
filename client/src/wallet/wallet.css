@@ -3,6 +3,7 @@
 .wallet-balance-label { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
 .wallet-balance-amount { color: var(--ink); font: 800 clamp(28px, 4vw, 36px)/1.2 var(--font-ui); font-variant-numeric: tabular-nums; }
 .wallet-balance-meta { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.wallet-page .advising-directory-table-wrap { position: relative; }
 .advising-directory-table :is(th, td).wallet-number { text-align: right; font-variant-numeric: tabular-nums; }
 .advising-directory-table td.wallet-related { white-space: normal; min-width: 220px; }
 .wallet-reference { display: block; color: var(--muted); font-size: 12px; }

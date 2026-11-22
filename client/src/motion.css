@@ -1,17 +1,60 @@
+.study-background {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+.study-background svg {
+  position: absolute;
+  width: var(--tool-size);
+  height: var(--tool-size);
+  translate: -50% -50%;
+  transform: rotate(var(--start-angle));
+  color: color-mix(in srgb, var(--accent) 20%, var(--paper));
+}
+.study-background svg:nth-child(3n + 1) {
+  color: color-mix(in srgb, var(--signal) 36%, color-mix(in srgb, var(--accent) 26%, var(--paper)));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .study-background svg {
+    animation: study-travel var(--travel-duration) linear var(--appear-delay) both;
+  }
+}
+@keyframes study-travel {
+  from {
+    transform: translate3d(0, 0, 0) rotate(var(--start-angle));
+    opacity: var(--start-opacity);
+  }
+  6%, 88% { opacity: 1; }
+  to {
+    transform: translate3d(var(--travel-x), var(--travel-y), 0) rotate(var(--end-angle));
+    opacity: 0;
+  }
+}
+@media (max-width: 680px) {
+  .study-background svg {
+    width: calc(var(--tool-size) * .78);
+    height: calc(var(--tool-size) * .78);
+  }
+  .study-background svg:nth-child(2n + 1) { display: none; }
+}
+@media print { .study-background { display: none; } }
+
 /* Only the workspace content changes between routes. Navigation and the masthead stay in place. */
 .portal-view { view-transition-name: portal-content; }
 ::view-transition { pointer-events: none; }
-::view-transition-group(portal-content) { animation-duration: 200ms; }
-::view-transition-old(portal-content) { animation: content-out 100ms ease-out both; }
-::view-transition-new(portal-content) { animation: content-in 200ms cubic-bezier(.2,.75,.3,1) both; }
+::view-transition-group(portal-content) { animation-duration: 340ms; }
+::view-transition-old(portal-content) { animation: content-out 140ms ease-out both; }
+::view-transition-new(portal-content) { animation: content-in 340ms cubic-bezier(.2,.75,.3,1) both; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 /* Signing in or out swaps the logo between its plum and light versions. Flip it in one frame once
    the content (with the plum welcome panel) is mostly faded in, so the light logo never sits on
    paper. On ordinary navigation both snapshots are the same image, so the flip is invisible. */
 .wordmark img { view-transition-name: brand-logo; }
-::view-transition-group(brand-logo) { animation-duration: 200ms; }
-::view-transition-old(brand-logo) { animation: logo-flip-out 1ms linear 120ms both; }
-::view-transition-new(brand-logo) { animation: logo-flip-in 1ms linear 120ms both; }
+::view-transition-group(brand-logo) { animation-duration: 340ms; }
+::view-transition-old(brand-logo) { animation: logo-flip-out 1ms linear 205ms both; }
+::view-transition-new(brand-logo) { animation: logo-flip-in 1ms linear 205ms both; }
 @keyframes logo-flip-out { to { opacity: 0; } }
 @keyframes logo-flip-in { from { opacity: 0; } }
 @keyframes content-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }

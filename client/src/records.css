@@ -126,25 +126,39 @@
 .record-tools summary:hover { background: var(--surface-soft); }
 .record-tools details[open] summary { border-bottom: 1px solid var(--line); }
 .record-tools details[open] summary svg { rotate: 180deg; }
-.record-tool-links { padding: 4px 9px; }
-.record-tool-links button.action { display: flex; justify-content: space-between; width: 100%; padding: 10px 6px; text-align: start; text-decoration: none; }
-.portal-view .directory-register { width: 100%; table-layout: auto; }
-.portal-view .directory-register :is(th, td) { white-space: normal; vertical-align: top; text-align: left; }
-.directory-register .student-directory-subtext { margin-top: 4px; line-height: 1.5; }
-.directory-register .register-identity { max-width: 29ch; overflow-wrap: anywhere; }
-.register-identity button.action { min-height: 26px; padding: 0; justify-content: start; text-align: start; font-size: .94rem; }
-.register-identity button svg { flex-shrink: 0; }
+.record-tool-links { display: grid; gap: 6px; padding: 8px 9px; }
+.record-tool-links button.action { display: flex; justify-content: space-between; width: 100%; text-align: start; }
+.directory-register { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.student-record-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: 16px;
+  width: 100%;
+  padding: 16px 42px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: start;
+  overflow-wrap: anywhere;
+  font: 500 .875rem/1.4 var(--font-ui);
+  cursor: pointer;
+}
+.student-record-card:not([aria-disabled='true']):hover,
+.student-record-card:focus-visible,
+.student-record-card[aria-busy='true'] { background: var(--surface-hover); border-color: var(--line-strong); }
+.student-record-card[aria-disabled='true'] { cursor: default; }
+.student-record-card[aria-busy='true'] { cursor: progress; }
+.student-record-identity strong { font-size: 1rem; }
+.student-record-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, .6fr); gap: 12px; }
+.student-record-label { display: block; margin-bottom: 4px; color: var(--muted); font-size: .75rem; font-weight: 600; }
+.student-record-arrow { position: absolute; inset: 16px 15px auto auto; color: var(--accent); }
 .directory-register .staff-status { max-width: 100%; border: 0; border-radius: 4px; }
 @media (max-width: 1000px) {
-  .portal-view .directory-register, .directory-register tbody { display: block; }
-  .directory-register thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .directory-register tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 15px; }
-  .directory-register tbody tr + tr { border-top: 1px solid var(--line); }
-  .portal-view .directory-register tbody :is(th, td) { border: 0; padding: 0; }
-  .directory-register .register-identity, .directory-register .admin-empty { grid-column: 1 / -1; max-width: none; }
-  .directory-register .register-identity .student-directory-subtext { display: inline-block; margin: 0 10px 0 0; }
-  .directory-register .register-identity button.action { display: flex; min-height: 32px; }
-  .directory-register td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 3px; font-size: .75rem; color: var(--muted); font-weight: 600; }
+  .student-record-card { grid-template-columns: minmax(0, 1fr); padding-inline-end: 16px; }
+  .student-record-identity { padding-inline-end: 25px; }
+  .student-record-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media print { .record-tools { display: none; } }
 

@@ -11,6 +11,11 @@
   --positive: #356046;
   --negative: #9d392e;
   --warning: #765018;
+  --topbar-height: 76px;
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  scrollbar-color: color-mix(in srgb, var(--accent) 60%, var(--paper)) var(--surface-soft);
+  scroll-padding-top: calc(var(--topbar-height) + 12px);
   font-family: var(--font-ui);
   color: var(--ink);
   background: var(--paper);
@@ -22,11 +27,13 @@
 * { box-sizing: border-box; }
 
 body {
-  min-width: 320px;
+  min-width: min(320px, 100%);
   min-height: 100vh;
   margin: 0;
   background: var(--paper);
 }
+
+#root { isolation: isolate; }
 
 .page-shell {
   width: min(1400px, calc(100% - 64px));

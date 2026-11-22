@@ -1,5 +1,4 @@
 import { ArrowUpRight } from 'lucide-react';
-import Button from './Button.jsx';
 import { displayBlockingStep, displayWorkflowStatus, statusTone } from '../utils/workflowDisplay.js';
 
 function formatLastUpdated(value) {
@@ -9,46 +8,59 @@ function formatLastUpdated(value) {
 }
 
 export default function StudentRegister({ students, onOpen, openingStudentId }) {
+  if (students.length === 0) {
+    return <p className="admin-empty" role="status">No students match these filters.</p>;
+  }
+
   return (
-    <table className="admin-table directory-register" aria-label="Student directory">
-      <thead><tr>
-        <th scope="col">Student</th><th scope="col">Programme</th>
-        <th scope="col">Advisor</th><th scope="col">Workflow</th><th scope="col">Account</th>
-      </tr></thead>
-      <tbody>
-        {students.map((student) => (
-          <tr key={student.id}>
-            <th scope="row" className="register-identity">
-              <Button variant="quiet" aria-label={`Open record for ${student.fullName}`}
-                disabled={openingStudentId === student.id} id={`student-record-${student.id}`} onClick={() => onOpen(student.id)}>
-                {student.fullName}<ArrowUpRight size={14} aria-hidden="true" />
-              </Button>
-              <span className="student-directory-subtext">{student.studentId || 'No student ID'}</span>
-              <span className="student-directory-subtext">{student.email}</span>
-            </th>
-            <td data-label="Programme">
-              {student.major || 'Undeclared'}
-              <span className="student-directory-subtext">{[student.studentType, student.academicStanding, student.currentSemester && `Semester ${student.currentSemester}`].filter(Boolean).join(' · ')}</span>
-            </td>
-            <td data-label="Advisor">{student.assignedAdvisor?.fullName || (student.studentType === 'Advising Student' || student.role === 'advising_student' ? 'Unassigned' : 'Not applicable')}
-              {student.assignedAdvisor?.email && <span className="student-directory-subtext">{student.assignedAdvisor.email}</span>}
-            </td>
-            <td data-label="Workflow">
-              <span className={`staff-status staff-status-${statusTone(student.workflowStatus)}`}>{displayWorkflowStatus(student.workflowStatus)}</span>
-              <span className="student-directory-subtext">Blocking step: {displayBlockingStep(student.blockingStep, student.workflowStatus)}</span>
-              <span className="student-directory-subtext">Updated {formatLastUpdated(student.lastUpdated)}</span>
-            </td>
-            <td data-label="Account">{student.isActive ? 'Active' : 'Inactive'}</td>
-          </tr>
-        ))}
-        {students.length === 0 && (
-          <tr>
-            <td colSpan="5" className="admin-empty">
-              No students match these filters.
-            </td>
-          </tr>
-        )}
-      </tbody>
-          </table>
+    <ul className="directory-register" aria-label="Student directory" role="list">
+      {students.map((student) => {
+        const recordId = `student-record-${student.id}`;
+        const programme = [student.studentType, student.academicStanding, student.currentSemester && `Semester ${student.currentSemester}`].filter(Boolean).join(' · ');
+        const isAdvisingStudent = student.studentType === 'Advising Student' || student.role === 'advising_student';
+
+        return (
+          <li key={student.id}>
+            <button className="student-record-card" type="button" id={recordId}
+              aria-label={`Open record for ${student.fullName}`}
+              aria-describedby={`${recordId}-identity ${recordId}-details`}
+              aria-disabled={Boolean(openingStudentId) || undefined}
+              aria-busy={openingStudentId === student.id || undefined}
+              onClick={() => { if (!openingStudentId) onOpen(student.id); }}>
+              <span className="student-record-identity">
+                <strong>{student.fullName}</strong>
+                <span id={`${recordId}-identity`}>
+                  <span className="student-directory-subtext">{student.studentId || 'No student ID'}</span>
+                  <span className="student-directory-subtext">{student.email}</span>
+                </span>
+              </span>
+              <span className="student-record-fields" id={`${recordId}-details`}>
+                <span>
+                  <span className="student-record-label">Programme</span>
+                  {student.major || 'Undeclared'}
+                  {programme && <span className="student-directory-subtext">{programme}</span>}
+                </span>
+                <span>
+                  <span className="student-record-label">Advisor</span>
+                  {student.assignedAdvisor?.fullName || (isAdvisingStudent ? 'Unassigned' : 'Not applicable')}
+                  {student.assignedAdvisor?.email && <span className="student-directory-subtext">{student.assignedAdvisor.email}</span>}
+                </span>
+                <span>
+                  <span className="student-record-label">Workflow</span>
+                  <span className={`staff-status staff-status-${statusTone(student.workflowStatus)}`}>{displayWorkflowStatus(student.workflowStatus)}</span>
+                  <span className="student-directory-subtext">Blocking step: {displayBlockingStep(student.blockingStep, student.workflowStatus)}</span>
+                  <span className="student-directory-subtext">Updated {formatLastUpdated(student.lastUpdated)}</span>
+                </span>
+                <span>
+                  <span className="student-record-label">Account</span>
+                  {student.isActive ? 'Active' : 'Inactive'}
+                </span>
+              </span>
+              <ArrowUpRight className="student-record-arrow" size={17} aria-hidden="true" />
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

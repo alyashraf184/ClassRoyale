@@ -32,7 +32,7 @@ export default function CalendarConnectionPanel() {
     }
   }
 
-  if (!status && !error) return <p className="profile-status">Loading calendar connection…</p>;
+  if (!status && !error) return <p className="profile-status" data-loading-placeholder role="status">Loading calendar connection…</p>;
 
   return (
     <section className="profile-section calendar-connection-section" aria-labelledby="calendar-connection-heading">

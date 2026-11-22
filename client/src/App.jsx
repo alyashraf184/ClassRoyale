@@ -24,6 +24,8 @@ import LoadingState from './components/LoadingState.jsx';
 import HomeOverview from './components/HomeOverview.jsx';
 import WorkspaceNav from './components/WorkspaceNav.jsx';
 import PlannerArtwork from './components/PlannerArtwork.jsx';
+import StudyBackground from './components/StudyBackground.jsx';
+import useLoadingReveal from './hooks/useLoadingReveal.js';
 
 const LOGIN_RETRY_LIMIT = 3;
 
@@ -155,6 +157,8 @@ export default function App() {
     useState(null);
   const [calendarMessage, setCalendarMessage] = useState('');
 
+  const shellRef = useRef(null);
+  useLoadingReveal(shellRef);
   const accountMenuRef = useRef(null);
   const notificationMenuRef = useRef(null);
 
@@ -649,7 +653,8 @@ export default function App() {
   }
 
   return (
-    <div onClickCapture={animatePress} className={`page-shell ${user ? 'page-shell-authenticated' : 'page-shell-guest'}`}>
+    <div ref={shellRef} onClickCapture={animatePress} className={`page-shell ${user ? 'page-shell-authenticated' : 'page-shell-guest'}`}>
+      <StudyBackground />
       <a className="skip-link" href="#workspace-content" onClick={(event) => {
         event.preventDefault();
         document.getElementById('workspace-content')?.focus();
@@ -725,6 +730,8 @@ export default function App() {
 
                 {isLoadingNotifications ? (
                   <p
+                    key="loading"
+                    data-loading-placeholder
                     className="notification-empty"
                     role="status"
                   >
@@ -919,6 +926,7 @@ export default function App() {
 
           {isLoadingProfile ? (
             <p
+              data-loading-placeholder
               className="profile-status"
               role="status"
             >
@@ -1131,6 +1139,8 @@ export default function App() {
 
           {isLoadingNotifications ? (
             <p
+              key="loading"
+              data-loading-placeholder
               className="notification-empty"
               role="status"
             >
