@@ -285,6 +285,13 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
   background: var(--surface-selected);
   color: var(--accent);
 }
+:root[data-theme='dark'] .login-form .action[data-variant='primary'] {
+  --face: #3a2636;
+  --edge: #3a2636;
+  --label: #fffaf7;
+  --hover: #30202d;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.22);
+}
 :root[data-theme='dark'] .admin-tabs { background: var(--surface); }
 :root[data-theme='dark'] .admin-tabs button.is-active { color: #171419; }
 :root[data-theme='dark'] .status-badge.is-draft,
