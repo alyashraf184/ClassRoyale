@@ -710,11 +710,11 @@ export default function App() {
               title={`${theme === 'dark' ? 'Light' : 'Dark'} mode`}
               onClick={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
             >
-              <Sun className="theme-switch-sun" size={14} strokeWidth={2} aria-hidden="true" />
               <span className="theme-switch-track" aria-hidden="true">
+                <Sun className="theme-switch-sun" size={13} strokeWidth={2} />
                 <span className="theme-switch-thumb" />
+                <Moon className="theme-switch-moon" size={13} strokeWidth={2} />
               </span>
-              <Moon className="theme-switch-moon" size={14} strokeWidth={2} aria-hidden="true" />
             </button>
 
             <details
@@ -867,11 +867,11 @@ export default function App() {
               title={`${theme === 'dark' ? 'Light' : 'Dark'} mode`}
               onClick={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
             >
-              <Sun className="theme-switch-sun" size={14} strokeWidth={2} aria-hidden="true" />
               <span className="theme-switch-track" aria-hidden="true">
+                <Sun className="theme-switch-sun" size={13} strokeWidth={2} />
                 <span className="theme-switch-thumb" />
+                <Moon className="theme-switch-moon" size={13} strokeWidth={2} />
               </span>
-              <Moon className="theme-switch-moon" size={14} strokeWidth={2} aria-hidden="true" />
             </button>
 
             <div className="portal-label">
