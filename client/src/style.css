@@ -471,23 +471,20 @@ body {
   font-size: 13px;
   line-height: 1.5;
 }
-.forgot-password {
-  --face: transparent;
-  --edge: transparent;
-  --hover: transparent;
+button.action.forgot-password {
   margin-top: 16px;
   min-height: 36px;
   padding: 6px 0;
   border: 0;
-  background: transparent;
+  background-color: transparent;
   color: var(--accent);
   text-decoration: underline;
   text-decoration-color: transparent;
   text-underline-offset: 3px;
 }
-.forgot-password:hover:enabled {
+button.action.forgot-password:hover:enabled {
   border: 0;
-  background: transparent;
+  background-color: transparent;
   text-decoration-color: currentColor;
 }
 .domain-note { margin: 20px 0 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
