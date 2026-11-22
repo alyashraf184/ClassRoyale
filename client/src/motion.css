@@ -6,6 +6,7 @@
   pointer-events: none;
 }
 .study-background svg {
+  --travel-duration: var(--travel-time);
   position: absolute;
   left: var(--rest-x);
   width: var(--tool-size);
@@ -20,9 +21,16 @@
 @media (prefers-reduced-motion: no-preference) {
   .study-background svg {
     left: 0;
-    animation: study-travel var(--travel-time) linear var(--travel-delay) infinite;
+    /* Start partway along the full path so every entry moves at the same speed. */
+    --travel-delay: calc(var(--appear-delay) - var(--travel-duration) * var(--start-progress));
+    animation:
+      study-travel var(--travel-duration) linear var(--travel-delay) var(--travel-direction) both,
+      study-appear var(--fade-time) ease-out var(--appear-delay) both;
   }
-  .study-background svg:is(:nth-child(4n + 2), :nth-child(4n + 3)) { animation-direction: reverse; }
+}
+@keyframes study-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes study-travel {
   from { transform: translate3d(-64px, 8px, 0) rotate(var(--angle)); }
@@ -33,9 +41,9 @@
 }
 @media (max-width: 680px) {
   .study-background svg {
+    --travel-duration: calc(var(--travel-time) * .76);
     width: calc(var(--tool-size) * .78);
     height: calc(var(--tool-size) * .78);
-    animation-duration: calc(var(--travel-time) * .76);
   }
   .study-background svg:nth-child(2n + 1) { display: none; }
 }
