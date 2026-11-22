@@ -273,6 +273,10 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
 :root[data-theme='dark'] :is(.notification-dropdown, .account-dropdown) {
   background: var(--surface);
 }
+:root[data-theme='dark'] .loading-state img,
+:root[data-theme='dark'] .page-loading-state::before {
+  filter: brightness(1.45) saturate(.82);
+}
 :root[data-theme='dark'] .notification-trigger:hover,
 :root[data-theme='dark'] .notification-menu[open] .notification-trigger {
   background: var(--surface-selected);

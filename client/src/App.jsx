@@ -689,7 +689,14 @@ export default function App() {
             else returnToLogin();
           }}>
           {/* Signed out, the logo sits on the plum welcome panel, so it uses the light version. */}
-          <img src={user ? '/classroyale-logo.png' : '/classroyale-logo-light.png'} alt="ClassRoyale" width="176" height="38" />
+          <img
+            src={user
+              ? (theme === 'dark' ? '/classroyale-logo-light.png' : '/classroyale-logo.png')
+              : '/classroyale-logo-light.png'}
+            alt="ClassRoyale"
+            width="176"
+            height="38"
+          />
         </a>
 
         {user ? (
