@@ -13,7 +13,7 @@ const studyTools = [
   { Icon: Eraser, size: 22, crossingTime: 48, visibleAtStart: true },
   { Icon: BookOpen, size: 31, crossingTime: 66, visibleAtStart: true, startsNearFooter: true },
   { Icon: PenLine, size: 26, crossingTime: 54 },
-];
+].flatMap((tool) => [tool, tool]);
 const edgePadding = 64;
 
 function randomBetween(min, max) {
@@ -34,7 +34,7 @@ function makeTrip(tool, cycle) {
   const verticalGap = (directionY > 0 ? 1 - y : y) * height + edgePadding;
   const distance = Math.min(horizontalGap / Math.abs(directionX), verticalGap / Math.abs(directionY));
   // Scale the flight time by distance so the speed holds for every heading.
-  const crossingTime = tool.crossingTime * (width <= 680 ? .76 : 1);
+  const crossingTime = tool.crossingTime * 2 * (width <= 680 ? .76 : 1);
   const startAngle = randomBetween(-30, 30);
 
   return {
