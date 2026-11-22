@@ -16,9 +16,12 @@ export default function HomeOverview({ user, unreadCount, onNavigate, onNotifica
   const [primary, ...secondary] = destinations[user.role] || destinations.teaching_assistant;
   const PrimaryIcon = destinationIcon(primary[0]);
   const date = new Date();
+  const greetingName = user.fullName?.trim()
+    .replace(/^(?:(?:Dr|Prof|Professor|Mr|Mrs|Ms|Miss|Eng)\.?\s+)+/i, '')
+    .split(/\s+/)[0] || 'there';
   return <section className="overview" aria-labelledby="overview-title">
     <header className="overview-heading">
-      <h1 id="overview-title">Hello, {user.fullName?.trim().split(/\s+/)[0] || 'there'}.</h1>
+      <h1 id="overview-title">Hello, {greetingName}.</h1>
       <time dateTime={date.toLocaleDateString('en-CA')}>{date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</time>
     </header>
     <button type="button" className="overview-feature" onClick={() => primary[0] === 'profile' ? onProfile() : onNavigate(primary[0])}>
