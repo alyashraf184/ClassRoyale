@@ -169,6 +169,7 @@
   .feature-copy > span { font-size: 14px; }
 }
 @media print {
+  :root { overflow: visible; scrollbar-gutter: auto; }
   .workspace-nav, .skip-link, .planner-art { display: none !important; }
   .page-shell.page-shell-authenticated { display: block; width: 100%; padding: 0; }
 }
