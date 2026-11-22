@@ -1,3 +1,30 @@
+.study-background {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+.study-background svg {
+  position: absolute;
+  translate: -50% -50%;
+  rotate: var(--angle);
+  color: color-mix(in srgb, var(--accent) 20%, var(--paper));
+  animation: study-drift 24s ease-in-out infinite alternate;
+}
+.study-background svg:nth-child(3n + 1) {
+  color: color-mix(in srgb, var(--signal) 36%, color-mix(in srgb, var(--accent) 26%, var(--paper)));
+}
+@keyframes study-drift {
+  from { transform: translate(-4px, 9px) rotate(-6deg); }
+  to { transform: translate(7px, -12px) rotate(6deg); }
+}
+@media (max-width: 680px) {
+  .study-background svg { scale: .78; }
+  .study-background svg:nth-child(2n + 1) { display: none; }
+}
+@media print { .study-background { display: none; } }
+
 /* Only the workspace content changes between routes. Navigation and the masthead stay in place. */
 .portal-view { view-transition-name: portal-content; }
 ::view-transition { pointer-events: none; }

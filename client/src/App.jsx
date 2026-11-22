@@ -24,6 +24,7 @@ import LoadingState from './components/LoadingState.jsx';
 import HomeOverview from './components/HomeOverview.jsx';
 import WorkspaceNav from './components/WorkspaceNav.jsx';
 import PlannerArtwork from './components/PlannerArtwork.jsx';
+import StudyBackground from './components/StudyBackground.jsx';
 
 const LOGIN_RETRY_LIMIT = 3;
 
@@ -650,6 +651,7 @@ export default function App() {
 
   return (
     <div onClickCapture={animatePress} className={`page-shell ${user ? 'page-shell-authenticated' : 'page-shell-guest'}`}>
+      <StudyBackground />
       <a className="skip-link" href="#workspace-content" onClick={(event) => {
         event.preventDefault();
         document.getElementById('workspace-content')?.focus();
