@@ -151,12 +151,10 @@ export default function AdvisingStudentsPage({ userId, onBack, onSessionExpired 
         <>
           <p role="status">{students.length} advising {students.length === 1 ? 'student' : 'students'}{search ? ` matching “${search}”` : ''}{hasFilters ? ' with the applied filters' : ''}</p>
           {students.length === 0 ? <p>{search || hasFilters ? 'No advising students match this search and filter combination. Adjust your selections or clear all search and filters.' : 'No advising students are available yet.'}</p> : (
-            <div className="advising-directory-table-wrap" role="region" aria-label="Advising student list" tabIndex={0}>
-              <StudentRegister students={students} onOpen={(id) => {
-                returnPosition.current = { id, scroll: window.scrollY };
-                setSelectedStudentId(id);
-              }} />
-            </div>
+            <StudentRegister students={students} onOpen={(id) => {
+              returnPosition.current = { id, scroll: window.scrollY };
+              setSelectedStudentId(id);
+            }} />
           )}
         </>
       )}

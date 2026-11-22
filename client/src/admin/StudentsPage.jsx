@@ -68,6 +68,20 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   const [deactivationTarget, setDeactivationTarget] = useState(null);
   const [accountStatusMessage, setAccountStatusMessage] = useState('');
   const latestStudentRequest = useRef(0);
+  const detailHeading = useRef(null);
+  const returnPosition = useRef(null);
+  const selectedStudentId = selectedStudent?.id;
+
+  useEffect(() => {
+    if (selectedStudentId) {
+      detailHeading.current?.focus();
+    } else if (returnPosition.current) {
+      const { id, scroll } = returnPosition.current;
+      returnPosition.current = null;
+      window.scrollTo(0, scroll);
+      document.getElementById(`student-record-${id}`)?.focus({ preventScroll: true });
+    }
+  }, [selectedStudentId]);
 
   async function loadStudents() {
     const requestId = latestStudentRequest.current + 1;
@@ -119,6 +133,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   }
 
   async function openStudent(id) {
+    const position = { id, scroll: window.scrollY };
     setError('');
     setOpeningStudentId(id);
 
@@ -138,6 +153,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
         throw new Error(result.error || 'Unable to load student.');
       }
 
+      returnPosition.current = position;
       setSelectedStudent(result.student);
     } catch {
       setError('Unable to load student details.');
@@ -348,7 +364,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
         {deactivationDialog}
         <div className="admin-panel-heading">
           <div>
-            <h2>{selectedStudent.fullName}</h2>
+            <h2 ref={detailHeading} tabIndex={-1}>{selectedStudent.fullName}</h2>
             <p>{selectedStudent.studentType || 'Student'} profile</p>
           </div>
           <Button variant="quiet" type="button" onClick={() => setSelectedStudent(null)}>
@@ -581,9 +597,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
       {loading ? (
         <LoadingState label="Loading students" />
       ) : (
-        <div className="admin-table-wrap student-directory-table-wrap">
-          <StudentRegister students={students} openingStudentId={openingStudentId} onOpen={openStudent} />
-        </div>
+        <StudentRegister students={students} openingStudentId={openingStudentId} onOpen={openStudent} />
       )}
     </section>
   );
