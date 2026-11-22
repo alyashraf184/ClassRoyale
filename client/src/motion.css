@@ -7,20 +7,36 @@
 }
 .study-background svg {
   position: absolute;
+  left: var(--rest-x);
+  width: var(--tool-size);
+  height: var(--tool-size);
   translate: -50% -50%;
-  rotate: var(--angle);
+  transform: rotate(var(--angle));
   color: color-mix(in srgb, var(--accent) 20%, var(--paper));
-  animation: study-drift 24s ease-in-out infinite alternate;
 }
 .study-background svg:nth-child(3n + 1) {
   color: color-mix(in srgb, var(--signal) 36%, color-mix(in srgb, var(--accent) 26%, var(--paper)));
 }
-@keyframes study-drift {
-  from { transform: translate(-4px, 9px) rotate(-6deg); }
-  to { transform: translate(7px, -12px) rotate(6deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .study-background svg {
+    left: 0;
+    animation: study-travel var(--travel-time) linear var(--travel-delay) infinite;
+  }
+  .study-background svg:is(:nth-child(4n + 2), :nth-child(4n + 3)) { animation-direction: reverse; }
+}
+@keyframes study-travel {
+  from { transform: translate3d(-64px, 8px, 0) rotate(var(--angle)); }
+  25% { transform: translate3d(calc(25vw - 32px), -8px, 0) rotate(calc(var(--angle) + 10deg)); }
+  50% { transform: translate3d(50vw, 4px, 0) rotate(var(--angle)); }
+  75% { transform: translate3d(calc(75vw + 32px), 12px, 0) rotate(calc(var(--angle) - 10deg)); }
+  to { transform: translate3d(calc(100vw + 64px), -4px, 0) rotate(var(--angle)); }
 }
 @media (max-width: 680px) {
-  .study-background svg { scale: .78; }
+  .study-background svg {
+    width: calc(var(--tool-size) * .78);
+    height: calc(var(--tool-size) * .78);
+    animation-duration: calc(var(--travel-time) * .76);
+  }
   .study-background svg:nth-child(2n + 1) { display: none; }
 }
 @media print { .study-background { display: none; } }
