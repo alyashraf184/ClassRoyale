@@ -11,6 +11,8 @@
   --positive: #356046;
   --negative: #9d392e;
   --warning: #765018;
+  --topbar-height: 76px;
+  scroll-padding-top: calc(var(--topbar-height) + 12px);
   font-family: var(--font-ui);
   color: var(--ink);
   background: var(--paper);

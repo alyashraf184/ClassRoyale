@@ -1,5 +1,11 @@
 .page-shell { width: min(1520px, 100%); padding-inline: clamp(18px, 4vw, 68px); }
-.topbar { position: relative; z-index: 4; height: 76px; border-bottom: 1px solid var(--line); }
+.topbar { position: relative; z-index: 4; height: var(--topbar-height); flex-shrink: 0; border-bottom: 1px solid var(--line); }
+.page-shell-authenticated > .topbar { position: sticky; top: 0; z-index: 12; background: var(--paper); }
+/* Extend the sticky backdrop through the page gutters without clipping either menu. */
+.page-shell-authenticated > .topbar::before {
+  position: absolute; z-index: -1; inset: 0; content: ''; pointer-events: none;
+  background: var(--paper); border-image: linear-gradient(var(--paper) 0 0) fill 0 / 0 / 0 100vw;
+}
 .wordmark { flex-shrink: 0; }
 .portal-label { gap: 8px; color: var(--muted); letter-spacing: 0; font: 500 13px var(--font-ui); }
 .service-indicator { width: 7px; height: 7px; }
@@ -15,7 +21,7 @@
 .footer { grid-column: 1 / -1; order: 4; align-items: center; flex-direction: row; justify-content: space-between; min-height: 56px; border-top: 1px solid var(--line); color: var(--muted); font: 500 12px/1.4 var(--font-ui); letter-spacing: 0; }
 .page-shell-authenticated { grid-template-columns: 208px minmax(0, 1fr); grid-template-rows: auto 1fr auto; column-gap: clamp(24px, 3vw, 54px); }
 .workspace-nav { grid-column: 1; grid-row: 2; border-right: 1px solid var(--line); padding-right: 18px; min-width: 0; }
-.workspace-nav nav { position: sticky; top: 0; max-height: 100dvh; overflow-y: auto; padding: 30px 4px 24px 2px; scrollbar-width: thin; }
+.workspace-nav nav { position: sticky; top: var(--topbar-height); max-height: calc(100dvh - var(--topbar-height)); overflow-y: auto; padding: 30px 4px 24px 2px; scrollbar-width: thin; }
 .nav-group + .nav-group, .nav-account { margin-top: 20px; }
 .nav-account { padding-top: 14px; border-top: 1px solid var(--line); }
 .nav-group h2 { margin: 0 10px 7px; color: var(--muted); font: 600 11px/1.4 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
@@ -115,9 +121,9 @@
 }
 .page-shell-guest .welcome-panel {
   min-height: 0; border-radius: 0; animation: none;
-  padding: calc(76px + clamp(32px, 7vh, 88px)) var(--guest-gutter) clamp(32px, 5vh, 64px);
+  padding: calc(var(--topbar-height) + clamp(32px, 7vh, 88px)) var(--guest-gutter) clamp(32px, 5vh, 64px);
 }
-.page-shell-guest .login-panel { align-self: center; justify-self: center; padding: calc(76px + 24px) var(--guest-gutter) 96px; }
+.page-shell-guest .login-panel { align-self: center; justify-self: center; padding: calc(var(--topbar-height) + 24px) var(--guest-gutter) 96px; }
 .page-shell-guest > .footer {
   position: absolute; right: 0; bottom: 0; width: calc(100% - var(--guest-split)); padding-inline: var(--guest-gutter); border-top: 0;
 }
@@ -134,11 +140,11 @@
   .page-shell-authenticated .footer { margin-top: auto; }
 }
 @media (max-width: 680px) {
+  :root { --topbar-height: 64px; }
   .page-shell { width: 100%; }
-  .topbar { height: 64px; }
   .wordmark img { width: 148px; }
   .page-shell-guest .login-layout { min-height: 0; grid-template-columns: minmax(0, 1fr); align-content: start; }
-  .page-shell-guest .welcome-panel { padding: calc(64px + 20px) 20px 24px; }
+  .page-shell-guest .welcome-panel { padding: calc(var(--topbar-height) + 20px) 20px 24px; }
   .page-shell-guest .login-panel { width: 100%; padding: 28px 20px 36px; }
   /* The band under the topbar is plum on phones, so the status label turns light too. */
   .page-shell-guest > .topbar .portal-label { color: #f0e1eb; }
