@@ -6,13 +6,11 @@
   pointer-events: none;
 }
 .study-background svg {
-  --travel-duration: var(--travel-time);
   position: absolute;
-  left: var(--rest-x);
   width: var(--tool-size);
   height: var(--tool-size);
   translate: -50% -50%;
-  transform: rotate(var(--angle));
+  transform: rotate(var(--start-angle));
   color: color-mix(in srgb, var(--accent) 20%, var(--paper));
 }
 .study-background svg:nth-child(3n + 1) {
@@ -20,28 +18,22 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .study-background svg {
-    left: 0;
-    /* Start partway along the full path so every entry moves at the same speed. */
-    --travel-delay: calc(var(--appear-delay) - var(--travel-duration) * var(--start-progress));
-    animation:
-      study-travel var(--travel-duration) linear var(--travel-delay) var(--travel-direction) both,
-      study-appear var(--fade-time) ease-out var(--appear-delay) both;
+    animation: study-travel var(--travel-duration) linear var(--appear-delay) both;
   }
 }
-@keyframes study-appear {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
 @keyframes study-travel {
-  from { transform: translate3d(-64px, 8px, 0) rotate(var(--angle)); }
-  25% { transform: translate3d(calc(25vw - 32px), -8px, 0) rotate(calc(var(--angle) + 10deg)); }
-  50% { transform: translate3d(50vw, 4px, 0) rotate(var(--angle)); }
-  75% { transform: translate3d(calc(75vw + 32px), 12px, 0) rotate(calc(var(--angle) - 10deg)); }
-  to { transform: translate3d(calc(100vw + 64px), -4px, 0) rotate(var(--angle)); }
+  from {
+    transform: translate3d(0, 0, 0) rotate(var(--start-angle));
+    opacity: var(--start-opacity);
+  }
+  6%, 88% { opacity: 1; }
+  to {
+    transform: translate3d(var(--travel-x), var(--travel-y), 0) rotate(var(--end-angle));
+    opacity: 0;
+  }
 }
 @media (max-width: 680px) {
   .study-background svg {
-    --travel-duration: calc(var(--travel-time) * .76);
     width: calc(var(--tool-size) * .78);
     height: calc(var(--tool-size) * .78);
   }
