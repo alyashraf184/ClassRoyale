@@ -126,13 +126,13 @@
 .record-tools summary:hover { background: var(--surface-soft); }
 .record-tools details[open] summary { border-bottom: 1px solid var(--line); }
 .record-tools details[open] summary svg { rotate: 180deg; }
-.record-tool-links { padding: 4px 9px; }
-.record-tool-links button.action { display: flex; justify-content: space-between; width: 100%; padding: 10px 6px; text-align: start; text-decoration: none; }
+.record-tool-links { display: grid; gap: 6px; padding: 8px 9px; }
+.record-tool-links button.action { display: flex; justify-content: space-between; width: 100%; text-align: start; }
 .portal-view .directory-register { width: 100%; table-layout: auto; }
 .portal-view .directory-register :is(th, td) { white-space: normal; vertical-align: top; text-align: left; }
 .directory-register .student-directory-subtext { margin-top: 4px; line-height: 1.5; }
 .directory-register .register-identity { max-width: 29ch; overflow-wrap: anywhere; }
-.register-identity button.action { min-height: 26px; padding: 0; justify-content: start; text-align: start; font-size: .94rem; }
+.register-identity button.action { justify-content: start; text-align: start; font-size: .94rem; }
 .register-identity button svg { flex-shrink: 0; }
 .directory-register .staff-status { max-width: 100%; border: 0; border-radius: 4px; }
 @media (max-width: 1000px) {
@@ -143,7 +143,7 @@
   .portal-view .directory-register tbody :is(th, td) { border: 0; padding: 0; }
   .directory-register .register-identity, .directory-register .admin-empty { grid-column: 1 / -1; max-width: none; }
   .directory-register .register-identity .student-directory-subtext { display: inline-block; margin: 0 10px 0 0; }
-  .directory-register .register-identity button.action { display: flex; min-height: 32px; }
+  .directory-register .register-identity button.action { display: flex; }
   .directory-register td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 3px; font-size: .75rem; color: var(--muted); font-weight: 600; }
 }
 @media print { .record-tools { display: none; } }

@@ -38,13 +38,11 @@ button.action {
   --hover: #faeae7;
 }
 .action[data-variant='quiet'] {
-  --face: transparent;
-  --edge: transparent;
+  --face: var(--surface-selected);
+  --edge: var(--line-strong);
+  --hover: #e7dce5;
   min-height: 36px;
-  padding: .32rem .4rem;
-  text-decoration: underline;
-  text-decoration-color: #beacba;
-  text-underline-offset: .21em;
+  padding: .35rem .7rem;
 }
 .action[data-compact] {
   min-height: 34px;
@@ -56,7 +54,6 @@ button.action:hover:enabled, button.action[aria-expanded='true'] {
   border-color: var(--label);
 }
 button.action:is([data-variant='primary'], [data-variant='danger']):hover:enabled { border-color: var(--hover); }
-button.action[data-variant='quiet']:hover:enabled { border-color: transparent; text-decoration-color: currentColor; }
 .login-form .action { width: 100%; min-height: 48px; margin-top: 12px; }
 .login-form .action svg { margin-left: auto; }
 .login-form .action:has(svg) { justify-content: space-between; }
@@ -64,7 +61,6 @@ button.action[data-variant='quiet']:hover:enabled { border-color: transparent; t
 .student-directory-actions-cell .action { width: 100%; }
 .student-directory-actions-cell .action + .action { margin-top: 5px; }
 .offering-group-card > .action { justify-self: end; }
-.action.offering-course-link { padding-inline: 0; }
 .page-shell :is(button, input, select, textarea):disabled { opacity: .56; cursor: not-allowed; }
 .action[aria-busy='true'] { cursor: wait; }
 
