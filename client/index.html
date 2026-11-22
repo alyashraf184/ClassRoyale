@@ -4,6 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f8f6f0" />
+    <script>
+      (() => {
+        try {
+          const saved = localStorage.getItem('classroyale-theme');
+          const theme = saved === 'dark' || saved === 'light'
+            ? saved
+            : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          document.documentElement.dataset.theme = theme;
+          document.querySelector('meta[name="theme-color"]')?.setAttribute(
+            'content',
+            theme === 'dark' ? '#171419' : '#f8f6f0'
+          );
+        } catch {}
+      })();
+    </script>
     <meta name="description" content="University schedule management system" />
     <title>ClassRoyale | University Schedule</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />

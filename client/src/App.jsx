@@ -4,7 +4,7 @@ import ExtraHoursApprovalsPage from './admin/ExtraHoursApprovalsPage.jsx';
 import useNavigationState, { animatePress, transitionNavigation } from './hooks/useNavigationState.js';
 import ExtraHoursRequestPanel from './advising/ExtraHoursRequestPanel.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Bell } from 'lucide-react';
+import { ArrowRight, Bell, Moon, Sun } from 'lucide-react';
 import MyGraduationPlansPage from './academic/MyGraduationPlansPage.jsx';
 import StudentGraduationPlanPage from './academic/StudentGraduationPlanPage.jsx';
 import StudentExitExamStatusPage from './academic/StudentExitExamStatusPage.jsx';
@@ -102,6 +102,27 @@ function NotificationItem({
 }
 
 export default function App() {
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem('classroyale-theme');
+      if (saved === 'dark' || saved === 'light') return saved;
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem('classroyale-theme', theme);
+    } catch {}
+    document.querySelector('meta[name="theme-color"]')?.setAttribute(
+      'content',
+      theme === 'dark' ? '#171419' : '#f8f6f0'
+    );
+  }, [theme]);
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authView, setAuthView] = useNavigationState('login');
@@ -668,11 +689,34 @@ export default function App() {
             else returnToLogin();
           }}>
           {/* Signed out, the logo sits on the plum welcome panel, so it uses the light version. */}
-          <img src={user ? '/classroyale-logo.png' : '/classroyale-logo-light.png'} alt="ClassRoyale" width="176" height="38" />
+          <img
+            src={user
+              ? (theme === 'dark' ? '/classroyale-logo-light.png' : '/classroyale-logo.png')
+              : '/classroyale-logo-light.png'}
+            alt="ClassRoyale"
+            width="176"
+            height="38"
+          />
         </a>
 
         {user ? (
           <div className="topbar-actions">
+            <button
+              type="button"
+              className="theme-switch"
+              role="switch"
+              aria-checked={theme === 'dark'}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+              title={`${theme === 'dark' ? 'Light' : 'Dark'} mode`}
+              onClick={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
+            >
+              <span className="theme-switch-track" aria-hidden="true">
+                <Sun className="theme-switch-sun" size={13} strokeWidth={2} />
+                <span className="theme-switch-thumb" />
+                <Moon className="theme-switch-moon" size={13} strokeWidth={2} />
+              </span>
+            </button>
+
             <details
               className="notification-menu"
               ref={notificationMenuRef}
@@ -813,16 +857,34 @@ export default function App() {
             </details>
           </div>
         ) : (
-          <div className="portal-label">
-            <span
-              className={`service-indicator ${
-                apiAvailable
-                  ? 'is-online'
-                  : 'is-offline'
-              }`}
-            />
+          <div className="topbar-actions">
+            <button
+              type="button"
+              className="theme-switch"
+              role="switch"
+              aria-checked={theme === 'dark'}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+              title={`${theme === 'dark' ? 'Light' : 'Dark'} mode`}
+              onClick={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
+            >
+              <span className="theme-switch-track" aria-hidden="true">
+                <Sun className="theme-switch-sun" size={13} strokeWidth={2} />
+                <span className="theme-switch-thumb" />
+                <Moon className="theme-switch-moon" size={13} strokeWidth={2} />
+              </span>
+            </button>
 
-            <span>{isCheckingSession ? 'Connecting' : apiAvailable ? 'Portal online' : 'Portal offline'}</span>
+            <div className="portal-label">
+              <span
+                className={`service-indicator ${
+                  apiAvailable
+                    ? 'is-online'
+                    : 'is-offline'
+                }`}
+              />
+
+              <span>{isCheckingSession ? 'Connecting' : apiAvailable ? 'Portal online' : 'Portal offline'}</span>
+            </div>
           </div>
         )}
       </header>
