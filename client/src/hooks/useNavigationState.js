@@ -7,8 +7,8 @@ let active;
 
 function enterContent() {
   const content = document.getElementById('workspace-content');
-  content?.animate?.([{ opacity: .65, translate: '0 4px' }, { opacity: 1, translate: '0 0' }],
-    { duration: 180, easing: 'ease-out' });
+  content?.animate?.([{ opacity: .35, translate: '0 4px' }, { opacity: 1, translate: '0 0' }],
+    { duration: 340, easing: 'ease-out' });
 }
 
 // A screen change can update several related pieces of state in one event.

@@ -192,7 +192,7 @@ export default function AdvisorsPage({ onSessionExpired }) {
           </div>
           <div id="advisor-lookup-status" aria-live="polite" aria-atomic="true">
             {email && !validEmail(normalizedEmail) && <p className="field-error">Enter a valid email ending in @guc.edu.eg.</p>}
-            {validEmail(normalizedEmail) && ['idle', 'loading'].includes(lookupState) && <p className="admin-empty">Looking up advisor…</p>}
+            {validEmail(normalizedEmail) && ['idle', 'loading'].includes(lookupState) && <p className="admin-empty" data-loading-placeholder>Looking up advisor…</p>}
             {lookupError && <p className="field-error">{lookupError}{' '}
               <Button type="button" onClick={() => {
                 setLookupError(''); setLookupState('idle'); setLookupAttempt((current) => current + 1);

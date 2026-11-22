@@ -89,7 +89,7 @@ export default function ScheduleActivityHistoryPanel({
         </Button>
       </div>
 
-      {loading && <p>Loading history...</p>}
+      {loading && <p data-loading-placeholder role="status">Loading history...</p>}
 
       {error && (
         <p className="form-error" role="alert">

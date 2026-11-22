@@ -118,7 +118,7 @@ export default function WalletPage({ onBack, onSessionExpired }) {
                 </tr></thead>
                 <tbody>{transactions.map((entry) => {
                   const credit = entry.direction === 'credit';
-                  return <tr key={entry.id}>
+                  return <tr key={entry.id} className="wallet-transaction">
                     <td><time dateTime={entry.date}>{cairoTime(entry.date)}</time></td>
                     <td><span className={`status-badge ${credit ? 'wallet-credit' : 'wallet-debit'}`}>{KIND_LABELS[entry.kind] || entry.kind} · {credit ? 'credit' : 'debit'}</span></td>
                     <td className="wallet-related">
