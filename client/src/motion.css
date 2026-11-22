@@ -4,6 +4,7 @@
   inset: 0;
   overflow: clip;
   pointer-events: none;
+  opacity: .5;
 }
 .study-background svg {
   position: absolute;
