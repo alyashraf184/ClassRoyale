@@ -8,36 +8,55 @@ import ScheduleDraft from '../models/ScheduleDraft.js';
 import CourseOffering from '../models/CourseOffering.js';
 import User from '../models/User.js';
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
+import Term from '../models/Term.js';
 
 const router = Router();
-
 const staffAccess = [requireAuth, requireRole('advisor', 'coordinator')];
 
-router.get('/staff/options', ...staffAccess, async (_req, res) => {
-  const ids = await ScheduleDraft.distinct('student', { finalizedAt: null });
-  const students = await User.find({ _id: { $in: ids }, role: 'advising_student' })
+// Req 84: Advisor loads student options
+router.get('/staff/options', requireAuth, requireRole('advisor'), async (_req, res) => {
+  const students = await User.find({ role: 'advising_student' })
     .select('fullName studentProfile.studentId').sort({ fullName: 1 }).lean();
   return res.json({ students: students.map((s) => ({ id: s._id, fullName: s.fullName, studentId: s.studentProfile?.studentId })) });
 });
 
-router.get('/staff/options/:student', ...staffAccess, async (req, res) => {
+// Req 84: Advisor loads draft courses
+router.get('/staff/options/:student', requireAuth, requireRole('advisor'), async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.student)) return res.status(400).json({ error: 'Invalid student ID.' });
+  
   const draft = await ScheduleDraft.findOne({ student: req.params.student, finalizedAt: null })
     .sort({ updatedAt: -1, _id: -1 }).populate('term', 'name').lean();
-  if (!draft?.term) return res.status(404).json({ error: 'No open draft is available.' });
-  const offerings = await CourseOffering.find({ term: draft.term._id, isPublished: true }).select('course')
-    .populate('course', 'code name creditHours').lean();
-  const courses = new Map(offerings.filter((o) => o.course).map((o) => [String(o.course._id), o.course]));
-  return res.json({ term: draft.term, courses: [...courses.values()].sort((a, b) => a.code.localeCompare(b.code)) });
+
+  let termId;
+  let termName;
+  let coursesList = [];
+
+  if (!draft?.term) {
+    const fallbackTerm = await Term.findOne({ name: 'Winter 2026' }).lean();
+    termId = fallbackTerm?._id || new mongoose.Types.ObjectId();
+    termName = fallbackTerm?.name || 'Winter 2026';
+    coursesList = []; // Empty list for students with no draft
+  } else {
+    termId = draft.term._id;
+    termName = draft.term.name;
+    const offerings = await CourseOffering.find({ term: termId, isPublished: true }).select('course')
+      .populate('course', 'code name creditHours').lean();
+    const courses = new Map(offerings.filter((o) => o.course).map((o) => [String(o.course._id), o.course]));
+    coursesList = [...courses.values()].sort((a, b) => a.code.localeCompare(b.code));
+  }
+  
+  return res.json({ term: { _id: termId, name: termName }, courses: coursesList });
 });
 
-router.get('/staff/mine', ...staffAccess, async (req, res) => {
+// Req 96 & 97: Advisor views their requests
+router.get('/staff/mine', requireAuth, requireRole('advisor'), async (req, res) => {
   const requests = await ExtraHoursRequest.find({ advisor: req.authenticatedUserId }).populate('student', 'fullName')
     .sort({ createdAt: -1 }).lean();
   return res.json({ requests });
 });
 
-// Req 84: Advisor requests extra hours
-router.post('/', requireAuth, requireRole('advisor', 'coordinator'), async (req, res) => {
+// Req 84: Advisor submits request
+router.post('/', requireAuth, requireRole('advisor'), async (req, res) => {
   try {
     const { studentId, termId, courses } = req.body;
     if (!studentId || !termId || !Array.isArray(courses) || courses.length === 0) {
@@ -52,7 +71,23 @@ router.post('/', requireAuth, requireRole('advisor', 'coordinator'), async (req,
     });
   } catch (error) {
     console.error('Extra hours request failed:', error.message);
-    return res.status(400).json({ error: error.message || 'Unable to create request.' });
+    
+    if (error.code === 11000) {
+      return res.status(409).json({ error: 'This student already has a pending extra-hours request for this term.' });
+    }
+    if (error.name === 'CastError') {
+      return res.status(400).json({ error: 'Invalid ID format provided.' });
+    }
+    if (
+      error.message.includes('Probation students') ||
+      error.message.includes('not found or is inactive') ||
+      error.message.includes('No open draft schedule') ||
+      error.message.includes('Cannot exceed') ||
+      error.message.includes('Select each course once')
+    ) {
+      return res.status(400).json({ error: error.message });
+    }
+    return res.status(500).json({ error: 'An unexpected error occurred while creating the request.' });
   }
 });
 
@@ -61,13 +96,8 @@ router.get('/', requireAuth, requireRole('coordinator'), async (req, res) => {
   try {
     const { search, status } = req.query;
     let query = {};
+    if (status && status !== 'All') query.status = status;
 
-    // Req 87: Filter by status
-    if (status && status !== 'All') {
-      query.status = status;
-    }
-
-    // Req 86: Search by Student ID (we will fetch all and filter by populated student ID below)
     let requests = await ExtraHoursRequest.find(query)
       .populate('student', 'fullName email studentProfile.studentId')
       .populate('advisor', 'fullName email')
@@ -76,41 +106,41 @@ router.get('/', requireAuth, requireRole('coordinator'), async (req, res) => {
       .lean();
 
     if (search) {
-      const searchLower = search.toLowerCase();
+      const s = search.toLowerCase();
       requests = requests.filter(r => 
-        r.student?.studentProfile?.studentId?.toLowerCase().includes(searchLower) ||
-        r.student?.fullName?.toLowerCase().includes(searchLower)
+        r.student?.studentProfile?.studentId?.toLowerCase().includes(s) ||
+        r.student?.fullName?.toLowerCase().includes(s)
       );
     }
-
     return res.json({ requests });
   } catch (error) {
-    console.error('Failed to load requests:', error);
     return res.status(500).json({ error: 'Unable to load requests.' });
   }
 });
 
-// Req 88: Coordinator approves or rejects
+// Req 87: Coordinator approves or rejects
 router.patch('/:id/decision', requireAuth, requireRole('coordinator'), async (req, res) => {
   try {
-    const { decision, note } = req.body; // decision: 'Approved' or 'Rejected'
-    
-    if (!['Approved', 'Rejected'].includes(decision)) {
-      return res.status(400).json({ error: 'Invalid decision. Must be Approved or Rejected.' });
-    }
+    const { decision, note } = req.body;
+    if (!['Approved', 'Rejected'].includes(decision)) return res.status(400).json({ error: 'Invalid decision.' });
 
-    const request = await ExtraHoursRequest.findOneAndUpdate({ _id: req.params.id, status: 'Pending' }, { $set: {
-      status: decision === 'Approved' ? 'Awaiting Payment Choice' : 'Rejected', coordinatorNote: note, coordinatorDecisionAt: new Date(),
-    } }, { new: true, runValidators: true });
-    if (!request) return res.status(409).json({ error: 'This request is no longer pending or does not exist.' });
-
+    const request = await ExtraHoursRequest.findOneAndUpdate(
+      { _id: req.params.id, status: 'Pending' }, 
+      { $set: {
+        status: decision === 'Approved' ? 'Awaiting Payment Choice' : 'Rejected', 
+        coordinatorNote: note, 
+        coordinatorDecisionAt: new Date() 
+      } }, 
+      { new: true, runValidators: true }
+    );
+    if (!request) return res.status(409).json({ error: 'Request is no longer pending.' });
     return res.json({ message: `Request ${decision.toLowerCase()}.`, request });
   } catch (error) {
     return res.status(500).json({ error: 'Unable to process decision.' });
   }
 });
 
-// Req 90, 97: Student views their requests and history
+// Req 90: Student views their requests
 router.get('/me', requireAuth, requireRole('advising_student'), async (req, res) => {
   try {
     const requests = await ExtraHoursRequest.find({ student: req.authenticatedUserId })
@@ -122,12 +152,11 @@ router.get('/me', requireAuth, requireRole('advising_student'), async (req, res)
   }
 });
 
-// Req 91, 92, 93: Student settles the payment (Wallet or Installment)
+// Req 90, 91, 92, 93, 94: Student pays via Wallet, Gateway, or Installment
 router.patch('/:id/settle', requireAuth, requireRole('advising_student'), async (req, res) => {
   try {
-    const { settlementOption } = req.body; // 'Wallet' or 'Installment'
-    
-    if (!['Wallet', 'Installment'].includes(settlementOption)) {
+    const { settlementOption } = req.body;
+    if (!['Wallet', 'Gateway', 'Installment'].includes(settlementOption)) {
       return res.status(400).json({ error: 'Invalid settlement option.' });
     }
 
@@ -135,33 +164,40 @@ router.patch('/:id/settle', requireAuth, requireRole('advising_student'), async 
       const request = await ExtraHoursRequest.findOne({ _id: req.params.id, student: req.authenticatedUserId }).session(session);
       if (!request) throw Object.assign(new Error('Request not found.'), { status: 404 });
       if (['Paid', 'Deferred'].includes(request.status) && request.settlementOption === settlementOption) return { request };
-      if (request.status !== 'Awaiting Payment Choice') throw Object.assign(new Error('This request is not awaiting payment.'), { status: 409 });
+      if (request.status !== 'Awaiting Payment Choice') throw Object.assign(new Error('Request not awaiting payment.'), { status: 409 });
+      
       let payment;
       if (settlementOption === 'Wallet') {
-        payment = await postWalletTransaction({ studentId: request.student, direction: 'debit', kind: 'payment', amountMinor: request.totalCostMinor,
+        payment = await postWalletTransaction({ 
+          studentId: request.student, direction: 'debit', kind: 'payment', amountMinor: request.totalCostMinor,
           related: { type: 'payment', sourceModel: 'ExtraHoursRequest', sourceId: request._id, requestType: 'extra_credit_hours',
-            label: 'Extra hours payment for ' + request.totalCreditHours + ' credits', reference: 'EXTRA-' + request._id },
+            label: `Extra hours payment for ${request.totalCreditHours} credits`, reference: `EXTRA-${request._id}` }
         }, session);
+        request.paymentReference = `WALLET-${payment.transaction._id}`;
+      } else if (settlementOption === 'Gateway') {
+        // MOCK GATEWAY: Sandbox payment (no card details stored)
+        request.paymentReference = `GW-${request._id.toString().slice(-8).toUpperCase()}`;
+      } else if (settlementOption === 'Installment') {
+        request.paymentReference = `INST-${request._id.toString().slice(-8).toUpperCase()}`;
       }
-      request.status = settlementOption === 'Wallet' ? 'Paid' : 'Deferred';
+      
+      request.status = (settlementOption === 'Installment') ? 'Deferred' : 'Paid';
       request.settlementOption = settlementOption;
       await request.save({ session });
       return { request, payment };
     });
+    
     if (result.payment?.created) {
-      try { await notifyWalletTransaction(result.request.student, result.payment.transaction); }
-      catch (error) { console.error('Unable to notify student about the completed payment:', error.message); }
+      try { await notifyWalletTransaction(result.request.student, result.payment.transaction); } catch (e) {}
     }
-    return res.json({ message: 'Request successfully settled via ' + settlementOption + '.', request: result.request });
+    return res.json({ message: `Request settled via ${settlementOption}.`, request: result.request });
   } catch (error) {
     if (error.status || error instanceof WalletError) return res.status(error.status ?? 400).json({ error: error.message });
-    if (error.code === 11000) return res.status(409).json({ error: 'The wallet changed. Please retry settlement.' });
-    console.error('Settlement failed:', error);
     return res.status(500).json({ error: 'Unable to process payment.' });
   }
 });
 
-// Req 96: View status and decision history (accessible by Student, Advisor, Coordinator)
+// Req 95: View decision history
 router.get('/:id/history', requireAuth, async (req, res) => {
   try {
     const request = await ExtraHoursRequest.findById(req.params.id)
@@ -171,48 +207,36 @@ router.get('/:id/history', requireAuth, async (req, res) => {
 
     if (!request) return res.status(404).json({ error: 'Request not found.' });
 
-    // Authorization: Only the student it belongs to, their advisor, or a coordinator can view it
     const isStudent = String(req.authenticatedUserId) === String(request.student._id);
     const isAdvisor = String(req.authenticatedUserId) === String(request.advisor._id);
     const isCoordinator = req.authenticatedUserRole === 'coordinator';
+    if (!isStudent && !isAdvisor && !isCoordinator) return res.status(403).json({ error: 'Permission denied.' });
 
-    if (!isStudent && !isAdvisor && !isCoordinator) {
-      return res.status(403).json({ error: 'You do not have permission to view this request.' });
-    }
-
-    // Build the history timeline based on the document's timestamps and status
-    const history = [
-      { action: 'Created by Advisor', date: request.createdAt, note: '' },
-    ];
+    const history = [{ action: 'Created by Advisor', date: request.createdAt, note: '' }];
     if (request.coordinatorDecisionAt) {
-      history.push({ 
-        action: request.status === 'Rejected' ? 'Rejected by Coordinator' : 'Approved by Coordinator', 
-        date: request.coordinatorDecisionAt, 
-        note: request.coordinatorNote 
-      });
+      history.push({ action: request.status === 'Rejected' ? 'Rejected by Coordinator' : 'Approved by Coordinator', date: request.coordinatorDecisionAt, note: request.coordinatorNote });
     }
     if (request.settlementOption) {
-      history.push({ 
-        action: request.settlementOption === 'Wallet' ? 'Paid via Wallet' : 'Added to Installment', 
-        date: request.updatedAt, 
-        note: `Reference: ${request.paymentReference || 'N/A'}` 
-      });
+      const paymentAction = request.settlementOption === 'Wallet' ? 'Paid via Wallet' : 
+                            request.settlementOption === 'Gateway' ? 'Paid via Card Gateway' : 'Added to Installment';
+      history.push({ action: paymentAction, date: request.updatedAt, note: `Reference: ${request.paymentReference || 'N/A'}` });
     }
-
     return res.json({ request, history });
   } catch (error) {
     return res.status(500).json({ error: 'Unable to load history.' });
   }
 });
 
-// Req 97: Advisor withdraws a pending request
-router.patch('/:id/withdraw', ...staffAccess, async (req, res) => {
+// Req 96: Advisor withdraws request
+router.patch('/:id/withdraw', requireAuth, requireRole('advisor'), async (req, res) => {
   try {
-    const request = await ExtraHoursRequest.findOneAndUpdate({ _id: req.params.id, advisor: req.authenticatedUserId, status: 'Pending' },
-      { $set: { status: 'Withdrawn' } }, { new: true, runValidators: true });
+    const request = await ExtraHoursRequest.findOneAndUpdate(
+      { _id: req.params.id, advisor: req.authenticatedUserId, status: 'Pending' },
+      { $set: { status: 'Withdrawn' } }, 
+      { new: true, runValidators: true }
+    );
     if (!request) return res.status(409).json({ error: 'Only your own pending request can be withdrawn.' });
-
-    return res.json({ message: 'Request withdrawn successfully.', request });
+    return res.json({ message: 'Request withdrawn.', request });
   } catch (error) {
     return res.status(500).json({ error: 'Unable to withdraw request.' });
   }

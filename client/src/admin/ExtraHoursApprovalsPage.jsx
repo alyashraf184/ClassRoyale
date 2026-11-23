@@ -5,12 +5,15 @@ import LoadingState from '../components/LoadingState.jsx';
 import { useEffect, useState } from 'react';
 
 export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired }) {
-  const [rejectionTarget, setRejectionTarget] = useState(null);
   const [requests, setRequests] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('Pending');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  // New state for our custom decision modal
+  const [decisionTarget, setDecisionTarget] = useState(null); // { id, decision, studentName }
+  const [decisionNote, setDecisionNote] = useState('');
 
   const fetchRequests = async () => {
     setLoading(true);
@@ -35,26 +38,28 @@ export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired }) {
 
   useEffect(() => {
     fetchRequests();
-  }, [statusFilter]); // Re-fetch when filter changes
+  }, [statusFilter]);
 
   const handleSearch = (e) => {
     e.preventDefault();
     fetchRequests();
   };
 
-  const handleDecision = async (id, decision, note = '') => {
+  const handleDecision = async () => {
+    if (!decisionTarget || decisionNote.trim().length < 5) return;
 
     try {
-      const res = await fetch(`/api/extra-hours/${id}/decision`, {
+      const res = await fetch(`/api/extra-hours/${decisionTarget.id}/decision`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ decision, note })
+        body: JSON.stringify({ decision: decisionTarget.decision, note: decisionNote })
       });
       if (!res.ok) throw new Error('Failed to update decision.');
 
-      // Refresh the list
-      fetchRequests();
+      setDecisionTarget(null); // Close modal
+      setDecisionNote('');     // Clear note
+      fetchRequests();         // Refresh list
     } catch (err) {
       setError(err.message);
     }
@@ -62,10 +67,6 @@ export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired }) {
 
   return (
     <section className="page-content">
-      {rejectionTarget && <DecisionDialog title="Reject extra-hours request?"
-        description={`Record your decision for ${rejectionTarget.student?.fullName || 'this student'}.`}
-        confirmLabel="Reject request" noteLabel="Reason for rejection (optional)" onDismiss={() => setRejectionTarget(null)}
-        onConfirm={(note) => { setRejectionTarget(null); void handleDecision(rejectionTarget._id, 'Rejected', note); }} />}
       <div className="page-heading">
         <h1>Extra-hours approvals</h1>
         <Button variant="quiet" onClick={onBack}>Back to operations</Button>
@@ -125,12 +126,45 @@ export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired }) {
 
               {req.status === 'Pending' && (
                 <div className="record-actions">
-                  <Button variant="primary" onClick={() => handleDecision(req._id, 'Approved')}>Approve</Button>
-                  <Button variant="danger-outline" onClick={() => setRejectionTarget(req)}>Reject</Button>
+                  <Button variant="primary" onClick={() => { setDecisionTarget({ id: req._id, decision: 'Approved', studentName: req.student?.fullName }); setDecisionNote(''); }}>Approve</Button>
+                  <Button variant="danger-outline" onClick={() => { setDecisionTarget({ id: req._id, decision: 'Rejected', studentName: req.student?.fullName }); setDecisionNote(''); }}>Reject</Button>
                 </div>
               )}
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Custom Decision Modal */}
+      {decisionTarget && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+          <div style={{ backgroundColor: 'white', padding: '2rem', borderRadius: '8px', maxWidth: '500px', width: '100%', boxShadow: '0 4px 6px rgba(0,0,0,0.1)' }}>
+            <h2 style={{ marginBottom: '1rem', fontSize: '1.5rem', color: '#333' }}>
+              {decisionTarget.decision === 'Approved' ? 'Approve Request' : 'Reject Request'}
+            </h2>
+            <p style={{ marginBottom: '1rem', fontSize: '0.9rem', color: '#666' }}>
+              You must provide a response note of at least 5 characters for {decisionTarget.studentName}. This will be visible to the Advisor and Student.
+            </p>
+            
+            <textarea
+              value={decisionNote}
+              onChange={(e) => setDecisionNote(e.target.value)}
+              placeholder="Enter your response note here..."
+              rows={4}
+              style={{ width: '100%', padding: '0.75rem', marginBottom: '1.5rem', borderRadius: '4px', border: '1px solid #ccc', fontFamily: 'inherit', resize: 'vertical' }}
+            />
+            
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem' }}>
+              <Button variant="quiet" onClick={() => setDecisionTarget(null)}>Cancel</Button>
+              <Button 
+                variant={decisionTarget.decision === 'Approved' ? 'primary' : 'danger'} 
+                onClick={handleDecision}
+                disabled={decisionNote.trim().length < 5}
+              >
+                Confirm {decisionTarget.decision}
+              </Button>
+            </div>
+          </div>
         </div>
       )}
     </section>
