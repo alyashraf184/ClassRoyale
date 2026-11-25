@@ -128,7 +128,7 @@ export default function ActivityHistorySearchPage({ onSessionExpired }) {
     <section className="mandatory-removal-requests" aria-labelledby="activity-history-search-title">
       <div className="admin-panel-heading">
         <div>
-          <h2 id="activity-history-search-title">Activity History Search</h2>
+          <h2 id="activity-history-search-title">Activity history</h2>
         </div>
         <div className="advising-directory-actions">
           <Button

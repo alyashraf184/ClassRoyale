@@ -62,6 +62,21 @@
 @keyframes content-out { to { opacity: 0; } }
 @keyframes shade-in { from { opacity: 0; } to { opacity: 1; } }
 
+/* Unread badge (NotificationBadge.jsx): springs in, rolls its digits like a counter, shrinks away. */
+.notification-count { overflow: hidden; animation: badge-in 240ms cubic-bezier(.2, .9, .3, 1.35) both; }
+.notification-count.is-leaving { animation: badge-out 190ms ease-in both; }
+.notification-count .count-value { grid-area: 1 / 1; }
+.count-value.is-in.roll-up { animation: count-in-up 240ms cubic-bezier(.2, .75, .3, 1) both; }
+.count-value.is-out.roll-up { animation: count-out-up 200ms ease-in both; }
+.count-value.is-in.roll-down { animation: count-in-down 240ms cubic-bezier(.2, .75, .3, 1) both; }
+.count-value.is-out.roll-down { animation: count-out-down 200ms ease-in both; }
+@keyframes badge-in { from { opacity: 0; transform: scale(.35); } }
+@keyframes badge-out { to { opacity: 0; transform: scale(.35); } }
+@keyframes count-in-up { from { opacity: 0; transform: translateY(85%); } }
+@keyframes count-out-up { to { opacity: 0; transform: translateY(-85%); } }
+@keyframes count-in-down { from { opacity: 0; transform: translateY(-85%); } }
+@keyframes count-out-down { to { opacity: 0; transform: translateY(85%); } }
+
 .page-shell :is(button, summary, a[href]), .ui-dropdown-option {
   transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease,
     box-shadow 130ms ease, translate 90ms ease;
@@ -69,12 +84,14 @@
 .page-shell :is(button:enabled, summary, a[href]):active, .ui-dropdown-option:not(.is-disabled):active {
   translate: 0 1px;
 }
+/* Dropdown fields are inputs, not buttons: no press nudge (it also left repaint lines on GPU-drawn pages). */
+.page-shell .ui-dropdown-trigger:active { translate: none; }
 .ui-dropdown-arrow, .account-chevron { transition: rotate 150ms ease, transform 150ms ease; }
-.ui-dropdown-menu, .decision-dialog[open], details[open] > :is(.notification-dropdown, .account-dropdown),
+.ui-dropdown-menu, details[open] > :is(.notification-dropdown, .account-dropdown),
 .student-directory-filter-menu, .decision-history, .swap-card, .offering-detail-panel {
   animation: content-in 160ms ease-out;
 }
-.decision-dialog[open]::backdrop { animation: shade-in 140ms ease-out; }
+.confirm-dialog[open]::backdrop { animation: shade-in 140ms ease-out; }
 @media (max-width: 860px) { .workspace-nav nav.is-open { animation: content-in 150ms ease-out; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

@@ -14,6 +14,7 @@ import EligibleOtherCoursesPanel from '../academic/EligibleOtherCoursesPanel.jsx
 import ExitExamRequestPanel from '../academic/ExitExamRequestPanel.jsx';
 import GraduationPlanPanel from '../academic/GraduationPlanPanel.jsx';
 import SlotChangeReviewPanel from './SlotChangeReviewPanel.jsx';
+import MajorBadge from '../components/MajorBadge.jsx';
 
 function dateLabel(value) {
   return value ? new Date(value).toLocaleString() : 'Not available';
@@ -403,7 +404,7 @@ export default function AdvisingStudentDetails({ studentId, userId, onBack, onSe
             <dl className="profile-grid">
               {[
                 ['Full name', student.fullName], ['GUC email', student.email], ['Student ID', student.studentId],
-                ['Major', student.major], ['Current semester', student.currentSemester], ['Academic standing', student.academicStanding],
+                ['Major', student.major && <MajorBadge major={student.major} />], ['Current semester', student.currentSemester], ['Academic standing', student.academicStanding],
               ].map(([label, value]) => (
                 <div key={label}><dt>{label}</dt><dd>{value || 'Not provided'}</dd></div>
               ))}

@@ -8,8 +8,8 @@ const destinations = {
   advising_student: [schedule, ['scheduling-preferences', 'Scheduling preferences', 'Rank your courses and preferred slots.'], ['academic-history', 'Academic history', 'Review courses, grades and transcripts.']],
   teaching_assistant: [['profile', 'My profile', 'View your teaching account and university contact details.']],
   advisor: [['advising-students', 'Student directory', 'Open an advising record or review a draft schedule.'], ['my-graduation-plans', 'Graduation plans', 'Review the plans you advise.'], ['staff-slot-changes', 'Slot-change requests', 'Review requested timetable changes.']],
-  coordinator: [['admin', 'Operations', 'Manage student records, academic plans and requests.'], ['extra-hours-approvals', 'Extra-hours approvals', 'Review requests awaiting a decision.'], ['staff-slot-changes', 'Slot-change requests', 'Review requested timetable changes.']],
-  administrator: [['admin', 'System management', 'Manage student records, academic terms and the course catalogue.'], ['profile', 'My profile', 'View your account and contact details.']],
+  coordinator: [['workflow-dashboard', 'Pending work', 'See every student’s workflow status and what is waiting on whom.'], ['requests', 'Requests', 'Decide slot changes, removals, exit exams, graduation plans and extra hours.'], ['students', 'Student directory', 'Search for a student and open their record.']],
+  administrator: [['students', 'Student directory', 'Search students and manage account status.'], ['courses', 'Course catalogue', 'Manage courses, prerequisites and CSV imports.'], ['course-offerings', 'Course offerings', 'Build, duplicate and publish offerings for a term.'], ['terms', 'Academic terms', 'Set term dates and the advising and swap deadlines.']],
 };
 
 export default function HomeOverview({ user, unreadCount, onNavigate, onNotifications, onProfile }) {

@@ -1,10 +1,9 @@
-import DecisionDialog from '../components/DecisionDialog.jsx';
 import Button from '../components/Button.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 import { useEffect, useState } from 'react';
 
-export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired }) {
+export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired, embedded = false }) {
   const [requests, setRequests] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('Pending');
@@ -67,10 +66,13 @@ export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired }) {
 
   return (
     <section className="page-content">
-      <div className="page-heading">
-        <h1>Extra-hours approvals</h1>
-        <Button variant="quiet" onClick={onBack}>Back to operations</Button>
-      </div>
+      {/* Inside the coordinator's Requests tabs the page title and back link come from the workspace. */}
+      {!embedded && (
+        <div className="page-heading">
+          <h1>Extra-hours approvals</h1>
+          <Button variant="quiet" onClick={onBack}>Back to overview</Button>
+        </div>
+      )}
 
       {error && <p className="form-error" role="alert">{error}</p>}
 

@@ -1,4 +1,6 @@
 import Button from '../components/Button.jsx';
+import { useConfirm } from '../components/ConfirmDialog.jsx';
+import { ListChecks } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import DraftCreditSummary from './DraftCreditSummary.jsx';
 import LoadingState from '../components/LoadingState.jsx';
@@ -95,8 +97,10 @@ export default function MandatoryCourseSelectionPanel({ studentId, draftId, revi
     || (data.candidates.length > 0 && !data.draft.mandatoryCourseSelectionCompleted)
   );
 
+  const [confirmDialog, askConfirm] = useConfirm();
+
   async function save(event) {
-    event.preventDefault();
+    event?.preventDefault();
     setSaving(true);
     setError('');
 
@@ -280,16 +284,31 @@ export default function MandatoryCourseSelectionPanel({ studentId, draftId, revi
                   ? 'Saving mandatory courses…'
                   : 'Save mandatory course selection'}
               </Button>
+              {!sameIds(selectedCourseIds, data.selectedCourseIds) && (
+                <Button variant="quiet" type="button" disabled={saving}
+                  onClick={() => setSelectedCourseIds(data.selectedCourseIds)}>
+                  Discard changes
+                </Button>
+              )}
             </form>
           ) : (
             <div>
               <p>No mandatory-course candidates are available for this student.</p>
 
+              {confirmDialog}
               {!data.draft.mandatoryCourseSelectionCompleted && (
                 <Button
                   variant="primary"
                   type="button"
-                  onClick={save}
+                  onClick={() => askConfirm({
+                    tone: 'confirm', icon: ListChecks, eyebrow: 'Mandatory courses',
+                    title: 'Complete the mandatory course selection?',
+                    effects: [
+                      ['note', 'No mandatory-course candidates are available, so the draft continues with none selected.'],
+                      ['note', 'The draft moves on to the next advising step.'],
+                    ],
+                    confirmLabel: 'Complete selection',
+                  }, () => save())}
                   disabled={saving}
                 >
                   {saving

@@ -1,5 +1,7 @@
-import DecisionDialog from '../components/DecisionDialog.jsx';
+import ConfirmDialog, { Change, useConfirm } from '../components/ConfirmDialog.jsx';
+import { PencilLine, Trash2 } from 'lucide-react';
 import Button from '../components/Button.jsx';
+import IconButton from '../components/IconButton.jsx';
 import useNavigationState from '../hooks/useNavigationState.js';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
@@ -40,7 +42,9 @@ export default function CoursesPage({ onSessionExpired }) {
   const [isViewing, setIsViewing] = useNavigationState(false);
   const [isImporting, setIsImporting] = useNavigationState(false);
   const [editingCourse, setEditingCourse] = useState(null);
-  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  // Editing from the list returns to the list; editing from the details page returns there.
+  const [editFromList, setEditFromList] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [search, setSearch] = useState('');
@@ -73,7 +77,7 @@ export default function CoursesPage({ onSessionExpired }) {
     setDetail(null);
     setDetailError('');
     setDeleteError('');
-    setIsConfirmingDelete(false);
+    setDeleteTarget(null);
     setNotice('');
     setIsLoadingDetail(true);
     try {
@@ -94,11 +98,12 @@ export default function CoursesPage({ onSessionExpired }) {
     if (match) void openDetails(match._id);
   }
 
-  async function deleteCourse() {
+  async function deleteCourse(target) {
     setIsDeleting(true);
     setDeleteError('');
+    setNotice('');
     try {
-      const response = await fetch(`/api/courses/${detail.course._id}`, {
+      const response = await fetch(`/api/courses/${target._id}`, {
         method: 'DELETE',
         credentials: 'include',
       });
@@ -106,7 +111,7 @@ export default function CoursesPage({ onSessionExpired }) {
       const result = await response.json();
       if (!response.ok) {
         setDeleteError(result.error ?? 'The course could not be deleted.');
-        setIsConfirmingDelete(false);
+        setDeleteTarget(null);
         return;
       }
       setIsViewing(false);
@@ -114,14 +119,15 @@ export default function CoursesPage({ onSessionExpired }) {
       await loadCourses();
     } catch {
       setDeleteError('The server is unavailable. Please try again shortly.');
-      setIsConfirmingDelete(false);
+      setDeleteTarget(null);
     } finally {
       setIsDeleting(false);
     }
   }
 
-  function openForm(course = null) {
+  function openForm(course = null, fromList = false) {
     setEditingCourse(course);
+    setEditFromList(fromList);
     setForm(course
       ? {
         code: course.code,
@@ -156,8 +162,32 @@ export default function CoursesPage({ onSessionExpired }) {
     );
   }
 
-  async function handleSubmit(event) {
+  const [confirmDialog, askConfirm] = useConfirm();
+
+  // Credit hours set how many weekly sessions every offering of the course must have.
+  function requestSave(event) {
     event.preventDefault();
+    const before = editingCourse ? Number(editingCourse.creditHours) : null;
+    const after = Number(form.creditHours);
+    if (!editingCourse || before === after || !Number.isFinite(after)) { void handleSubmit(); return; }
+    askConfirm({
+      tone: 'caution', icon: PencilLine, eyebrow: 'Change credit hours',
+      title: `Change ${editingCourse.code} from ${before} to ${after} credit hours?`,
+      details: [
+        ['Course', `${editingCourse.code} – ${editingCourse.name}`],
+        ['Credit hours', <Change from={before} to={after} />],
+        ['Weekly sessions per offering', <Change from={before / 2} to={after / 2} />],
+      ],
+      effects: [
+        ['lost', `Until each existing offering is edited to total ${after / 2} weekly sessions, saving it fails — including publishing it and assigning students to its groups.`],
+        ['note', 'New offerings must use the new total.'],
+      ],
+      confirmLabel: 'Change credit hours',
+    }, () => handleSubmit());
+  }
+
+  async function handleSubmit(event) {
+    event?.preventDefault();
     setFormError('');
     setFieldErrors({});
     setIsSaving(true);
@@ -178,7 +208,7 @@ export default function CoursesPage({ onSessionExpired }) {
       const message = `${result.course.code} – ${result.course.name} was ${editingCourse ? 'updated' : 'created'}.`;
       setIsCreating(false);
       await loadCourses();
-      if (editingCourse) await openDetails(editingCourse._id);
+      if (editingCourse && !editFromList) await openDetails(editingCourse._id);
       setNotice(message);
     } catch {
       setFormError('The server is unavailable. Please try again shortly.');
@@ -186,6 +216,21 @@ export default function CoursesPage({ onSessionExpired }) {
       setIsSaving(false);
     }
   }
+
+  const deleteDialog = deleteTarget && (
+    <ConfirmDialog icon={Trash2} eyebrow="Delete course" irreversible
+      title={`Delete ${deleteTarget.code}?`}
+      details={[['Course', `${deleteTarget.code} – ${deleteTarget.name}`], ['Credit hours', deleteTarget.creditHours]]}
+      effects={[
+        ['lost', 'Every offering of this course, in every term, with all its groups.'],
+        ['lost', 'Its place in standard schedule templates, students’ schedules and drafts.'],
+        ['lost', 'Its listing as a prerequisite of other courses.'],
+        ['kept', 'Students’ academic history and grades for it.'],
+      ]}
+      cancelLabel="Keep course" confirmLabel="Delete course"
+      onDismiss={() => setDeleteTarget(null)}
+      onConfirm={() => { const target = deleteTarget; setDeleteTarget(null); void deleteCourse(target); }} />
+  );
 
   if (isImporting) {
     return (
@@ -222,14 +267,10 @@ export default function CoursesPage({ onSessionExpired }) {
                 Edit course
               </Button>
               <Button variant="danger-outline" disabled={isDeleting}
-                onClick={() => { setDeleteError(''); setIsConfirmingDelete(true); }}>
+                onClick={() => { setDeleteError(''); setDeleteTarget(course); }}>
                 {isDeleting ? 'Deleting…' : 'Delete course'}
               </Button>
-              {isConfirmingDelete && <DecisionDialog title={`Delete ${course.code}?`}
-                description="This permanently removes the course from student schedules and offerings. Historical academic records will be kept."
-                cancelLabel="Keep course" confirmLabel="Delete course"
-                onDismiss={() => setIsConfirmingDelete(false)}
-                onConfirm={() => { setIsConfirmingDelete(false); void deleteCourse(); }} />}
+              {deleteDialog}
             </div>
             <dl className="detail-grid">
               <div><dt>Course code</dt><dd>{course.code}</dd></div>
@@ -293,10 +334,11 @@ export default function CoursesPage({ onSessionExpired }) {
         <div className="admin-panel-heading">
           <h2>{editingCourse ? `Edit ${editingCourse.code}` : 'New course'}</h2>
           <Button variant="quiet" type="button" onClick={() => setIsCreating(false)}>
-            {editingCourse ? 'Cancel and go back to course details' : 'Cancel and go back to courses'}
+            {editingCourse && !editFromList ? 'Cancel and go back to course details' : 'Cancel and go back to courses'}
           </Button>
         </div>
-        <form className="admin-form" onSubmit={handleSubmit} noValidate>
+        <form className="admin-form" onSubmit={requestSave} noValidate>
+          {confirmDialog}
           {formError && <p className="form-error" role="alert">{formError}</p>}
           <div className="admin-form-grid">
             <div className="admin-field">
@@ -426,6 +468,8 @@ export default function CoursesPage({ onSessionExpired }) {
         </div>
       </div>
       {notice && <p className="admin-notice" role="status">{notice}</p>}
+      {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
+      {deleteDialog}
       {loadError && (
         <p className="form-error" role="alert">
           {loadError} <Button type="button" onClick={loadCourses}>Try again</Button>
@@ -446,11 +490,10 @@ export default function CoursesPage({ onSessionExpired }) {
                 <th>Name</th>
                 <th>Type</th>
                 <th>Faculty</th>
-                <th>Programmes</th>
                 <th>Semester</th>
                 <th>Seasons</th>
                 <th>Credits</th>
-                <th>Prerequisites</th>
+                <th scope="col" className="row-actions"><span className="visually-hidden">Actions</span></th>
               </tr>
             </thead>
             <tbody>
@@ -469,11 +512,17 @@ export default function CoursesPage({ onSessionExpired }) {
                   <td>{course.name}</td>
                   <td>{typeLabel(course.type)}</td>
                   <td>{course.faculty}</td>
-                  <td>{(course.majors?.length ? course.majors : [course.faculty]).join(', ')}</td>
                   <td>{course.recommendedSemester}</td>
                   <td>{course.offeringSeasons.join(', ')}</td>
                   <td>{course.creditHours}</td>
-                  <td>{course.prerequisites.length ? course.prerequisites.join(', ') : '—'}</td>
+                  <td className="row-actions">
+                    <div className="table-actions">
+                      <IconButton kind="edit" label={`Edit ${course.code}`} onClick={() => openForm(course, true)} />
+                      <IconButton kind="delete" label={`Delete ${course.code}`} disabled={isDeleting}
+                        busy={isDeleting && deleteTarget?._id === course._id}
+                        onClick={() => { setDeleteError(''); setDeleteTarget(course); }} />
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

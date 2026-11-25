@@ -7,6 +7,8 @@ import StandardScheduleTemplate from '../models/StandardScheduleTemplate.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { buildProcessedSchedule, normalizeCourses, validateTemplateCourses } from '../services/standardScheduleService.js';
 import { notifyScheduleProcessed } from '../services/studentNotificationService.js';
+import { STUDENT_MAJORS } from '../utils/majors.js';
+import { studyGroupCount, studyGroupProblem } from '../utils/studyGroups.js';
 
 const router = Router();
 
@@ -27,6 +29,22 @@ async function changeAssignedCounts(template, delta) {
 }
 
 router.use(requireAuth, requireRole(...STAFF_ROLES));
+
+// Requirements 28-29: a template belongs to one of the term's study groups, and every course it
+// registers must be an offering open to that major and semester.
+async function templateProblem(termDoc, { major, semester, studyGroup, courses }) {
+  if (!STUDENT_MAJORS.includes(major)) return `Major must be one of: ${STUDENT_MAJORS.join(', ')}.`;
+  const semesterNumber = Number(semester);
+  if (!Number.isInteger(semesterNumber) || semesterNumber < 1 || semesterNumber > 10) return 'Semester must be from 1 to 10.';
+  const groupProblem = studyGroupProblem(termDoc, major, semesterNumber, studyGroup);
+  if (groupProblem) return groupProblem;
+  const ids = (courses ?? []).map((item) => item.courseOffering?._id ?? item.courseOffering).filter(Boolean);
+  const offerings = await CourseOffering.find({ _id: { $in: ids } }).populate('course', 'code').lean();
+  const closed = offerings.find((offering) => !offering.eligibleMajors?.includes(major)
+    || !offering.eligibleSemesters?.includes(semesterNumber));
+  if (closed) return `${closed.course?.code ?? 'A selected course'} isn't open to ${major} semester ${semesterNumber}; check its offering's eligible majors and semesters.`;
+  return null;
+}
 
 router.get('/templates', async (req, res) => {
   try {
@@ -54,6 +72,8 @@ router.post('/templates', async (req, res) => {
     const { term, major, semester, studyGroup, courses = [], isPublished = false } = req.body;
     const termDoc = await Term.findById(term);
     if (!termDoc) return res.status(400).json({ error: 'Selected academic term does not exist.' });
+    const problem = await templateProblem(termDoc, { major: String(major ?? '').trim(), semester, studyGroup: String(studyGroup ?? '').trim(), courses });
+    if (problem) return res.status(400).json({ error: problem });
 
     const resolved = await validateTemplateCourses(courses, term);
     const template = await StandardScheduleTemplate.create({
@@ -80,6 +100,15 @@ router.put('/templates/:id', async (req, res) => {
     if (!template) return res.status(404).json({ error: 'Schedule template not found.' });
 
     const term = req.body.term || template.term;
+    const termDoc = await Term.findById(term);
+    if (!termDoc) return res.status(400).json({ error: 'Selected academic term does not exist.' });
+    const problem = await templateProblem(termDoc, {
+      major: req.body.major !== undefined ? String(req.body.major).trim() : template.major,
+      semester: req.body.semester ?? template.semester,
+      studyGroup: req.body.studyGroup !== undefined ? String(req.body.studyGroup).trim() : template.studyGroup,
+      courses: req.body.courses ?? template.courses,
+    });
+    if (problem) return res.status(400).json({ error: problem });
     const resolved = await validateTemplateCourses(req.body.courses ?? template.courses, term);
 
     template.term = term;
@@ -153,8 +182,8 @@ router.patch('/students/:studentId/standard-group', async (req, res) => {
     if (!student) return res.status(404).json({ error: 'Normal student not found.' });
 
     const studyGroup = String(req.body.studyGroup || '').trim();
-    if (!['1', '2', '3'].includes(studyGroup)) {
-      return res.status(400).json({ error: 'Select a standard schedule group from 1 to 3.' });
+    if (!/^[1-9]d*$/.test(studyGroup)) {
+      return res.status(400).json({ error: 'Select a standard schedule group.' });
     }
 
     const major = student.studentProfile?.major;
@@ -174,6 +203,9 @@ router.patch('/students/:studentId/standard-group', async (req, res) => {
       new Date(right.term?.termStart || 0) - new Date(left.term?.termStart || 0),
     )[0];
     if (!template) return res.status(400).json({ error: 'A published standard schedule template for this student group does not exist.' });
+    if (Number(studyGroup) > studyGroupCount(template.term, major, semesterNumber)) {
+      return res.status(400).json({ error: studyGroupProblem(template.term, major, semesterNumber, studyGroup) });
+    }
 
     const oldId = student.studentProfile?.standardScheduleGroup;
     const resolved = await validateTemplateCourses(template.courses, template.term._id);

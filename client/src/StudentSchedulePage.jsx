@@ -1,4 +1,6 @@
 import Button from './components/Button.jsx';
+import { useConfirm } from './components/ConfirmDialog.jsx';
+import { ClipboardCheck } from 'lucide-react';
 
 import useNavigationState from './hooks/useNavigationState.js';
 import Dropdown from './components/Dropdown.jsx';
@@ -80,6 +82,8 @@ export default function StudentSchedulePage({
       draftEditorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, [editing, data]);
+
+  const [confirmDialog, askConfirm] = useConfirm();
 
   async function saveAction(
     path,
@@ -199,6 +203,7 @@ export default function StudentSchedulePage({
       className="student-schedule-page"
       aria-labelledby="schedule-title"
     >
+      {confirmDialog}
       <div className="page-heading-row no-print">
         <div>
           <h1 id="schedule-title">{statusLabel}</h1>
@@ -374,9 +379,20 @@ export default function StudentSchedulePage({
                 disabled={
                   saving || !data.review.complete
                 }
-                onClick={() =>
-                  saveAction('process', 'POST', {})
-                }
+                onClick={() => askConfirm({
+                  tone: 'confirm', icon: ClipboardCheck, eyebrow: 'Process schedule',
+                  title: `Process ${data.student.fullName}'s schedule?`,
+                  details: [
+                    ['Student', `${data.student.fullName}${data.student.studentId ? ` · ${data.student.studentId}` : ''}`],
+                    ['Term', schedule.term?.name ?? '—'],
+                    ['Courses', `${schedule.courses.length} (${totalCredits} credit hours)`],
+                  ],
+                  effects: [
+                    ['note', 'It becomes the student’s processed schedule and they are notified.'],
+                    ['kept', 'You can reopen it later, with a reason, if it needs changes.'],
+                  ],
+                  confirmLabel: 'Process schedule',
+                }, () => saveAction('process', 'POST', {}))}
               >
                 Process schedule
               </Button>

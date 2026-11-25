@@ -39,6 +39,7 @@ import { buildAcademicHistory } from '../services/academicHistoryService.js';
 import { evaluatePlanAssignments } from '../validation/graduationPlanValidation.js';
 import { postWalletTransaction } from '../services/walletService.js';
 import { deriveBlockingStep } from '../utils/workflowStatus.js';
+import { studyGroupsCoveringTemplates } from '../utils/studyGroups.js';
 import { snapshotGroup } from '../services/scheduleMeetings.js';
 import { ACTIVITY_HISTORY_SOURCE } from '../services/activityHistorySources.js';
 import { P6_COLLECTIONS } from '../services/financialRecordSources.js';
@@ -89,6 +90,7 @@ async function main() {
   await seedMemberships(now);
   const offerings = await seedOfferings(db, terms, courses, now);
   const templates = await seedTemplates(terms, offerings, now);
+  await syncStudyGroups(db);
   await clearStudentData(db);
   await writeHistories(histories, now);
   const state = { now, terms, courses, offerings, templates, histories, processed: new Map(), drafts: new Map(), expected: new Map() };
@@ -314,6 +316,16 @@ async function seedOfferings(db, terms, courses, now) {
   }
   log(`Winter 2026: ${offerings.length} offerings timetabled (${stale.length} stale removed), ${offerings.filter((item) => !item.isPublished).length} unpublished.`);
   return { list: offerings, byCode: new Map(offerings.map((offering) => [offering.courseCode, offering])), cohorts };
+}
+
+// Every term's study groups cover the groups its templates use (requirements 28-30).
+async function syncStudyGroups(db) {
+  const templates = await db.collection('standard_schedule_templates').find().project({ term: 1, major: 1, semester: 1, studyGroup: 1 }).toArray();
+  for (const term of await db.collection('terms').find().toArray()) {
+    const studyGroups = studyGroupsCoveringTemplates(term.studyGroups ?? [], templates.filter((item) => String(item.term) === String(term._id)));
+    await db.collection('terms').updateOne({ _id: term._id }, { $set: { studyGroups } });
+  }
+  log('Study groups set on every term, covering their standard schedule templates.');
 }
 
 async function seedTemplates(terms, offerings, now) {

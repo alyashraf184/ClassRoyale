@@ -3,6 +3,7 @@ import useNavigationState from '../hooks/useNavigationState.js';
 import { useEffect, useRef, useState } from 'react';
 import TranscriptView from './TranscriptView.jsx';
 import LoadingState from '../components/LoadingState.jsx';
+import MajorBadge from '../components/MajorBadge.jsx';
 import '../advising/advising.css';
 import './academic.css';
 
@@ -75,7 +76,7 @@ export default function AcademicHistoryView({ endpoint, onBack, backLabel, onSes
             <dt>Advisor</dt>
             <dd>{advisor ? <>{advisor.fullName}<br /><a className="profile-advisor-email" href={`mailto:${advisor.email}`}>{advisor.email}</a></> : 'No advisor assigned yet'}</dd>
           </div>
-          <div><dt>Major</dt><dd>{student.major || 'Not provided'}</dd></div>
+          <div><dt>Major</dt><dd><MajorBadge major={student.major} /></dd></div>
           <div><dt>GPA</dt><dd>{history.summary.gpa == null ? 'Not available' : history.summary.gpa.toFixed(2)}</dd></div>
           <div><dt>Completed hours</dt><dd>{history.summary.completedHours}</dd></div>
           <div><dt>Current semester</dt><dd>{student.currentSemester || 'Not provided'}</dd></div>

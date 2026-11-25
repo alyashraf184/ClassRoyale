@@ -1,5 +1,6 @@
 import Dropdown from '../components/Dropdown.jsx';
-import DecisionDialog from '../components/DecisionDialog.jsx';
+import ConfirmDialog, { useConfirm } from '../components/ConfirmDialog.jsx';
+import { Send, Trash2 } from 'lucide-react';
 import Button from '../components/Button.jsx';
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
@@ -128,6 +129,12 @@ export default function GraduationPlanPanel({ studentId, onBack, onSessionExpire
     }
   }
 
+  const [confirmDialog, askConfirm] = useConfirm();
+  // The assignments as last saved, to spot and discard unsaved changes.
+  const savedSlotByCode = Object.fromEntries((data?.plan?.assignments ?? []).map((course) => [course.courseCode, course.termSlot]));
+  const sortedEntries = (value) => JSON.stringify(Object.entries(value).filter(([, slot]) => slot).sort());
+  const hasUnsavedAssignments = sortedEntries(slotByCode) !== sortedEntries(savedSlotByCode);
+
   async function submitPlan() {
     setSubmitting(true);
     setSubmitError('');
@@ -251,11 +258,28 @@ export default function GraduationPlanPanel({ studentId, onBack, onSessionExpire
               <Button variant="primary" type="submit" disabled={saving}>
                 {saving ? 'Saving…' : data.plan ? 'Save changes' : 'Create draft'}
               </Button>
+              {hasUnsavedAssignments && (
+                <Button variant="quiet" type="button" disabled={saving} onClick={() => setSlotByCode(savedSlotByCode)}>
+                  Discard changes
+                </Button>
+              )}
               {data.plan && data.plan.status === 'draft' && (
                 <Button
                   type="button"
                   disabled={submitting || !data.canSubmit}
-                  onClick={submitPlan}
+                  onClick={() => askConfirm({
+                    tone: 'confirm', icon: Send, eyebrow: 'Submit graduation plan', irreversible: true,
+                    title: 'Submit this graduation plan to the Coordinator?',
+                    details: [
+                      ['Courses assigned', data.plan.assignments?.length ?? Object.keys(slotByCode).length],
+                      ['Status', 'Draft → Submitted'],
+                    ],
+                    effects: [
+                      ['lost', 'You can’t edit or delete the plan while it awaits the Coordinator’s decision.'],
+                      ['note', 'The Coordinator accepts or rejects it with a response note.'],
+                    ],
+                    confirmLabel: 'Submit plan',
+                  }, () => submitPlan())}
                 >
                   {submitting ? 'Submitting…' : 'Submit plan'}
                 </Button>
@@ -271,8 +295,13 @@ export default function GraduationPlanPanel({ studentId, onBack, onSessionExpire
             </p>
           )}
         </form>
-        {data.plan && isConfirmingDelete && <DecisionDialog title="Delete graduation plan draft?"
-          description="This permanently removes the draft and its course assignments."
+        {confirmDialog}
+        {data.plan && isConfirmingDelete && <ConfirmDialog icon={Trash2} eyebrow="Delete draft" irreversible
+          title="Delete this graduation plan draft?"
+          effects={[
+            ['lost', 'The draft and every course-to-term assignment in it.'],
+            ['kept', 'Submitted plans and their decisions are not affected.'],
+          ]}
           cancelLabel="Keep draft" confirmLabel="Delete draft"
           onDismiss={() => setIsConfirmingDelete(false)}
           onConfirm={() => { setIsConfirmingDelete(false); void deleteDraft(); }} />}

@@ -1,5 +1,8 @@
 import useNavigationState from '../hooks/useNavigationState.js';
+import { Change, useConfirm } from '../components/ConfirmDialog.jsx';
+import { CalendarClock, Copy } from 'lucide-react';
 import Button from '../components/Button.jsx';
+import IconButton from '../components/IconButton.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
 import LoadingState from '../components/LoadingState.jsx';
@@ -14,6 +17,16 @@ const DATE_FIELDS = [
   ['swapDeadline', 'Whole-schedule swap deadline'],
 ];
 
+const MAJORS = ['CSEN', 'DMET'];
+const SEMESTERS = Array.from({ length: 10 }, (_, index) => index + 1);
+// Form state is { CSEN: { 1: '3', … }, DMET: { … } }; blank means the semester has no groups.
+const studyGroupForm = (studyGroups = []) => Object.fromEntries(MAJORS.map((major) => [major,
+  Object.fromEntries(SEMESTERS.map((semester) => [semester,
+    String(studyGroups.find((entry) => entry.major === major && entry.semester === semester)?.count ?? '')]))]));
+const studyGroupPayload = (form) => MAJORS.flatMap((major) => SEMESTERS.map((semester) => ({
+  major, semester, count: form[major][semester] === '' ? 0 : Number(form[major][semester]),
+})));
+
 const emptyForm = {
   season: 'Winter',
   year: String(new Date().getFullYear()),
@@ -23,13 +36,14 @@ const emptyForm = {
   teachingEnd: '',
   advisingDeadline: '',
   swapDeadline: '',
+  studyGroups: studyGroupForm(),
 };
 
 function formatDay(value) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value));
 }
 
-export default function TermsPage({ onSessionExpired }) {
+export default function TermsPage({ onSessionExpired, onNavigate }) {
   const [terms, setTerms] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -66,6 +80,7 @@ export default function TermsPage({ onSessionExpired }) {
         season: term.season,
         year: String(term.year),
         ...Object.fromEntries(DATE_FIELDS.map(([field]) => [field, term[field].slice(0, 10)])),
+        studyGroups: studyGroupForm(term.studyGroups),
       }
       : emptyForm);
     setFieldErrors({});
@@ -79,8 +94,29 @@ export default function TermsPage({ onSessionExpired }) {
     setFieldErrors((current) => ({ ...current, [field]: undefined }));
   }
 
-  async function handleSubmit(event) {
+  const [confirmDialog, askConfirm] = useConfirm();
+
+  // Deadlines apply immediately, so changed dates are shown before saving.
+  function requestSave(event) {
     event.preventDefault();
+    const changed = editingTerm
+      ? DATE_FIELDS.filter(([field]) => form[field] && editingTerm[field]?.slice(0, 10) !== form[field])
+      : [];
+    if (!changed.length) { void handleSubmit(); return; }
+    askConfirm({
+      tone: 'caution', icon: CalendarClock, eyebrow: 'Change term dates',
+      title: `Change ${changed.length} date${changed.length === 1 ? '' : 's'} for ${editingTerm.name}?`,
+      details: changed.map(([field, label]) => [label, <Change from={formatDay(editingTerm[field])} to={formatDay(form[field])} />]),
+      effects: [
+        ['note', 'The new dates apply immediately: actions past a deadline are blocked, and moving a deadline later reopens them.'],
+        ['note', 'Students and staff see the new deadlines straight away.'],
+      ],
+      confirmLabel: 'Save dates',
+    }, () => handleSubmit());
+  }
+
+  async function handleSubmit(event) {
+    event?.preventDefault();
     setFormError('');
     setFieldErrors({});
     setIsSaving(true);
@@ -89,7 +125,7 @@ export default function TermsPage({ onSessionExpired }) {
         method: editingTerm ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, studyGroups: studyGroupPayload(form.studyGroups) }),
       });
       if (response.status === 401) return onSessionExpired();
       const result = await response.json();
@@ -117,7 +153,8 @@ export default function TermsPage({ onSessionExpired }) {
             Cancel and go back to terms
           </Button>
         </div>
-        <form className="admin-form" onSubmit={handleSubmit} noValidate>
+        <form className="admin-form" onSubmit={requestSave} noValidate>
+          {confirmDialog}
           {formError && <p className="form-error" role="alert">{formError}</p>}
           <div className="admin-form-grid">
             <div className="admin-field">
@@ -152,6 +189,39 @@ export default function TermsPage({ onSessionExpired }) {
               </div>
             ))}
           </div>
+          <fieldset className="term-study-groups">
+            <legend>Study groups</legend>
+            <p>How many study groups (cohorts of normal students) each major's semester has this term. Coordinators can only create standard schedule templates and assign students within these groups. Leave a semester blank if it has none.</p>
+            <div className="admin-table-wrap">
+              <table className="admin-table term-study-group-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Major</th>
+                    {SEMESTERS.map((semester) => <th scope="col" key={semester}>Sem {semester}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {MAJORS.map((major) => (
+                    <tr key={major}>
+                      <th scope="row">{major}</th>
+                      {SEMESTERS.map((semester) => (
+                        <td key={semester}>
+                          <input type="number" min="0" max="20" step="1" inputMode="numeric"
+                            aria-label={`${major} semester ${semester} study groups`}
+                            value={form.studyGroups[major][semester]}
+                            onChange={(e) => setField('studyGroups', {
+                              ...form.studyGroups,
+                              [major]: { ...form.studyGroups[major], [semester]: e.target.value },
+                            })} />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {fieldErrors.studyGroups && <p className="field-error">{fieldErrors.studyGroups}</p>}
+          </fieldset>
           <div className="admin-form-actions">
             <Button variant="primary" type="submit" disabled={isSaving}>
               {isSaving
@@ -181,12 +251,12 @@ export default function TermsPage({ onSessionExpired }) {
         <LoadingState label="Loading terms" />
       ) : terms.length ? (
         <div className="admin-table-wrap">
-          <table className="admin-table">
+          <table className="admin-table terms-table">
             <thead>
               <tr>
                 <th>Term</th>
                 {DATE_FIELDS.map(([field, label]) => <th key={field}>{label}</th>)}
-                <th><span className="visually-hidden">Actions</span></th>
+                <th scope="col" className="row-actions"><span className="visually-hidden">Actions</span></th>
               </tr>
             </thead>
             <tbody>
@@ -194,11 +264,17 @@ export default function TermsPage({ onSessionExpired }) {
                 <tr key={term._id}>
                   <th scope="row">{term.name}</th>
                   {DATE_FIELDS.map(([field]) => <td key={field}>{formatDay(term[field])}</td>)}
-                  <td>
-                    <Button compact type="button" onClick={() => openForm(term)}
-                      aria-label={`Edit ${term.name}`}>
-                      Edit
-                    </Button>
+                  <td className="row-actions">
+                    <div className="table-actions term-actions">
+                      <IconButton kind="edit" label={`Edit ${term.name}`} onClick={() => openForm(term)} />
+                      {/* Requirement 24: fill a new term by copying an earlier term's offerings. */}
+                      {onNavigate && (
+                        <Button compact type="button" onClick={() => onNavigate(`course-offerings/copy-into/${term._id}`)}
+                          aria-label={`Copy offerings into ${term.name}`}>
+                          <Copy size={14} aria-hidden="true" /> Copy offerings
+                        </Button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}

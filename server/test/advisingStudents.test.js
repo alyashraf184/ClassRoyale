@@ -303,6 +303,9 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
       assert.equal(result.body.students.find((student) => student.id === String(unassigned._id)).assignedAdvisor, null);
       assert.equal(result.body.students.find((student) => student.id === String(incomplete._id)).workflowStatus, 'Not Started');
       assert.equal(result.body.students.find((student) => student.id === String(inactiveStudent._id)).assignedAdvisor.fullName, removed.fullName);
+      // Account status is reported per student, so the directory can tell active from inactive.
+      assert.equal(result.body.students.find((student) => student.id === String(inactiveStudent._id)).isActive, false);
+      assert.equal(result.body.students.find((student) => student.id === String(own._id)).isActive, true);
     });
     await t.test('shows required stored workflow fields and current advisor identity without private data', async () => {
       const row = (await list()).body.students.find((student) => student.id === String(own._id));
@@ -311,7 +314,7 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
       assert.equal(row.blockingStep, 'Awaiting confirmation');
       assert.equal(row.lastUpdated, (await User.findById(own._id)).updatedAt.toISOString());
       assert.deepEqual(row.assignedAdvisor, { id: String(first._id), fullName: first.fullName, email: first.email });
-      assert.deepEqual(Object.keys(row).sort(), ['id', 'fullName', 'email', 'studentId', 'studentType', 'major', 'currentSemester', 'academicStanding', 'assignedAdvisor', 'workflowStatus', 'blockingStep', 'lastUpdated'].sort());
+      assert.deepEqual(Object.keys(row).sort(), ['id', 'fullName', 'email', 'studentId', 'studentType', 'major', 'currentSemester', 'academicStanding', 'assignedAdvisor', 'isActive', 'workflowStatus', 'blockingStep', 'lastUpdated'].sort());
       assert.equal(row.passwordHash, undefined);
       assert.equal(row.studentProfile, undefined);
       assert.equal(row.advisorAssignmentHistory, undefined);

@@ -114,6 +114,8 @@ router.get('/', async (request, response) => {
         fullName: profile.assignedAdvisor.fullName,
         email: profile.assignedAdvisor.email,
       } : null,
+      // The directory shows account status and filters by it, so the list must report it.
+      isActive: student.isActive !== false,
       workflowStatus: workflowStates.get(String(student._id))?.status ?? null,
       blockingStep: workflowStates.get(String(student._id))?.blockingStep ?? null,
       lastUpdated: workflowStates.get(String(student._id))?.lastUpdated ?? student.updatedAt ?? null,

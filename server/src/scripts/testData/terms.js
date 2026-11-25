@@ -40,13 +40,23 @@ const NEXT = { season: 'Spring', year: 2027, termStart: '2027-04-24', termEnd: '
 
 export const SCHEDULING_TERM = 'Winter 2026';
 
+// Study groups per major and semester. Winter runs the odd semesters and Spring the even ones;
+// Summer has none until the administrator adds them. Saved on every term of that season.
+export const STUDY_GROUPS = {
+  Winter: { CSEN: { 1: 3, 3: 3, 5: 3, 7: 2, 9: 2 }, DMET: { 1: 2, 3: 2, 5: 2, 7: 2, 9: 1 } },
+  Spring: { CSEN: { 2: 3, 4: 3, 6: 3, 8: 2, 10: 2 }, DMET: { 2: 2, 4: 2, 6: 2, 8: 2, 10: 1 } },
+  Summer: { CSEN: {}, DMET: {} },
+};
+const studyGroupsFor = (season) => Object.entries(STUDY_GROUPS[season]).flatMap(([major, counts]) =>
+  Object.entries(counts).map(([semester, count]) => ({ major, semester: Number(semester), count })));
+
 export const TERMS = [
   ...PAST.map(([season, year]) => ({ season, year, ...standardDates(season, year) })),
   SCHEDULING,
   NEXT,
 ].map((term) => {
   const name = `${term.season} ${term.year}`;
-  return { ...term, name, _id: KNOWN_IDS[name] ? new mongoose.Types.ObjectId(KNOWN_IDS[name]) : oid(`term:${name}`) };
+  return { ...term, name, studyGroups: studyGroupsFor(term.season), _id: KNOWN_IDS[name] ? new mongoose.Types.ObjectId(KNOWN_IDS[name]) : oid(`term:${name}`) };
 });
 
 // Past terms in which a student in `semester` (in Winter 2026) took each earlier semester:

@@ -19,6 +19,20 @@ function hasValidEligibleMajors(majors) {
         && majors.every((major) => COURSE_FACULTIES.includes(major));
 }
 
+// A course can only be offered in a season its catalogue entry lists, once per term.
+async function offeringPlacementProblem(course, term, ignoreOfferingId = null) {
+    if (!course.offeringSeasons?.includes(term.season)) {
+        return { status: 400, error: `${course.code} is only offered in ${course.offeringSeasons.join(', ') || 'no season'}, so it can't be offered in ${term.name}.` };
+    }
+    const duplicate = await CourseOffering.exists({
+        course: course._id, term: term._id, ...(ignoreOfferingId ? { _id: { $ne: ignoreOfferingId } } : {}),
+    });
+    if (duplicate) {
+        return { status: 409, error: `${course.code} already has an offering in ${term.name}. Edit that offering instead.` };
+    }
+    return null;
+}
+
 // Helper function to calculate remaining capacity
 const addRemainingCapacity = (offering) => {
     const offeringObj = offering.toObject();
@@ -143,15 +157,19 @@ router.post('/duplicate', requireAuth, requireRole('administrator'), async (req,
                 return;
             }
             const [sourceOfferings, targetOfferings] = await Promise.all([
-                CourseOffering.find({ term: sourceTerm._id }).populate('course', 'code').session(session).lean(),
+                CourseOffering.find({ term: sourceTerm._id }).populate('course', 'code offeringSeasons').session(session).lean(),
                 CourseOffering.find({ term: targetTerm._id }).session(session).lean(),
             ]);
             const existingCourseIds = new Set(targetOfferings.map((offering) => String(offering.course)));
+            const outOfSeason = (offering) => Boolean(offering.course?.offeringSeasons)
+                && !offering.course.offeringSeasons.includes(targetTerm.season);
+            const skippable = (offering) => existingCourseIds.has(String(offering.course._id ?? offering.course)) || outOfSeason(offering);
             const skipped = sourceOfferings
-                .filter((offering) => existingCourseIds.has(String(offering.course._id ?? offering.course)))
+                .filter(skippable)
                 .map((offering) => offering.course.code || String(offering.course));
+            const skippedOutOfSeason = sourceOfferings.filter(outOfSeason).map((offering) => offering.course.code);
             const copied = sourceOfferings
-                .filter((offering) => !existingCourseIds.has(String(offering.course._id ?? offering.course)))
+                .filter((offering) => !skippable(offering))
                 .map((offering) => cloneOfferingData(offering, targetTerm._id));
             const comparisonOfferings = [...targetOfferings, ...copied];
             for (let index = 0; index < copied.length; index += 1) {
@@ -171,6 +189,7 @@ router.post('/duplicate', requireAuth, requireRole('administrator'), async (req,
                 body: {
                     created: populatedCreated.map(addRemainingCapacity),
                     skipped,
+                    skippedOutOfSeason,
                     sourceTerm: { season: sourceTerm.season, year: sourceTerm.year },
                     targetTerm: { season: targetTerm.season, year: targetTerm.year },
                 },
@@ -214,6 +233,8 @@ router.post('/', async (req, res) => {
         if (meetingError) return res.status(400).json({ error: meetingError });
         const semesterCheck = validateEligibleSemesters(eligibleSemesters);
         if (semesterCheck.error) return res.status(400).json({ error: semesterCheck.error });
+        const placement = await offeringPlacementProblem(courseExists, termExists);
+        if (placement) return res.status(placement.status).json({ error: placement.error });
 
         const newOffering = new CourseOffering({
             course, term, instructors: instructorCheck.instructors, eligibleMajors,
@@ -284,6 +305,9 @@ router.put('/:id', async (req, res) => {
         if (meetingError) return res.status(400).json({ error: meetingError });
         const semesterCheck = validateEligibleSemesters(eligibleSemesters);
         if (semesterCheck.error) return res.status(400).json({ error: semesterCheck.error });
+
+        const placement = await offeringPlacementProblem(courseExists, termExists, offering._id);
+        if (placement) return res.status(placement.status).json({ error: placement.error });
 
         const hasAssignedStudents = offering.groups.some(group => group.assignedCount > 0);
         if (hasAssignedStudents && (String(offering.course) !== String(course)

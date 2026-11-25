@@ -28,7 +28,7 @@ export function validateOfferingGroups(value) {
     if (!TIME_PATTERN.test(startTime) || !TIME_PATTERN.test(endTime) || startTime >= endTime) {
       return { error: `Enter valid start and end times for group ${groupNumber}; the end must be later than the start.`, groups: [] };
     }
-    if (!room || room.length > 100) return { error: `Enter a room for group ${groupNumber} (max 100 characters).`, groups: [] };
+    if (!room || room.length > 100) return { error: `Enter a location for group ${groupNumber} (max 100 characters).`, groups: [] };
     if (!Number.isInteger(maxCapacity) || maxCapacity < 1) {
       return { error: `Maximum capacity for group ${groupNumber} must be a positive whole number.`, groups: [] };
     }
@@ -52,6 +52,9 @@ export function validateGroupMeetingCounts(groups, offering) {
     const required = Number(offering[`${type.toLowerCase()}Slots`]);
     const typed = groups.filter((g) => g.type === type);
     if (required > 0 && !typed.length) return `Add a ${type.toLowerCase()} group for the required weekly sessions.`;
+    if (!required && typed.length) {
+      return `This offering has no weekly ${type.toLowerCase()} sessions, so remove its ${type.toLowerCase()} groups or allocate ${type.toLowerCase()} sessions.`;
+    }
     if (typed.some((g) => (g.meetings?.length ?? 1) !== required)) return `Each ${type.toLowerCase()} group needs exactly ${required} weekly meetings.`;
   }
   return null;

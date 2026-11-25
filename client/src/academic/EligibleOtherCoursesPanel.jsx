@@ -1,5 +1,6 @@
-import DecisionDialog from '../components/DecisionDialog.jsx';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import Button from '../components/Button.jsx';
+import IconButton from '../components/IconButton.jsx';
 
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
@@ -7,6 +8,7 @@ import './academic.css';
 import Dropdown from '../components/Dropdown.jsx';
 import DraftCreditSummary from './DraftCreditSummary.jsx';
 import LoadingState from '../components/LoadingState.jsx';
+import { semesterLabel } from '../utils/semester.js';
 
 export default function EligibleOtherCoursesPanel({
   studentId,
@@ -282,8 +284,13 @@ export default function EligibleOtherCoursesPanel({
       className="advising-students-page academic-history-page"
       aria-labelledby="eligible-other-courses-title"
     >
-      {removalTarget && <DecisionDialog title={`Remove ${removalTarget} from this draft?`}
-        description={`The course will be removed from the ${draft.schedule.term.name} draft schedule.`}
+      {removalTarget && <ConfirmDialog tone="caution" eyebrow="Remove from draft"
+        title={`Remove ${removalTarget} from this draft?`}
+        details={[['Course', removalTarget], ['Draft', draft.schedule.term.name]]}
+        effects={[
+          ['lost', 'The course and its assigned lecture, tutorial and lab groups leave the draft schedule.'],
+          ['kept', 'You can add it back while the draft is still open.'],
+        ]}
         confirmLabel="Remove course" cancelLabel="Keep course" onDismiss={() => setRemovalTarget(null)}
         onConfirm={() => { setRemovalTarget(null); void removeCourse(removalTarget); }} />}
       <div className="advising-directory-heading">
@@ -302,7 +309,7 @@ export default function EligibleOtherCoursesPanel({
                 student.studentId || 'Student ID not provided',
                 student.major || 'Major not provided',
                 student.currentSemester
-                  ? `Semester ${student.currentSemester}`
+                  ? semesterLabel(student.currentSemester)
                   : 'Semester not recorded',
               ].join(' · ')}
             </p>
@@ -352,10 +359,8 @@ export default function EligibleOtherCoursesPanel({
           <ul>{draft.schedule.courses.filter((course) => draft.review.removableCourseCodes.includes(course.courseCode)).map((course) => (
             <li key={course.courseCode}>
               {course.courseCode} · {course.courseName}{' '}
-              <Button type="button" variant="danger-outline" disabled={Boolean(busyCourse)}
-                aria-label={'Remove ' + course.courseCode + ' from draft'} onClick={() => setRemovalTarget(course.courseCode)}>
-                {busyCourse === course.courseCode ? 'Removing…' : 'Remove from draft'}
-              </Button>
+              <IconButton kind="delete" disabled={Boolean(busyCourse)} busy={busyCourse === course.courseCode}
+                label={'Remove ' + course.courseCode + ' from draft'} onClick={() => setRemovalTarget(course.courseCode)} />
             </li>
           ))}</ul>
         </section>
@@ -443,7 +448,7 @@ export default function EligibleOtherCoursesPanel({
                     <th scope="col">Credit hours</th>
                     <th scope="col">Recommended semester</th>
                     <th scope="col">Prerequisites</th>
-                    <th scope="col">Action</th>
+                    <th scope="col" className="row-actions"><span className="visually-hidden">Actions</span></th>
                   </tr>
                 </thead>
 
@@ -475,7 +480,7 @@ export default function EligibleOtherCoursesPanel({
                             : 'None'}
                         </td>
 
-                        <td>
+                        <td className="row-actions">
                           {alreadyAdded ? (
                             <span>In draft</span>
                           ) : (

@@ -1,4 +1,5 @@
-import DecisionDialog from '../components/DecisionDialog.jsx';
+import ConfirmDialog, { useConfirm } from '../components/ConfirmDialog.jsx';
+import { Send } from 'lucide-react';
 import Button from '../components/Button.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
@@ -15,6 +16,7 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [termName, setTermName] = useState('');
+  const [confirmDialog, askConfirm] = useConfirm();
 
   async function fetchRequests() {
     const response = await fetch('/api/extra-hours/staff/mine', { credentials: 'include' });
@@ -63,8 +65,32 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
     setSelectedCourses(prev => prev.includes(courseId) ? prev.filter(id => id !== courseId) : [...prev, courseId]);
   };
 
+  const requestSubmit = (e) => {
+    e.preventDefault();
+    if (!selectedStudent || !selectedTerm) { setError('Please select a student and a term.'); return; }
+    const student = students.find((item) => item.id === selectedStudent);
+    const chosen = courses.filter((course) => selectedCourses.includes(course._id));
+    const hours = chosen.reduce((sum, course) => sum + Number(course.creditHours || 0), 0);
+    askConfirm({
+      tone: 'confirm', icon: Send, eyebrow: 'Extra-hours request',
+      title: `Request extra hours for ${student?.fullName ?? 'this student'}?`,
+      details: [
+        ['Student', student ? `${student.fullName} (${student.studentId})` : '—'],
+        ['Term', termName || '—'],
+        ['Courses', chosen.length ? chosen.map((course) => course.code).join(', ') : 'None selected'],
+        ['Extra hours', hours],
+        ['Cost', 'EGP 800 per new course, EGP 1,000 per repeat (calculated on submission)'],
+      ],
+      effects: [
+        ['note', 'The Coordinator reviews it; the student is charged only if it is approved.'],
+        ['note', 'After approval, the student chooses how to pay.'],
+      ],
+      confirmLabel: 'Submit request',
+    }, () => handleSubmit());
+  };
+
   const handleSubmit = async (e) => {
-    e.preventDefault(); setMessage(''); setError(''); setLoading(true);
+    e?.preventDefault(); setMessage(''); setError(''); setLoading(true);
 
     if (!selectedStudent || !selectedTerm) {
       setError('Please select a student and a term.'); setLoading(false); return;
@@ -104,7 +130,18 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
 
   return (
     <section className="page-content">
-      {withdrawalTarget && <DecisionDialog title="Withdraw extra-hours request?" description={`The request for ${withdrawalTarget.student?.fullName || 'this student'} will be withdrawn.`} confirmLabel="Withdraw request" cancelLabel="Keep request" onDismiss={() => setWithdrawalTarget(null)} onConfirm={() => { setWithdrawalTarget(null); void handleWithdraw(withdrawalTarget._id); }} />}
+      {confirmDialog}
+      {withdrawalTarget && <ConfirmDialog tone="caution" eyebrow="Withdraw request" title="Withdraw this extra-hours request?"
+        details={[
+          ['Student', withdrawalTarget.student?.fullName || '—'],
+          ['Courses', `${withdrawalTarget.courses.length} (${withdrawalTarget.totalCreditHours} credit hours)`],
+          ['Cost', `EGP ${(withdrawalTarget.totalCostMinor / 100).toLocaleString()}`],
+        ]}
+        effects={[
+          ['lost', 'The request closes as Withdrawn and the Coordinator no longer reviews it.'],
+          ['note', 'Submit a new request if the student still needs extra hours.'],
+        ]}
+        confirmLabel="Withdraw request" cancelLabel="Keep request" onDismiss={() => setWithdrawalTarget(null)} onConfirm={() => { setWithdrawalTarget(null); void handleWithdraw(withdrawalTarget._id); }} />}
       
       <div className="page-heading">
         <h1>Request extra credit hours</h1>
@@ -114,7 +151,7 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
       {error && <p className="form-error" role="alert">{error}</p>}
       {message && <p className="form-success" role="status">{message}</p>}
 
-      <form onSubmit={handleSubmit} className="request-form">
+      <form onSubmit={requestSubmit} className="request-form">
         <div className="form-group">
           <label htmlFor="extra-hours-student">Advising student</label>
           <Dropdown id="extra-hours-student" value={selectedStudent} onChange={(e) => setSelectedStudent(e.target.value)} required>
@@ -148,7 +185,7 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
       <div className="page-heading"><h2>My extra-hours requests</h2></div>
       {requests.length === 0 ? <p>No requests found.</p> : (
         <div className="schedule-table-wrap"><table className="schedule-table">
-          <thead><tr><th>Student</th><th>Courses</th><th>Cost</th><th>Status</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Student</th><th>Courses</th><th>Cost</th><th>Status</th><th scope="col" className="row-actions"><span className="visually-hidden">Actions</span></th></tr></thead>
           <tbody>
             {requests.map(req => (
               <tr key={req._id}>
@@ -156,10 +193,10 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
                 <td>{req.courses.length} courses ({req.totalCreditHours} hrs)</td>
                 <td>{req.totalCostMinor / 100} EGP</td>
                 <td><strong>{req.status}</strong></td>
-                <td>
-                  {req.status === 'Pending' ? (
+                <td className="row-actions">
+                  {req.status === 'Pending' && (
                     <Button variant="danger-outline" compact onClick={() => setWithdrawalTarget(req)}>Withdraw</Button>
-                  ) : <span className="record-meta">No actions available</span>}
+                  )}
                 </td>
               </tr>
             ))}

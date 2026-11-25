@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeftRight, BookOpen, CalendarDays, ClipboardList, CreditCard, FileClock,
-  GraduationCap, History, Inbox, LayoutDashboard, Menu, Settings, Users, X,
+  ArrowLeftRight, BookOpen, CalendarDays, CalendarRange, ClipboardList, CreditCard, FileClock,
+  GraduationCap, History, Inbox, LayoutDashboard, LayoutGrid, Library, ListChecks, Menu, Receipt,
+  UserCog, Users, X,
 } from 'lucide-react';
 
 const overview = ['home', 'Overview', LayoutDashboard];
@@ -23,12 +24,17 @@ const workspaces = {
     ['Advising', [overview, ['advising-students', 'Student directory', Users], ['my-graduation-plans', 'Graduation plans', GraduationCap]]],
     ['Requests', [staffChanges, extraHours]],
   ],
+  // Coordinators: daily views on their own, the rest grouped into pages with tabs (StaffWorkspace).
   coordinator: [
-    ['Coordination', [overview, ['admin', 'Operations', Settings]]],
-    ['Requests', [staffChanges, extraHours, ['extra-hours-approvals', 'Extra-hours approvals', Inbox]]],
+    ['Coordination', [overview, ['workflow-dashboard', 'Pending work', ListChecks], ['students', 'Student directory', Users]]],
+    ['Decisions', [['requests', 'Requests', Inbox]]],
+    ['Setup', [['advising-setup', 'Advising setup', UserCog], ['records', 'Records', Receipt]]],
   ],
+  // Administrators: every page directly in the sidebar.
   administrator: [
-    ['Administration', [overview, ['admin', 'System management', Settings]]],
+    ['Administration', [overview, ['students', 'Student directory', Users]]],
+    ['Academic setup', [['terms', 'Academic terms', CalendarRange], ['courses', 'Course catalogue', Library], ['course-offerings', 'Course offerings', LayoutGrid]]],
+    ['Records', [['financial-records', 'Financial records', Receipt], ['activity-history', 'Activity history', History]]],
   ],
 };
 

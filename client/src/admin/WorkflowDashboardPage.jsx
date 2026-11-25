@@ -68,7 +68,7 @@ export default function WorkflowDashboardPage({ onSessionExpired }) {
     <section className="workflow-dashboard" aria-labelledby="workflow-dashboard-title">
       <div className="admin-panel-heading">
         <div>
-          <h2 id="workflow-dashboard-title">Workflow dashboard</h2>
+          <h2 id="workflow-dashboard-title">Pending work</h2>
         </div>
         <label className="workflow-dashboard-toggle">
           <input type="checkbox" checked={showCompleted} onChange={(event) => setShowCompleted(event.target.checked)} />

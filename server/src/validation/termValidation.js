@@ -1,4 +1,5 @@
 import { TERM_SEASONS } from '../models/Term.js';
+import { validateStudyGroups } from '../utils/studyGroups.js';
 
 export const TERM_DATE_FIELDS = [
   ['termStart', 'Term start'],
@@ -52,6 +53,11 @@ export function validateTermInput(body = {}) {
       }
     }
   }
+
+  // Optional: leaving study groups out of an update keeps the term's current ones.
+  const studyGroupCheck = validateStudyGroups(body.studyGroups);
+  if (studyGroupCheck.error) fieldErrors.studyGroups = studyGroupCheck.error;
+  else if (studyGroupCheck.studyGroups) value.studyGroups = studyGroupCheck.studyGroups;
 
   if (value.season && value.year) value.name = `${value.season} ${value.year}`;
 

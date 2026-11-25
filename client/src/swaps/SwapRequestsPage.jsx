@@ -1,4 +1,5 @@
-import DecisionDialog from '../components/DecisionDialog.jsx';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import { ArrowLeftRight } from 'lucide-react';
 import Button from '../components/Button.jsx';
 import useNavigationState from '../hooks/useNavigationState.js';
 import { useCallback, useEffect, useState } from 'react';
@@ -40,9 +41,14 @@ export default function SwapRequestsPage({ onBack, onSessionExpired }) {
   const preview = destinations?.destinations?.find((group) => String(group.id) === previewId);
 
   return <section className="student-schedule-page">
-    {swapTarget && <DecisionDialog title={`Move to Group ${swapTarget.currentGroup}?`}
-      description="Completing this swap changes the whole timetable for both students immediately."
-      variant="primary" confirmLabel="Complete swap" cancelLabel="Keep my schedule"
+    {swapTarget && <ConfirmDialog tone="confirm" icon={ArrowLeftRight} eyebrow="Complete swap" irreversible
+      title={`Move to Group ${swapTarget.currentGroup}?`}
+      details={[['Your new group', `Group ${swapTarget.currentGroup}`], ['Requested', dateText(swapTarget.submittedAt)]]}
+      effects={[
+        ['note', 'Your whole timetable and the other student’s change immediately.'],
+        ['kept', 'Your registered courses stay exactly the same.'],
+      ]}
+      confirmLabel="Complete swap" cancelLabel="Keep my schedule"
       onDismiss={() => setSwapTarget(null)} onConfirm={() => {
         setSwapTarget(null);
         void act(`/api/swap-requests/${swapTarget.id}/complete`, null, 'Swap completed. Your schedule has changed.');

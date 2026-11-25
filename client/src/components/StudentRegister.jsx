@@ -1,5 +1,8 @@
 import { ArrowUpRight } from 'lucide-react';
 import { displayBlockingStep, displayWorkflowStatus, statusTone } from '../utils/workflowDisplay.js';
+import { semesterLabel } from '../utils/semester.js';
+import MajorBadge from './MajorBadge.jsx';
+import AccountStatus from './AccountStatus.jsx';
 
 function formatLastUpdated(value) {
   if (!value) return '-';
@@ -16,7 +19,7 @@ export default function StudentRegister({ students, onOpen, openingStudentId }) 
     <ul className="directory-register" aria-label="Student directory" role="list">
       {students.map((student) => {
         const recordId = `student-record-${student.id}`;
-        const programme = [student.studentType, student.academicStanding, student.currentSemester && `Semester ${student.currentSemester}`].filter(Boolean).join(' · ');
+        const programme = [student.studentType, student.academicStanding, semesterLabel(student.currentSemester)].filter(Boolean).join(' · ');
         const isAdvisingStudent = student.studentType === 'Advising Student' || student.role === 'advising_student';
 
         return (
@@ -37,7 +40,7 @@ export default function StudentRegister({ students, onOpen, openingStudentId }) 
               <span className="student-record-fields" id={`${recordId}-details`}>
                 <span>
                   <span className="student-record-label">Programme</span>
-                  {student.major || 'Undeclared'}
+                  <MajorBadge major={student.major} fallback="Undeclared" />
                   {programme && <span className="student-directory-subtext">{programme}</span>}
                 </span>
                 <span>
@@ -53,7 +56,7 @@ export default function StudentRegister({ students, onOpen, openingStudentId }) 
                 </span>
                 <span>
                   <span className="student-record-label">Account</span>
-                  {student.isActive ? 'Active' : 'Inactive'}
+                  <AccountStatus active={student.isActive} />
                 </span>
               </span>
               <ArrowUpRight className="student-record-arrow" size={17} aria-hidden="true" />

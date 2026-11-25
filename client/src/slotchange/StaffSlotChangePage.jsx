@@ -4,6 +4,7 @@ import Button from '../components/Button.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import '../swaps/swaps.css';
 import { meetingsFor } from '../swaps/ScheduleGrid.jsx';
+import { semesterLabel } from '../utils/semester.js';
 
 // Requirements 43-47: Advisor and Coordinator view of slot-change requests.
 async function call(path, onSessionExpired) {
@@ -16,7 +17,7 @@ async function call(path, onSessionExpired) {
 const slotText = (slot) => (slot ? `Group ${slot.groupNumber}: ${meetingsFor(slot).map((m) => `${m.day} ${m.startTime}–${m.endTime}`).join(', ')}` : '—');
 const emptyFilters = { search: '', status: '', course: '', advisor: '', submittedFrom: '', submittedTo: '' };
 
-export default function StaffSlotChangePage({ onBack, onSessionExpired, role }) {
+export default function StaffSlotChangePage({ onBack, onSessionExpired, role, embedded = false }) {
   const [filters, setFilters] = useState(emptyFilters), [applied, setApplied] = useState(emptyFilters), [options, setOptions] = useState(null);
   const [data, setData] = useState(null), [page, setPage] = useState(1), [error, setError] = useState(''), [loading, setLoading] = useState(true);
   const [detail, setDetail] = useNavigationState(null), [compare, setCompare] = useState(null);
@@ -43,7 +44,8 @@ export default function StaffSlotChangePage({ onBack, onSessionExpired, role }) 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
 
   return <section className="student-schedule-page">
-    <div className="page-heading-row"><h1>Slot-change requests</h1><Button variant="quiet" type="button" onClick={onBack}>Back to overview</Button></div>
+    {/* Inside the coordinator's Requests tabs the page title and back link come from the workspace. */}
+    {!embedded && <div className="page-heading-row"><h1>Slot-change requests</h1><Button variant="quiet" type="button" onClick={onBack}>Back to overview</Button></div>}
     <p>{role === 'coordinator' ? 'All advising students.' : 'Your assigned advising students.'}</p>
     <form className="sc-filters" onSubmit={(event) => { event.preventDefault(); setPage(1); setApplied(filters); }}>
       <label>Search student name, ID or course <input value={filters.search} maxLength={200} onChange={set('search')} /></label>
@@ -64,7 +66,7 @@ export default function StaffSlotChangePage({ onBack, onSessionExpired, role }) 
 
     {detail && <article className="swap-card">
       <header><h2>{detail.request.student.fullName} — {detail.request.courseCode} {detail.request.componentType}</h2><Button type="button" onClick={() => { setDetail(null); setCompare(null); }}>Close</Button></header>
-      <p>Student ID {detail.request.student.studentId} · {detail.request.student.major} · Semester {detail.request.student.currentSemester} · Advisor: {detail.request.advisor?.fullName ?? 'Unassigned'}</p>
+      <p>Student ID {detail.request.student.studentId} · {detail.request.student.major} · {semesterLabel(detail.request.student.currentSemester)} · Advisor: {detail.request.advisor?.fullName ?? 'Unassigned'}</p>
       <p>Status: {detail.request.status} · Submitted {new Date(detail.request.submittedAt).toLocaleString()}</p>
       <p>Current slot: {slotText(detail.request.currentSlot)}</p>
       {detail.request.preferenceNote && <p>Student note: {detail.request.preferenceNote}</p>}

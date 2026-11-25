@@ -1,6 +1,8 @@
 :root {
   --font-ui: 'DM Sans', 'Segoe UI', Arial, sans-serif;
   --font-display: 'Baskervville', Georgia, 'Times New Roman', serif;
+  /* Baskervville's default old-style figures look lopsided in headings, so every rule that sets
+     --font-display also sets font-variant-numeric: lining-nums (after the `font` shorthand, which resets it). */
   --ink: #29242b;
   --muted: #655e68;
   --accent: #582f50;
@@ -75,7 +77,7 @@ body {
 .loading-state img { display: block; width: 72px; height: 72px; border-radius: var(--radius-card); }
 .page-loading-state::before {
   content: ''; width: 64px; height: 64px; border-radius: var(--radius-card);
-  background: url('/classroyale-loader.gif') center / cover no-repeat;
+  background: url('/classroyale-loader.png') center / cover no-repeat;
 }
 @media (prefers-reduced-motion: reduce) {
   .page-loading-state::before { background-image: url('/classroyale-loader-still.png'); }
@@ -158,7 +160,7 @@ body {
   cursor: pointer;
 }
 .notification-trigger:hover, .notification-menu[open] .notification-trigger { border-color: var(--line); background: rgba(255, 255, 255, 0.62); }
-.notification-trigger:focus-visible { outline: 3px solid rgba(88, 47, 80, 0.3); outline-offset: 2px; }
+.notification-trigger:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; }
 .notification-count {
   position: absolute;
   top: -3px;
@@ -228,7 +230,7 @@ body {
   cursor: pointer;
 }
 .account-menu summary::-webkit-details-marker { display: none; }
-.account-menu summary:focus-visible { outline: 3px solid rgba(88, 47, 80, 0.3); outline-offset: 4px; }
+.account-menu summary:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 4px; }
 .account-avatar {
   width: 34px;
   height: 34px;
@@ -342,7 +344,7 @@ body {
   column-gap: 32px;
   margin: 0;
 }
-.profile-grid > div { min-width: 0; padding: 15px 0 16px; border-bottom: 1px solid rgba(216, 211, 202, 0.8); }
+.profile-grid > div { min-width: 0; padding: 15px 0 16px; border-bottom: 1px solid var(--line); }
 .profile-grid dt { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
 .profile-grid dd { margin: 7px 0 0; color: var(--ink); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
 .profile-status, .profile-error { padding: 32px 0; color: var(--muted); font-size: 14px; }
@@ -384,33 +386,30 @@ body {
 .notification-item h3 { margin: 0; color: var(--ink); font: 700 14px/1.4 var(--font-ui); overflow-wrap: anywhere; }
 .notification-item time { flex: 0 0 auto; color: var(--muted); font-size: 10px; }
 .notification-item-copy p { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
-.notification-read-toggle { position: relative; flex: 0 0 auto; display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 11px; cursor: pointer; }
-.notification-read-toggle input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.notification-switch-track {
-  position: relative;
-  width: 36px;
-  height: 20px;
-  border: 1px solid var(--line-strong);
-  border-radius: 11px;
-  background: var(--line);
-  transition: background 140ms ease, border-color 140ms ease;
+/* Read state as one envelope: sealed while unread, opened once read. The flap and the pocket share
+   the body's top corners; closed, the flap lies on the pocket, and opening flips it up (scaleY
+   around the top edge), so every line stays joined at the corners. */
+.notification-read-mark {
+  flex: 0 0 auto; display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--accent); cursor: pointer;
+  transition: color 180ms ease, background-color 130ms ease;
 }
-.notification-switch-track::after {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(var(--shadow-tint), 0.22);
-  content: '';
-  transition: transform 140ms ease;
+.notification-read-mark[aria-pressed='true'] { color: var(--muted); }
+.notification-read-mark:hover:not(:disabled) { background: var(--surface-selected); }
+.notification-read-mark:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.notification-read-mark:disabled { opacity: 0.55; cursor: progress; }
+.notification-read-mark svg { width: 22px; height: 22px; overflow: visible; }
+.notification-read-mark .envelope-line {
+  fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
-.notification-read-toggle input:checked + .notification-switch-track { border-color: var(--accent); background: var(--accent); }
-.notification-read-toggle input:checked + .notification-switch-track::after { transform: translateX(16px); }
-.notification-read-toggle input:focus-visible + .notification-switch-track { outline: 3px solid rgba(88, 47, 80, 0.28); outline-offset: 2px; }
-.notification-read-toggle input:disabled + .notification-switch-track { opacity: 0.55; }
+.envelope-flap {
+  transform-box: view-box; transform-origin: 12px 9px;
+  transition: transform 260ms cubic-bezier(.3, .7, .3, 1);
+}
+.notification-read-mark[aria-pressed='true'] .envelope-flap { transform: scaleY(-1); }
+/* The sealed envelope's top edge; opened, the flap and pocket meet at the corners without it. */
+.envelope-top { transition: opacity 120ms ease 120ms; }
+.notification-read-mark[aria-pressed='true'] .envelope-top { opacity: 0; transition-delay: 0ms; }
 .notification-empty, .notification-error { margin: 0; padding: 22px 18px; color: var(--muted); font-size: 13px; line-height: 1.55; }
 .notification-error { color: #a5392c; }
 .notification-dropdown .notification-empty, .notification-dropdown .notification-error { padding: 18px; }
@@ -527,8 +526,6 @@ button.action.forgot-password:hover:enabled {
   .notification-dropdown { right: -54px; }
   .notification-item { gap: 14px; padding: 16px 12px; }
   .notification-item-heading { align-items: flex-start; flex-direction: column; gap: 4px; }
-  .notification-read-toggle { gap: 6px; }
-  .notification-read-toggle > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
   .profile-page-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
   .profile-page-heading h1 { font-size: 34px; }
   .profile-identity { grid-template-columns: 46px minmax(0, 1fr); gap: 13px; }
@@ -578,12 +575,6 @@ button.action.forgot-password:hover:enabled {
 .course-slot-list { margin-top:1rem; display:grid; gap:.6rem; }
 .course-slot-list div { display:flex; justify-content:space-between; gap:1rem; padding:.65rem; border-radius:10px; background:#f7f7f7; }
 .course-slot-list span { text-align:right; }
-.weekly-grid { display:grid; grid-template-columns:repeat(7,minmax(120px,1fr)); gap:.6rem; overflow:auto; }
-.weekly-day { min-height:180px; border:1px solid #ddd; border-radius:14px; padding:.65rem; background:#fff; }
-.weekly-day h3 { font-size:.85rem; margin:0 0 .6rem; }
-.weekly-slot { display:grid; gap:.15rem; padding:.65rem; border-radius:10px; margin-bottom:.5rem; background:#f5f5f5; font-size:.75rem; }
-.weekly-slot strong { font-size:.85rem; }
-.day-off { opacity:.55; font-size:.8rem; }
 .schedule-generated { opacity:.6; font-size:.8rem; margin-top:1.5rem; }
 .print-header { display:none; }
 @media (max-width: 800px) {
@@ -597,7 +588,7 @@ button.action.forgot-password:hover:enabled {
   .student-schedule-page { width:100%; margin:0; }
   .print-header { display:block; margin-bottom:1rem; }
   .schedule-summary { grid-template-columns:repeat(4,1fr); }
-  .course-detail-card, .weekly-day, .schedule-summary > div, .schedule-table-wrap { break-inside:avoid; }
+  .course-detail-card, .timetable tr, .schedule-summary > div, .schedule-table-wrap { break-inside:avoid; }
 }
 
 .course-picker { display:grid; gap:.4rem; font-weight:600; min-width:260px; }

@@ -93,6 +93,12 @@ export default function BachelorProjectPanel({ studentId, revision, onSessionExp
             disabled={saving || !hasChanges || (Boolean(season) && (!eligible || data.courseLimits.issues.length > 0))}>
             {saving ? 'Saving bachelor project…' : 'Save bachelor-project selection'}
           </Button>
+          {hasChanges && (
+            <Button variant="quiet" type="button" disabled={saving}
+              onClick={() => setSeason(data.draft.bachelorProject?.season ?? '')}>
+              Discard change
+            </Button>
+          )}
         </form>
       </>}
     </section>

@@ -1,6 +1,5 @@
 import Button from './components/Button.jsx';
 import StudentExtraHoursPaymentPanel from './advising/StudentExtraHoursPaymentPanel.jsx';
-import ExtraHoursApprovalsPage from './admin/ExtraHoursApprovalsPage.jsx';
 import useNavigationState, { animatePress, transitionNavigation } from './hooks/useNavigationState.js';
 import ExtraHoursRequestPanel from './advising/ExtraHoursRequestPanel.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -8,7 +7,7 @@ import { ArrowRight, Bell, Moon, Sun } from 'lucide-react';
 import MyGraduationPlansPage from './academic/MyGraduationPlansPage.jsx';
 import StudentGraduationPlanPage from './academic/StudentGraduationPlanPage.jsx';
 import StudentExitExamStatusPage from './academic/StudentExitExamStatusPage.jsx';
-import AdminArea from './admin/AdminArea.jsx';
+import StaffWorkspace, { canonicalPath, hasStaffWorkspace } from './admin/StaffWorkspace.jsx';
 import AdvisingStudentsPage from './advising/AdvisingStudentsPage.jsx';
 import StudentSchedulePage from './StudentSchedulePage.jsx';
 import SwapDestinationsPage from './SwapDestinationsPage.jsx';
@@ -21,11 +20,13 @@ import WalletPage from './wallet/WalletPage.jsx';
 import PasswordInput from './components/PasswordInput.jsx';
 import CalendarConnectionPanel from './CalendarConnectionPanel.jsx';
 import LoadingState from './components/LoadingState.jsx';
+import NotificationBadge from './components/NotificationBadge.jsx';
 import HomeOverview from './components/HomeOverview.jsx';
 import WorkspaceNav from './components/WorkspaceNav.jsx';
 import PlannerArtwork from './components/PlannerArtwork.jsx';
 import StudyBackground from './components/StudyBackground.jsx';
 import useLoadingReveal from './hooks/useLoadingReveal.js';
+import MajorBadge from './components/MajorBadge.jsx';
 
 const LOGIN_RETRY_LIMIT = 3;
 
@@ -40,8 +41,9 @@ function roleLabel(role) {
     .join(' ');
 }
 
-function signedInView(user) {
-  return ['administrator', 'coordinator'].includes(user.role) ? 'admin' : 'home';
+// Every role lands on its Overview after signing in; the overview links on to each role's tools.
+function signedInView() {
+  return 'home';
 }
 
 function notificationDate(value) {
@@ -75,27 +77,25 @@ function NotificationItem({
       </div>
 
       {showToggle && (
-        <label className="notification-read-toggle">
-          <span>{notification.isRead ? 'Read' : 'Unread'}</span>
-
-          <input
-            type="checkbox"
-            role="switch"
-            checked={notification.isRead}
-            disabled={updating}
-            aria-label={`${
-              notification.isRead ? 'Mark as unread' : 'Mark as read'
-            }: ${notification.title}`}
-            onChange={(event) =>
-              onToggleRead(notification._id, event.target.checked)
-            }
-          />
-
-          <span
-            className="notification-switch-track"
-            aria-hidden="true"
-          />
-        </label>
+        // One icon that changes shape: a sealed envelope while unread, opened once read.
+        <button
+          type="button"
+          className="notification-read-mark"
+          aria-pressed={notification.isRead}
+          disabled={updating}
+          title={notification.isRead ? 'Mark as unread' : 'Mark as read'}
+          aria-label={`${
+            notification.isRead ? 'Mark as unread' : 'Mark as read'
+          }: ${notification.title}`}
+          onClick={() => onToggleRead(notification._id, !notification.isRead)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path className="envelope-line envelope-body" d="M3 9v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9" />
+            <path className="envelope-line envelope-top" d="M3 9h18" />
+            <path className="envelope-line envelope-pocket" d="M3 9l9 6 9-6" />
+            <path className="envelope-line envelope-flap" d="M3 9l9 6 9-6" />
+          </svg>
+        </button>
       )}
     </article>
   );
@@ -138,16 +138,19 @@ export default function App() {
 
   const [currentView, changeView] = useState('home');
 
-  function setCurrentView(view) {
-    const hash = `#/${view}`;
+  // Paths are "view" or "view/tab" (staff pages with tabs); old addresses map to their new home.
+  function setCurrentView(path) {
+    const target = canonicalPath(user?.role, path);
+    const hash = `#/${target}`;
     if (window.location.hash !== hash) window.history.pushState(null, '', hash);
-    transitionNavigation(() => changeView(view));
+    transitionNavigation(() => changeView(target.split('/')[0]));
   }
 
   function enterSession(account, restore = false) {
-    const destination = (restore && window.location.hash.match(/^#\/([\w-]+)$/)?.[1]) || signedInView(account);
+    const restored = restore && window.location.hash.match(/^#\/([\w-]+(?:\/[\w-]+)?)$/)?.[1];
+    const destination = canonicalPath(account.role, restored || signedInView(account));
     window.history.replaceState(null, '', `#/${destination}`);
-    transitionNavigation(() => { setUser(account); changeView(destination); });
+    transitionNavigation(() => { setUser(account); changeView(destination.split('/')[0]); });
   }
 
   const clearSession = useCallback(() => {
@@ -186,9 +189,9 @@ export default function App() {
   useEffect(() => {
     if (!user) return;
     const fromHistory = () => {
-      const view = window.location.hash.slice(2) || signedInView(user);
+      const path = canonicalPath(user.role, window.location.hash.slice(2) || signedInView(user));
       setAuthView('login');
-      transitionNavigation(() => changeView(view));
+      transitionNavigation(() => changeView(path.split('/')[0]));
     };
     window.addEventListener('hashchange', fromHistory);
     return () => window.removeEventListener('hashchange', fromHistory);
@@ -742,16 +745,7 @@ export default function App() {
                   aria-hidden="true"
                 />
 
-                {unreadCount > 0 && (
-                  <span
-                    className="notification-count"
-                    aria-hidden="true"
-                  >
-                    {unreadCount > 99
-                      ? '99+'
-                      : unreadCount}
-                  </span>
-                )}
+                <NotificationBadge count={unreadCount} />
               </summary>
 
               <section
@@ -895,28 +889,21 @@ export default function App() {
       {calendarMessage && (
         <p className="profile-status" role="status">{calendarMessage}</p>
       )}
-      {currentView === 'admin' &&
-      ['administrator', 'coordinator'].includes(
-        user?.role
-      ) ? (
-        <AdminArea
-          userRole={user.role}
-          onExit={() => setCurrentView('home')}
+      {hasStaffWorkspace(user?.role, currentView) ? (
+        <StaffWorkspace
+          role={user.role}
+          view={currentView}
+          onNavigate={setCurrentView}
           onSessionExpired={clearSession}
         />
-      ) : currentView === 'advising-students' && user?.role === 'advisor' ? (
+      ) :currentView === 'advising-students' && user?.role === 'advisor' ? (
         <AdvisingStudentsPage userId={user.id} onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
       ) : currentView === 'request-extra-hours' && ['advisor', 'coordinator'].includes(user?.role) ? (
-        <ExtraHoursRequestPanel 
-          onBack={() => setCurrentView('home')} 
+        <ExtraHoursRequestPanel
+          onBack={() => setCurrentView(user.role === 'coordinator' ? 'requests/extra-hours' : 'home')}
           onSessionExpired={clearSession}
         />
-      ) : currentView === 'extra-hours-approvals' && user?.role === 'coordinator' ? (
-        <ExtraHoursApprovalsPage 
-          onBack={() => setCurrentView('admin')} 
-          onSessionExpired={clearSession}
-        />
-      ) : currentView === 'student-extra-hours' && user?.role === 'advising_student' ? ( // <-- ADDED
+      ) :currentView === 'student-extra-hours' && user?.role === 'advising_student' ? ( // <-- ADDED
         <StudentExtraHoursPaymentPanel 
           onBack={() => setCurrentView('home')} 
           onSessionExpired={clearSession}
@@ -941,8 +928,8 @@ export default function App() {
         <SwapRequestsPage onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
       ) : ['slot-changes', 'slot-change-requests'].includes(currentView) && user?.role === 'advising_student' ? (
         <StudentSlotChangePage onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
-      ) : currentView === 'staff-slot-changes' && ['advisor', 'coordinator'].includes(user?.role) ? (
-        <StaffSlotChangePage role={user.role} onBack={() => setCurrentView(user.role === 'coordinator' ? 'admin' : 'home')} onSessionExpired={clearSession} />
+      ) : currentView === 'staff-slot-changes' && user?.role === 'advisor' ? (
+        <StaffSlotChangePage role={user.role} onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
       ) : currentView === 'academic-history' && user?.role === 'advising_student' ? (
         <AcademicHistoryView
           endpoint="/api/academic-history/me"
@@ -1106,8 +1093,7 @@ export default function App() {
                     <div>
                       <dt>Major</dt>
                       <dd>
-                        {profile.major ||
-                          'Not provided'}
+                        <MajorBadge major={profile.major} />
                       </dd>
                     </div>
 

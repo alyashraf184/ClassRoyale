@@ -1,4 +1,6 @@
 import Button from '../components/Button.jsx';
+import { Change, useConfirm } from '../components/ConfirmDialog.jsx';
+import { CalendarClock, CreditCard, Wallet } from 'lucide-react';
 import LoadingState from '../components/LoadingState.jsx';
 import { useEffect, useState } from 'react';
 
@@ -10,6 +12,45 @@ export default function StudentExtraHoursPaymentPanel({ onBack, onSessionExpired
   const [processingId, setProcessingId] = useState(null);
   const [expandedHistory, setExpandedHistory] = useState(null);
   const [historyData, setHistoryData] = useState({});
+  const [confirmDialog, askConfirm] = useConfirm();
+
+  // Payments are final, so each option shows the amount (and, for the wallet, the balance after).
+  async function requestSettle(req, option) {
+    const amount = req.totalCostMinor / 100;
+    const money = (value) => `EGP ${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const base = [['Request', req.term?.name || 'Extra hours'], ['Courses', req.courses.map((course) => course.courseCode).join(', ')], ['Amount', money(amount)]];
+    let balance = null;
+    if (option === 'Wallet') {
+      try {
+        const response = await fetch('/api/wallet/me', { credentials: 'include' });
+        if (response.ok) balance = (await response.json()).wallet?.balanceMinor / 100;
+      } catch { /* the balance is a convenience; the server checks it */ }
+    }
+    const options = {
+      Wallet: {
+        icon: Wallet, title: `Pay ${money(amount)} from your wallet?`,
+        details: [...base, ['Wallet balance', balance == null ? 'Checked when you pay' : <Change from={money(balance)} to={money(balance - amount)} />]],
+        effects: [['note', `${money(amount)} is taken from your wallet now.`], ...(balance != null && balance < amount ? [['lost', 'Your balance is too low, so this payment will be refused.']] : [])],
+        confirmLabel: 'Pay from wallet',
+      },
+      Gateway: {
+        icon: CreditCard, title: `Pay ${money(amount)} by card?`,
+        details: [...base, ['Method', 'Card payment gateway']],
+        effects: [['note', `${money(amount)} is charged to your card through the payment gateway.`]],
+        confirmLabel: 'Pay by card',
+      },
+      Installment: {
+        icon: CalendarClock, title: `Add ${money(amount)} to your next installment?`,
+        details: [...base, ['Method', 'Deferred to your next installment']],
+        effects: [['note', `Nothing is paid now; ${money(amount)} is added to your next installment.`]],
+        confirmLabel: 'Defer to next installment',
+      },
+    }[option];
+    askConfirm({
+      tone: 'confirm', eyebrow: 'Payment', irreversible: true, ...options,
+      effects: [...options.effects, ['note', 'You can’t change the payment method afterwards.']],
+    }, () => handleSettle(req._id, option));
+  }
 
   async function loadRequests() {
     setLoading(true); setError('');
@@ -61,6 +102,7 @@ export default function StudentExtraHoursPaymentPanel({ onBack, onSessionExpired
 
   return (
     <section className="page-content">
+      {confirmDialog}
       <div className="page-heading">
         <h1>Extra credit hours</h1>
         <Button variant="quiet" onClick={onBack}>Back to Overview</Button>
@@ -97,9 +139,9 @@ export default function StudentExtraHoursPaymentPanel({ onBack, onSessionExpired
                 <div className="payment-choice">
                   <h4>Choose Payment Method</h4>
                   <div className="record-actions" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <Button variant="primary" onClick={() => handleSettle(req._id, 'Wallet')} disabled={processingId === req._id}>Pay from Wallet</Button>
-                    <Button variant="secondary" onClick={() => handleSettle(req._id, 'Gateway')} disabled={processingId === req._id}>Pay via Card Gateway</Button>
-                    <Button onClick={() => handleSettle(req._id, 'Installment')} disabled={processingId === req._id}>Add to Next Installment</Button>
+                    <Button variant="primary" onClick={() => requestSettle(req, 'Wallet')} disabled={processingId === req._id}>Pay from Wallet</Button>
+                    <Button variant="secondary" onClick={() => requestSettle(req, 'Gateway')} disabled={processingId === req._id}>Pay via Card Gateway</Button>
+                    <Button onClick={() => requestSettle(req, 'Installment')} disabled={processingId === req._id}>Add to Next Installment</Button>
                   </div>
                 </div>
               )}

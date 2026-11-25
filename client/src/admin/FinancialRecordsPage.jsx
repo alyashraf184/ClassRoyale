@@ -347,7 +347,7 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
     <section className="mandatory-removal-requests" aria-labelledby="financial-records-title">
       <div className="admin-panel-heading">
         <div>
-          <h2 id="financial-records-title">Extra-Hours Financial Records</h2>
+          <h2 id="financial-records-title">Financial records</h2>
         </div>
         <div className="advising-directory-actions">
           <Button

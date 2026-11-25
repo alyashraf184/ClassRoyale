@@ -1,4 +1,5 @@
-import DecisionDialog from '../components/DecisionDialog.jsx';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import { UserX } from 'lucide-react';
 import Button from '../components/Button.jsx';
 
 import useNavigationState from '../hooks/useNavigationState.js';
@@ -17,6 +18,8 @@ import MandatoryCandidatesPanel from '../academic/MandatoryCandidatesPanel.jsx';
 import EligibleOtherCoursesPanel from '../academic/EligibleOtherCoursesPanel.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 import StudentRegister from '../components/StudentRegister.jsx';
+import MajorBadge from '../components/MajorBadge.jsx';
+import AccountStatus from '../components/AccountStatus.jsx';
 
 function formatLastUpdated(value) {
   if (!value) return '-';
@@ -337,8 +340,14 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   }
 
   const deactivationDialog = deactivationTarget && (
-    <DecisionDialog title={`Deactivate ${deactivationTarget.fullName}'s account?`}
-      description="The student will lose sign-in access. Their academic records, schedules and audit history will be kept."
+    <ConfirmDialog icon={UserX} eyebrow="Deactivate account"
+      title={`Deactivate ${deactivationTarget.fullName}'s account?`}
+      details={[['Student', deactivationTarget.fullName], ['GUC email', deactivationTarget.email]]}
+      effects={[
+        ['lost', 'They can no longer sign in.'],
+        ['kept', 'Their academic records, schedules and audit history.'],
+        ['note', 'You can reactivate the account at any time.'],
+      ]}
       confirmLabel="Deactivate account" cancelLabel="Keep account active"
       onDismiss={() => setDeactivationTarget(null)}
       onConfirm={() => { setDeactivationTarget(null); void updateAccountStatus(deactivationTarget); }} />
@@ -383,7 +392,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
             <div><dt>GUC email</dt><dd>{selectedStudent.email}</dd></div>
             <div><dt>Student ID</dt><dd>{selectedStudent.studentId || '-'}</dd></div>
             <div><dt>Student type</dt><dd>{selectedStudent.studentType || '-'}</dd></div>
-            <div><dt>Major</dt><dd>{selectedStudent.major || '-'}</dd></div>
+            <div><dt>Major</dt><dd><MajorBadge major={selectedStudent.major} fallback="-" /></dd></div>
             <div><dt>Current semester</dt><dd>{selectedStudent.currentSemester || '-'}</dd></div>
             <div><dt>Academic standing</dt><dd>{selectedStudent.academicStanding || '-'}</dd></div>
             {selectedStudent.role === 'advising_student' && (
@@ -429,7 +438,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
             <div><dt>Schedule status</dt><dd>{selectedStudent.workflowStatus || '-'}</dd></div>
             <div><dt>Blocking step</dt><dd>{selectedStudent.blockingStep || '-'}</dd></div>
             <div><dt>Last updated</dt><dd>{formatLastUpdated(selectedStudent.lastUpdated)}</dd></div>
-            <div><dt>Account status</dt><dd>{selectedStudent.isActive ? 'Active' : 'Inactive'}</dd></div>
+            <div><dt>Account status</dt><dd><AccountStatus active={selectedStudent.isActive} /></dd></div>
           </dl>
 
           {userRole === 'administrator' && (

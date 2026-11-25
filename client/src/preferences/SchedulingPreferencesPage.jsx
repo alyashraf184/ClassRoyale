@@ -1,4 +1,5 @@
 import Button from '../components/Button.jsx';
+import IconButton from '../components/IconButton.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
@@ -57,7 +58,10 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
   const [moved, setMoved] = useState('');
   const heading = useRef(null);
 
+  // The preferences as last loaded or saved, to spot and discard unsaved changes.
+  const [savedPreferences, setSavedPreferences] = useState(null);
   function applyPreferences(preferences) {
+    setSavedPreferences(preferences ?? null);
     setItems((preferences?.items ?? []).map(withKey));
     setNote(preferences?.note ?? '');
     setVersion(preferences?.version ?? 0);
@@ -111,6 +115,17 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
   const draftReady = DAY_TYPES.includes(draft.type) ? Boolean(draft.day)
     : TIME_TYPES.includes(draft.type) ? Boolean(draft.startTime && draft.endTime && draft.startTime < draft.endTime)
       : Boolean(draftGroup);
+
+  const comparable = (list) => JSON.stringify(list.map(({ key: _key, ...item }) => item));
+  const hasUnsavedChanges = comparable(items) !== comparable(savedPreferences?.items ?? [])
+    || note !== (savedPreferences?.note ?? '');
+
+  function discardChanges() {
+    applyPreferences(savedPreferences);
+    setFieldErrors({});
+    setSaveError('');
+    setMessage('Unsaved changes discarded.');
+  }
 
   // Any edit makes earlier server messages stale, because they refer to list positions.
   function changeItems(update) {
@@ -214,7 +229,7 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
               {isOpen && <div className="preferences-item-actions">
                 <Button compact type="button" disabled={index === 0 || saving} aria-label={`Move “${summary(item)}” up to priority ${index}`} onClick={() => move(index, -1)}>Move up</Button>
                 <Button compact type="button" disabled={index === items.length - 1 || saving} aria-label={`Move “${summary(item)}” down to priority ${index + 2}`} onClick={() => move(index, 1)}>Move down</Button>
-                <Button variant="danger-outline" compact type="button" disabled={saving} aria-label={`Remove “${summary(item)}”`} onClick={() => { changeItems((current) => current.filter((entry) => entry.key !== item.key)); setMoved(`${summary(item)} removed.`); }}>Remove</Button>
+                <IconButton kind="delete" disabled={saving} label={`Remove “${summary(item)}”`} onClick={() => { changeItems((current) => current.filter((entry) => entry.key !== item.key)); setMoved(`${summary(item)} removed.`); }} />
               </div>}
             </li>)}
           </ol>}
@@ -287,6 +302,7 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
 
         <div className="preferences-save">
           {isOpen && <Button variant="primary" type="submit" disabled={saving || conflict}>{saving ? 'Saving…' : 'Save preferences'}</Button>}
+          {isOpen && hasUnsavedChanges && <Button variant="quiet" type="button" disabled={saving} onClick={discardChanges}>Discard changes</Button>}
           {saveError && <div role="alert" className="advising-directory-error">
             <p>{saveError}</p>
             {conflict && <Button variant="quiet" type="button" onClick={() => setRefresh((value) => value + 1)}>Reload preferences</Button>}
