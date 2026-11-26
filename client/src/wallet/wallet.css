@@ -16,15 +16,11 @@
 .wallet-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 :root[data-theme='dark'] .wallet-page .wallet-balance-card {
-  border-color: var(--line);
-  background: var(--paper);
+  border-color: var(--line-strong);
+  background: var(--surface-selected);
 }
 :root[data-theme='dark'] .wallet-page .wallet-balance-card .wallet-balance-label,
 :root[data-theme='dark'] .wallet-page .wallet-balance-card .wallet-balance-meta {
   color: var(--muted);
 }
 :root[data-theme='dark'] .wallet-page .wallet-balance-card .wallet-balance-amount { color: var(--ink); }
-:root[data-theme='dark'] .wallet-page .status-badge.wallet-credit {
-  background: #22322a;
-  color: #a6d6b6;
-}
