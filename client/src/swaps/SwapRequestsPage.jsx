@@ -105,9 +105,9 @@ export default function SwapRequestsPage({ activeTab, onTabChange, onBack, onSes
       </>)}
 
     {!loading && tab === 'eligible' && (!eligible.length ? <p role="status">No open swap requests currently match your group.</p> : eligible.map((request) => <article className="swap-card" key={String(request.id)}>
-      <header><h2>Student in Group {request.currentGroup}</h2><span>Submitted {dateText(request.submittedAt)}</span></header>
-      <p>This student wants to swap into your group. You would move to Group {request.currentGroup}.</p>
-      <div className="swap-schedule-actions"><Button variant="primary" type="button" disabled={busy} onClick={() => setSwapTarget(request)}>Complete swap</Button></div>
+      <header><h2>Student in Group {request.currentGroup}</h2><Button variant="primary" type="button" disabled={busy} onClick={() => setSwapTarget(request)}>Complete swap</Button></header>
+      <p className="swap-request-description">This student wants to swap into your group. You would move to Group {request.currentGroup}.</p>
+      <div className="swap-schedule-date">Submitted {dateText(request.submittedAt)}</div>
       <ScheduleGrid courses={request.courses} />
     </article>))}
 
