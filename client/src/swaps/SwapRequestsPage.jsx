@@ -108,7 +108,7 @@ export default function SwapRequestsPage({ activeTab, onTabChange, onBack, onSes
       <header><h2>Student in Group {request.currentGroup}</h2><span>Submitted {dateText(request.submittedAt)}</span></header>
       <p>This student wants to swap into your group. You would move to Group {request.currentGroup}.</p>
       <ScheduleGrid courses={request.courses} />
-      <div className="swap-actions"><Button variant="primary" type="button" disabled={busy} onClick={() => setSwapTarget(request)}>Complete swap</Button></div>
+      <div className="swap-actions swap-complete-actions"><Button variant="primary" type="button" disabled={busy} onClick={() => setSwapTarget(request)}>Complete swap</Button></div>
     </article>))}
 
     {!loading && tab === 'mine' && (!mine.length ? <p role="status">You have no swap requests.</p> : mine.map((request) => <article className="swap-card" key={`${request.role}-${String(request.id)}`}>
