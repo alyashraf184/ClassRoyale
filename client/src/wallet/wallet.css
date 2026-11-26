@@ -24,3 +24,7 @@
   color: var(--muted);
 }
 :root[data-theme='dark'] .wallet-page .wallet-balance-card .wallet-balance-amount { color: var(--ink); }
+:root[data-theme='dark'] .wallet-page .status-badge.wallet-credit {
+  background: #22322a;
+  color: #a6d6b6;
+}
