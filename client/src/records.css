@@ -209,6 +209,7 @@
 .timetable-class-time { color: var(--muted); font-variant-numeric: tabular-nums; }
 .timetable-class.slot-tutorial { background: #edf0d6; border-color: #7d8547; }
 .timetable-class.slot-lab { background: #f6e8d9; border-color: #ae7e4c; }
+.timetable-class.is-highlight { box-shadow: 0 0 0 2px var(--accent); }
 .timetable-class.is-clash { outline: 2px dashed var(--negative); outline-offset: -2px; }
 :root[data-theme='dark'] .timetable-class { background: #3a2b38; border-color: #c3a1b7; }
 :root[data-theme='dark'] .timetable-class.slot-tutorial { background: #2f3324; border-color: #c4cc84; }

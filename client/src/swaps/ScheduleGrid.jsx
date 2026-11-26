@@ -33,12 +33,12 @@ function slotIndexFor(meeting) {
   return best;
 }
 
-function ClassCard({ meeting, clash }) {
+function ClassCard({ meeting, clash, highlight }) {
   const { course, type, group, startTime, endTime, room, slotIndex } = meeting;
   const [slotStart, slotEnd] = TEACHING_SLOTS[slotIndex] ?? [];
   const offSlot = slotIndex < 0 || startTime !== slotStart || endTime !== slotEnd;
   return (
-    <div className={`timetable-class slot-${type}${clash ? ' is-clash' : ''}`}>
+    <div className={`timetable-class slot-${type}${clash ? ' is-clash' : ''}${highlight ? ' is-highlight' : ''}`}>
       <strong>{course.courseCode}</strong>
       {course.courseName && <span className="timetable-class-name">{course.courseName}</span>}
       <span className="timetable-class-meta">
@@ -49,7 +49,9 @@ function ClassCard({ meeting, clash }) {
   );
 }
 
-export default function ScheduleGrid({ courses = [] }) {
+// `highlight` ({ courseCode, type }) outlines one class, for example a proposed slot change.
+export default function ScheduleGrid({ courses = [], highlight = null }) {
+  const isHighlighted = (meeting) => Boolean(highlight && meeting.course.courseCode === highlight.courseCode && meeting.type === highlight.type);
   const cells = new Map();
   const outside = [];
   for (const course of courses ?? []) {
@@ -98,7 +100,7 @@ export default function ScheduleGrid({ courses = [] }) {
                       <div className="timetable-cell-content">
                         {meetings.map((meeting, position) => (
                           <ClassCard key={`${meeting.course.courseCode}-${meeting.type}-${position}`}
-                            meeting={meeting} clash={meetings.length > 1} />
+                            meeting={meeting} clash={meetings.length > 1} highlight={isHighlighted(meeting)} />
                         ))}
                       </div>
                     </td>

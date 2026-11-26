@@ -93,6 +93,13 @@ button.action:is([data-variant='primary'], [data-variant='danger']):hover:enable
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+/* Text fields show focus with their accent border only (no outline or glow around the edges), so
+   typing in them stays calm. Checkboxes and radios keep the outline. */
+.page-shell :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), textarea):focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: none;
+}
 .page-shell input:is([type='checkbox'], [type='radio']) { accent-color: var(--accent); }
 @media (pointer: coarse) {
   button.action, .action[data-compact], .action[data-variant='quiet'] { min-height: 44px; }

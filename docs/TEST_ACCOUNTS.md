@@ -125,4 +125,3 @@ One account per role that covers most of the requirements for that role.
 - The probation warning email (requirement 118) is sent once to Youssef Samer when the server starts.
 - Requirement 24: duplicate Winter 2025 or Spring 2026 into Spring 2027 to create offerings. Duplicating into Winter 2026 skips every course that already has an offering.
 - Known app issue (Amr Fathy, Youssef Ramadan, Karim Mahmoud, Laila Ibrahim, Rawan Tamer): each has an open swap request but the directory shows "Schedule Assigned" (open/Open comparison in services/workflowStatus.js).
-- Known app issue: advisors and coordinators get 403 from `GET /api/slot-change-requests`. slotChangeRequestRoutes is mounted first and ends with `router.use(requireRole('advising_student'))`, so the staff list in slotChangeRoutes is never reached (requirements 43–48).

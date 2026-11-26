@@ -364,6 +364,14 @@ export default function StudentSchedulePage({
             <p role="status">{actionMessage}</p>
           )}
 
+          {/* Requirement 80: slot-change requests must be decided before processing. */}
+          {data.review.canEdit && data.review.pendingSlotChanges > 0 && (
+            <p className="schedule-status-note" role="status">
+              {data.review.pendingSlotChanges === 1 ? 'A slot-change request is' : `${data.review.pendingSlotChanges} slot-change requests are`} waiting for a decision.
+              {' '}Approve or reject {data.review.pendingSlotChanges === 1 ? 'it' : 'them'} from Slot-change requests before processing this schedule.
+            </p>
+          )}
+
           {data.review.canEdit && (
             <div className="schedule-page-actions">
               {/* One primary action: marking ready until the student can review, then processing. */}
@@ -397,8 +405,9 @@ export default function StudentSchedulePage({
                 variant={schedule.status === 'ready_for_student_review' ? 'primary' : 'secondary'}
                 type="button"
                 disabled={
-                  saving || !data.review.complete
+                  saving || !data.review.complete || data.review.pendingSlotChanges > 0
                 }
+                title={data.review.pendingSlotChanges > 0 ? 'Decide the pending slot-change requests first' : undefined}
                 onClick={() => askConfirm({
                   tone: 'confirm', icon: ClipboardCheck, eyebrow: 'Process schedule',
                   title: `Process ${data.student.fullName}'s schedule?`,

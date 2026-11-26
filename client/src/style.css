@@ -463,7 +463,7 @@ body {
   font-size: 14px;
 }
 .login-form input::placeholder { color: var(--muted); }
-.login-form input:focus-visible { border-color: var(--accent); box-shadow: var(--focus-ring); }
+.login-form input:focus-visible { border-color: var(--accent); box-shadow: none; }
 .login-form .action.login-submit-success {
   background-color: #28643d;
   border-color: #4ea86a;

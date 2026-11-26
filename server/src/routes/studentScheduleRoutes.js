@@ -3,6 +3,7 @@ import { Router } from 'express';
 import User from '../models/User.js';
 import mongoose from 'mongoose';
 import ScheduleDraft from '../models/ScheduleDraft.js';
+import SlotChangeRequest from '../models/SlotChangeRequest.js';
 import { selectVisibleSchedule } from '../services/scheduleVisibility.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import StandardScheduleTemplate from '../models/StandardScheduleTemplate.js';
@@ -73,6 +74,7 @@ async function currentSchedule(req, res, staff = false) {
         removableCourseCodes: assessment.removableCourseCodes,
         ...(['advisor', 'coordinator'].includes(req.authenticatedUserRole) ? { creditHours: assessment.creditHours } : {}),
         complete: assessment.complete, issues: assessment.issues,
+        pendingSlotChanges: await SlotChangeRequest.countDocuments({ student: student._id, status: 'pending' }),
         canEdit: ['advisor', 'coordinator'].includes(req.authenticatedUserRole),
         offerings: assessment.offerings.map((o) => ({ course: o.course._id, code: o.course.code,
           groups: o.groups.map((g) => ({ type: g.type, groupNumber: g.groupNumber, ...snapshotGroup(g), remainingCapacity: Math.max(0, g.maxCapacity - g.assignedCount) })) })) } } : {}) });
@@ -248,6 +250,9 @@ for (const action of ['process', 'reopen']) {
         if (action === 'process') {
           const assessment = await assessDraft(draft.toObject());
           if (!assessment.complete) fail(400, 'The schedule is incomplete or has a blocking issue.');
+          // Requirement 80: every slot-change request must be decided first.
+          const pendingSlotChanges = await SlotChangeRequest.countDocuments({ student: student._id, status: 'pending' }).session(session);
+          if (pendingSlotChanges) fail(409, `${student.fullName} has ${pendingSlotChanges === 1 ? 'a pending slot-change request' : `${pendingSlotChanges} pending slot-change requests`}. Approve or reject ${pendingSlotChanges === 1 ? 'it' : 'them'} before processing the schedule.`);
           student.studentProfile.processedSchedule = { processedAt: at, term: draft.term, groupNumber: draft.groupNumber,
             courses: draft.courses.toObject(), bachelorProject: draft.bachelorProject };
           student.studentProfile.scheduleStatus = 'Processed';

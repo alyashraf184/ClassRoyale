@@ -11,10 +11,18 @@ import './advising.css';
 export default function AdvisingStudentsPage({ userId, onBack, onSessionExpired }) {
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
+  // Only the first load replaces the list; later searches keep the current results until new ones arrive.
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const firstLoad = loading && !hasLoaded;
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
+  // Search after a short pause in typing, not on every keystroke.
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(searchInput.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
   const [filters, setFilters] = useState({});
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [options, setOptions] = useState({
@@ -74,7 +82,7 @@ export default function AdvisingStudentsPage({ userId, onBack, onSessionExpired 
       } catch (failure) {
         if (!controller.signal.aborted) setError(failure.message);
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted) { setLoading(false); setHasLoaded(true); }
       }
     }
     load();
@@ -99,7 +107,6 @@ export default function AdvisingStudentsPage({ userId, onBack, onSessionExpired 
         <input aria-label="Search advising students" id="advising-student-search" type="search" maxLength={200} value={searchInput}
           placeholder="Search by name, email or student ID" onChange={(event) => {
               setSearchInput(event.target.value);
-              setSearch(event.target.value.trim());
             }} />
         <Button
           type="button"
@@ -142,7 +149,7 @@ export default function AdvisingStudentsPage({ userId, onBack, onSessionExpired 
           {activeFilterCount > 0 && <Button variant="quiet" type="button" onClick={() => setFilters({})}>Clear filters</Button>}
         </div>
       )}
-      {loading ? <LoadingState label="Loading advising students" /> : error ? (
+      {firstLoad ? <LoadingState label="Loading advising students" /> : error ? (
         <div role="alert" className="advising-directory-error">
           <p>{error}</p>
           <Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>

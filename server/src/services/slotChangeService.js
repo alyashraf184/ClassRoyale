@@ -12,9 +12,9 @@ const id = (value) => String(value?._id ?? value);
 const labelOf = (type) => SLOT_TYPES.find(([key]) => key === type)?.[1];
 
 // Mirror into the shared directory so the advising-student filters can see pending slot changes.
-export async function syncDirectory(request) {
+export async function syncDirectory(request, session = null) {
   await AdvisingRequest.updateOne({ sourceModel: 'SlotChangeRequest', sourceId: request._id },
-    { $set: { student: request.student, type: 'slot_change', status: request.status } }, { upsert: true });
+    { $set: { student: request.student, type: 'slot_change', status: request.status } }, { upsert: true, session });
 }
 
 // Req 47: the student's current slot, every other group of that component, seats left and clashes
@@ -47,6 +47,7 @@ export function buildStaffFilter({ query, studentIds = null, scopeStudentIds = n
   const filter = {};
   const and = [];
   if (scopeStudentIds) and.push({ student: { $in: scopeStudentIds } });
+  if (query.student) and.push({ student: new mongoose.Types.ObjectId(query.student) });
   if (query.status?.length) and.push({ status: { $in: query.status } });
   if (query.course?.length) and.push({ courseCode: { $in: query.course } });
   if (query.advisorStudentIds) and.push({ student: { $in: query.advisorStudentIds } });
@@ -83,7 +84,9 @@ export function parseStaffQuery(raw) {
   if (submittedFrom && submittedTo && submittedFrom >= submittedTo) problems.push('The start date must not be after the end date.');
   const advisor = list(raw.advisor);
   if (advisor.some((value) => value !== 'unassigned' && value !== 'me' && !mongoose.isValidObjectId(value))) problems.push('Select a valid Advisor.');
-  return { problems, query: { search, status, course, submittedFrom, submittedTo, advisor } };
+  const student = typeof raw.student === 'string' && raw.student ? raw.student : null;
+  if (raw.student !== undefined && raw.student !== '' && !mongoose.isValidObjectId(student)) problems.push('Select a valid student.');
+  return { problems, query: { search, status, course, submittedFrom, submittedTo, advisor, student } };
 }
 
 export { snapshotGroup };

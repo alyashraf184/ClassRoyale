@@ -59,15 +59,6 @@
 .swap-destination-field { flex: 1 1 8rem; max-width: 18rem; }
 .swap-destination-action { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-inline-start: auto; }
 .student-schedule-page .swap-schedule-heading { margin: 0 0 8px; font-size: 1.25rem; }
-.sc-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 14px; align-items: end; margin: 20px 0; }
-.sc-filters label, .slot-request-form label { display: grid; gap: 6px; color: var(--muted); font: 600 .84rem/1.4 var(--font-ui); }
-.sc-filters input, .slot-request-form textarea { width: 100%; }
-.slot-request-form { display: grid; gap: 16px; max-width: 640px; }
-.sc-table { width: 100%; border-collapse: collapse; }
-.sc-table th, .sc-table td { text-align: left; padding: .65rem .75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-.sc-table-wrap { overflow: auto; }
-.sc-clash { color: var(--negative); }
-.sc-ok { color: var(--positive); }
 @media (max-width: 540px) {
   .swap-tabs { gap: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .swap-tabs button { font-size: .81rem; line-height: 1.35; }

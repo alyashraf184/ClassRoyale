@@ -36,7 +36,10 @@ schema.pre('save', function invalidateChangedReview() {
     this.readyForStudentReviewAt = null; this.readyForStudentReviewBy = null; this.reviewFingerprint = null;
   }
 });
+// A caller that re-fingerprints the changed schedule itself (an approved slot change, Req 48) passes
+// { keepReview: true } so the review it has just carried over is not wiped.
 schema.pre(['updateOne', 'updateMany', 'findOneAndUpdate'], function invalidateQueryReview() {
+  if (this.getOptions().keepReview) return;
   const update = this.getUpdate() ?? {};
   const paths = Object.keys(update).filter((key) => !key.startsWith('$'))
     .concat(...Object.values(update).filter((value) => value && typeof value === 'object').map((value) => Object.keys(value)));

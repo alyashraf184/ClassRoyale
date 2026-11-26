@@ -8,7 +8,6 @@ import mongoose from 'mongoose';
 import authRoutes from './routes/authRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import academicStandingRoutes from './routes/academicStandingRoutes.js';
-import slotChangeRequestRoutes from './routes/slotChangeRequestRoutes.js';
 import profileRoutes from './routes/profileRoutes.js';
 import courseRoutes from './routes/courseRoutes.js';
 import termRoutes from './routes/termRoutes.js';
@@ -85,7 +84,6 @@ app.get('/api/health', (_request, response) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/academic-standing', academicStandingRoutes);
-app.use('/api/slot-change-requests', slotChangeRequestRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/terms', termRoutes);
 app.use('/api/courses', courseRoutes);

@@ -57,6 +57,9 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedStudent, setSelectedStudent] = useNavigationState(null);
   const [loading, setLoading] = useState(false);
+  // Only the first load replaces the list; later searches keep the current results until new ones arrive.
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const firstLoad = loading && !hasLoaded;
   const [error, setError] = useState('');
   const [historyStudentId, setHistoryStudentId] = useNavigationState(null);
   const [scheduleHistoryStudentId, setScheduleHistoryStudentId] = useNavigationState(null);
@@ -132,6 +135,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
     } finally {
       if (requestId === latestStudentRequest.current) {
         setLoading(false);
+        setHasLoaded(true);
       }
     }
   }
@@ -604,7 +608,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
       {error && <p className="form-error" role="alert">{error}</p>}
       {accountStatusMessage && <p className="profile-status" role="status">{accountStatusMessage}</p>}
 
-      {loading ? (
+      {firstLoad ? (
         <LoadingState label="Loading students" />
       ) : (
         <StudentRegister students={students} openingStudentId={openingStudentId} onOpen={openStudent} />

@@ -20,7 +20,6 @@ function knownIssues(warnings) {
   }
   return [
     ...[...byProblem.entries()].map(([problem, names]) => `- Known app issue (${names.join(', ')}): ${problem.replace(/^has/, 'each has')}`),
-    '- Known app issue: advisors and coordinators get 403 from `GET /api/slot-change-requests`. slotChangeRequestRoutes is mounted first and ends with `router.use(requireRole(\'advising_student\'))`, so the staff list in slotChangeRoutes is never reached (requirements 43–48).',
   ];
 }
 

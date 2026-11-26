@@ -131,7 +131,7 @@
   width: 100%; max-width: 360px; height: 40px; margin-bottom: 14px; padding: 0 12px;
   border: 1px solid var(--line); border-radius: 6px; background: #fff; font: 500 14px var(--font-ui);
 }
-.admin-search:focus-visible { outline: 0; border-color: var(--accent); box-shadow: var(--focus-ring); }
+.admin-search:focus-visible { outline: 0; border-color: var(--accent); box-shadow: none; }
 
 .detail-actions { margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
 .detail-grid {
