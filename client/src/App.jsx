@@ -157,6 +157,7 @@ export default function App() {
   const clearSession = useCallback(() => {
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
     setAuthView('login');
+    setLoginSuccess(false);
     transitionNavigation(() => { setUser(null); setProfile(null); changePath('home'); });
   }, [setAuthView]);
 
