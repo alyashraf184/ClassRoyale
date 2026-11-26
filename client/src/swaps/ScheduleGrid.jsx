@@ -95,10 +95,12 @@ export default function ScheduleGrid({ courses = [] }) {
                   return (
                     <td key={start} className={meetings.length ? 'has-class' : 'is-empty'}
                       data-slot={`${slotName(index)} · ${timeRange(start, end)}`}>
-                      {meetings.map((meeting, position) => (
-                        <ClassCard key={`${meeting.course.courseCode}-${meeting.type}-${position}`}
-                          meeting={meeting} clash={meetings.length > 1} />
-                      ))}
+                      <div className="timetable-cell-content">
+                        {meetings.map((meeting, position) => (
+                          <ClassCard key={`${meeting.course.courseCode}-${meeting.type}-${position}`}
+                            meeting={meeting} clash={meetings.length > 1} />
+                        ))}
+                      </div>
                     </td>
                   );
                 })}
