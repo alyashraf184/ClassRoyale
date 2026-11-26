@@ -24,7 +24,7 @@
 .swap-card header h2, .swap-card header h3 { margin: 0; }
 .swap-card header > span { color: var(--muted); font-size: .85rem; }
 .swap-actions { align-items: center; justify-content: start; }
-.swap-complete-actions { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.swap-schedule-actions { display: flex; justify-content: flex-end; margin: 0 0 12px; }
 .swap-checks { display: grid; gap: 0; margin: 14px 0; border-block: 1px solid var(--line); }
 .swap-checks label { display: flex; align-items: center; gap: 10px; padding: 9px 0; }
 .swap-checks label + label { border-top: 1px solid var(--line); }
