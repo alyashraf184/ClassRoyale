@@ -4,7 +4,7 @@ import StudentExtraHoursPaymentPanel from './advising/StudentExtraHoursPaymentPa
 import useNavigationState, { animatePress, transitionNavigation } from './hooks/useNavigationState.js';
 import ExtraHoursRequestPanel from './advising/ExtraHoursRequestPanel.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Bell, Moon, Sun } from 'lucide-react';
+import { ArrowRight, Bell, Check, Moon, Sun } from 'lucide-react';
 import MyGraduationPlansPage from './academic/MyGraduationPlansPage.jsx';
 import StudentGraduationPlanPage from './academic/StudentGraduationPlanPage.jsx';
 import StudentExitExamStatusPage from './academic/StudentExitExamStatusPage.jsx';
@@ -164,6 +164,7 @@ export default function App() {
   const [profileError, setProfileError] = useState('');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loginSuccess, setLoginSuccess] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isLoadingProfile, setIsLoadingProfile] = useState(false);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
@@ -403,6 +404,7 @@ export default function App() {
     event.preventDefault();
 
     setErrorMessage('');
+    setLoginSuccess(false);
     setIsSubmitting(true);
 
     try {
@@ -440,6 +442,8 @@ export default function App() {
         return;
       }
 
+      setLoginSuccess(true);
+      await wait(650);
       enterSession(result.user);
       setPassword('');
       setApiAvailable(true);
@@ -1512,12 +1516,17 @@ export default function App() {
                   <Button
                     variant="primary"
                     type="submit"
+                    className={loginSuccess ? 'login-submit-success' : ''}
                     disabled={isSubmitting}
                   >
-                    {isSubmitting
+                    {loginSuccess
+                      ? 'Signed in'
+                      : isSubmitting
                       ? 'Signing in…'
                       : 'Sign in'}
-                    <ArrowRight size={18} aria-hidden="true" />
+                    {loginSuccess
+                      ? <Check size={18} aria-hidden="true" />
+                      : <ArrowRight size={18} aria-hidden="true" />}
                   </Button>
                 </form>
 

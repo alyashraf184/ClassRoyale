@@ -464,6 +464,28 @@ body {
 }
 .login-form input::placeholder { color: var(--muted); }
 .login-form input:focus-visible { border-color: var(--accent); box-shadow: var(--focus-ring); }
+.login-form .action.login-submit-success {
+  background-color: #28643d;
+  border-color: #4ea86a;
+  color: #fff;
+  box-shadow: 0 0 0 3px rgba(78, 168, 106, 0.22), 0 0 20px rgba(53, 144, 82, 0.65);
+  animation: login-success-glow 650ms ease-out both;
+}
+.page-shell .login-form .action.login-submit-success:disabled { opacity: 1; cursor: default; }
+.login-form .action.login-submit-success svg { animation: login-check-pop 300ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes login-success-glow {
+  0% { box-shadow: 0 0 0 0 rgba(78, 168, 106, 0); }
+  45% { box-shadow: 0 0 0 4px rgba(78, 168, 106, 0.3), 0 0 24px rgba(53, 144, 82, 0.8); }
+  100% { box-shadow: 0 0 0 3px rgba(78, 168, 106, 0.22), 0 0 20px rgba(53, 144, 82, 0.65); }
+}
+@keyframes login-check-pop {
+  from { opacity: 0; transform: scale(.5); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-form .action.login-submit-success,
+  .login-form .action.login-submit-success svg { animation: none; }
+}
 .form-error {
   margin: 5px 0 0;
   color: #a5392c;
