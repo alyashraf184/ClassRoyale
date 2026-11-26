@@ -24,7 +24,10 @@ export default function SwapRequestsPage({ activeTab, onTabChange, onBack, onSes
   const [selectedGroupId, setSelectedGroupId] = useNavigationState('');
   const [destinationError, setDestinationError] = useState('');
   const [destinations, setDestinations] = useState(null), [eligible, setEligible] = useState([]), [mine, setMine] = useState([]);
-  const [chosen, setChosen] = useState([]), [message, setMessage] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [loading, setLoading] = useState(true), [previewId, setPreviewId] = useNavigationState('');
+  const [chosen, setChosen] = useState([]), [message, setMessage] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [loading, setLoading] = useState(true);
+  // The groups the student is collecting for one request (requirement 35: one or more).
+  const toggleChosen = (groupId) => setChosen((current) => (current.includes(String(groupId))
+    ? current.filter((value) => value !== String(groupId)) : [...current, String(groupId)]));
 
   const load = useCallback(async () => {
     setError(''); setDestinationError(''); setLoading(true);
@@ -49,10 +52,9 @@ export default function SwapRequestsPage({ activeTab, onTabChange, onBack, onSes
     try { await call(path, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }, onSessionExpired); setMessage(success); setChosen([]); await load(); }
     catch (failure) { setError(failure.message); } finally { setBusy(false); }
   }
-  const hasOpen = destinations?.request || mine.some((request) => request.status === 'Open' && request.role === 'submitted');
-  const preview = destinations?.destinations?.find((group) => String(group.id) === previewId);
-  const tabs = [['request', 'Request a swap'], ['groups', 'Swap groups'], ['eligible', `Open requests for my group (${eligible.length})`], ['mine', 'My swap requests']];
-  const tab = tabs.some(([key]) => key === activeTab) ? activeTab : 'request';
+  const tabs = [['groups', 'Swap groups'], ['eligible', `Open requests for my group (${eligible.length})`], ['mine', 'My swap requests']];
+  // Older links to the removed "Request a swap" tab open Swap groups.
+  const tab = tabs.some(([key]) => key === activeTab) ? activeTab : 'groups';
 
   return <section className="student-schedule-page">
     {swapTarget && <ConfirmDialog tone="confirm" icon={ArrowLeftRight} eyebrow="Complete swap" irreversible
@@ -87,23 +89,13 @@ export default function SwapRequestsPage({ activeTab, onTabChange, onBack, onSes
 
     <div id="swap-panel" role="tabpanel" aria-labelledby={`swap-tab-${tab}`} tabIndex={0}>
     {loading && <p className="page-loading-state" role="status">Loading…</p>}
-    {!loading && destinationError && (tab === 'groups' || tab === 'request') && <div role="alert">
+    {!loading && destinationError && tab === 'groups' && <div role="alert">
       <p>{destinationError}</p><Button onClick={load}>Try again</Button>
     </div>}
     {!loading && tab === 'groups' && destinations && <SwapGroupsTab data={destinations} selectedId={selectedGroupId}
-      onSelect={setSelectedGroupId} busy={busy}
-      onSubmit={(id) => act(destinationsPath, { destinationTemplateId: id }, 'Swap request submitted.')}
+      onSelect={setSelectedGroupId} busy={busy} list={chosen} onToggle={toggleChosen} onRemove={toggleChosen}
+      onSubmit={(ids) => act(destinationsPath, { destinationTemplateIds: ids }, `Swap request submitted for ${ids.length} group${ids.length === 1 ? '' : 's'}.`)}
       onWithdraw={() => act(destinationsPath, null, 'Swap request withdrawn.', 'DELETE')} />}
-    {!loading && tab === 'request' && destinations && (hasOpen ? <p>You already have an open swap request. Withdraw it from “My swap requests” to submit a new one.</p>
-      : !destinations.destinations.length ? <p role="status">No eligible destination groups are available.</p> : <>
-        <p>Select every group you would accept. Anyone currently in one of these groups can complete the swap.</p>
-        <div className="swap-checks">{destinations.destinations.map((group) => <label key={String(group.id)}>
-          <input type="checkbox" checked={chosen.includes(String(group.id))} onChange={(event) => setChosen((current) => (event.target.checked ? [...current, String(group.id)] : current.filter((value) => value !== String(group.id))))} />
-          Group {group.groupNumber} <Button type="button" onClick={() => setPreviewId(previewId === String(group.id) ? '' : String(group.id))}>{previewId === String(group.id) ? 'Hide schedule' : 'View schedule'}</Button></label>)}</div>
-        {preview && <ScheduleGrid courses={preview.courses} />}
-        <Button variant="primary" type="button" disabled={busy || !chosen.length} onClick={() => act('/api/swap-requests', { desiredGroups: chosen }, 'Swap request submitted.')}>Submit swap request</Button>
-      </>)}
-
     {!loading && tab === 'eligible' && (!eligible.length ? <p role="status">No open swap requests currently match your group.</p> : eligible.map((request) => <article className="swap-card" key={String(request.id)}>
       <header><h2>Student in Group {request.currentGroup}</h2><Button variant="primary" type="button" disabled={busy} onClick={() => setSwapTarget(request)}>Complete swap</Button></header>
       <p className="swap-request-description">This student wants to swap into your group. You would move to Group {request.currentGroup}.</p>

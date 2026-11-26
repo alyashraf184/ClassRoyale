@@ -7,6 +7,7 @@ import '../models/CourseOffering.js';
 import '../models/Course.js';
 import { cairoDateOf } from './advisingDeadlineService.js';
 import { eligibleSwapDestinations } from './swapDestinationService.js';
+import { notifyStudent } from './studentNotificationService.js';
 
 export class SwapError extends Error {
   constructor(status, message) { super(message); this.name = 'SwapError'; this.status = status; }
@@ -63,6 +64,12 @@ export async function expireDueSwapRequests(now = new Date()) {
   for (const request of due) {
     await User.updateOne({ _id: request.student, 'studentProfile.scheduleStatus': 'Swap Request Open' }, { $set: { 'studentProfile.scheduleStatus': 'Swap Expired' } });
   }
+  // Requirement 117 (and so nobody misses a lapsed request): tell each requester it expired.
+  const expired = await SwapRequest.find({ _id: { $in: due.map((request) => request._id) } }).select('student currentGroup desiredGroups').lean();
+  for (const request of expired) {
+    await notifySwapEvent(request.student, `swap-request:${request._id}:expired`, 'Schedule swap request expired',
+      `Your request to move to ${groupList(request.desiredGroups)} expired because the term started before anyone accepted it. You stay in Group ${request.currentGroup}.`);
+  }
   return due.length;
 }
 
@@ -71,6 +78,32 @@ async function loadStudent(studentId) {
   const student = await User.findOne({ _id: studentId, role: 'normal_student' }).select('role studentProfile.processedSchedule').lean();
   if (!student) throw new SwapError(404, 'Student not found.');
   return student.studentProfile?.processedSchedule;
+}
+
+const groupList = (groups = []) => {
+  const names = groups.map((group) => `Group ${group.groupNumber}`);
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0] ?? 'another group';
+};
+
+// Notifications never undo a swap: one that fails to send is logged, not thrown.
+async function notifySwapEvent(studentId, eventKey, title, message) {
+  try {
+    await notifyStudent({ studentId, eventKey, title, message });
+  } catch (error) {
+    console.error(`Swap notification ${eventKey} could not be sent:`, error);
+  }
+}
+
+// "major|semester" of each standard schedule template, to keep swaps within one cohort.
+async function cohortsOf(templateIds, session = null) {
+  const templates = await StandardScheduleTemplate.find({ _id: { $in: templateIds.filter(Boolean) } }).select('major semester').session(session).lean();
+  return new Map(templates.map((template) => [id(template._id), `${template.major}|${template.semester}`]));
+}
+
+// The student's own cohort, from their current template.
+export async function cohortOfSchedule(schedule) {
+  if (!schedule?.templateId) return null;
+  return StandardScheduleTemplate.findById(schedule.templateId).select('major semester').lean();
 }
 
 // Req 35
@@ -86,7 +119,7 @@ export async function createSwapRequest(studentId, desiredIds, now = new Date())
   if (await SwapRequest.exists({ student: studentId, status: 'Open' })) throw new SwapError(409, 'You already have an active swap request.');
   const templates = await StandardScheduleTemplate.find({ term: schedule.term, isPublished: true })
     .populate({ path: 'courses.courseOffering', populate: { path: 'course', select: 'code name' } }).lean();
-  const eligible = eligibleSwapDestinations(schedule, templates);
+  const eligible = eligibleSwapDestinations(schedule, templates, await cohortOfSchedule(schedule));
   const chosen = [...new Set(desiredIds.map(String))].map((value) => eligible.find((group) => id(group.id) === value));
   if (chosen.some((group) => !group)) throw new SwapError(400, 'Every desired group must be an eligible destination group.');
   try {
@@ -113,7 +146,11 @@ export async function listEligibleOpenRequests(studentId, now = new Date()) {
   const requests = await SwapRequest.find({ status: 'Open', term: viewer.term, student: { $ne: studentId }, 'desiredGroups.template': viewer.templateId }).sort({ createdAt: 1 }).lean();
   const requesters = new Map((await User.find({ _id: { $in: requests.map((r) => r.student) }, role: 'normal_student' }).select('studentProfile.processedSchedule').lean())
     .map((user) => [id(user._id), user.studentProfile?.processedSchedule]));
-  return requests.filter((request) => !swapBlockReason(request, viewer, requesters.get(id(request.student)))).map((request) => publicRequest(request, 'eligible'));
+  const cohorts = await cohortsOf([viewer.templateId, ...requests.map((request) => request.currentTemplate)]);
+  const viewerCohort = cohorts.get(id(viewer.templateId));
+  return requests
+    .filter((request) => viewerCohort && cohorts.get(id(request.currentTemplate)) === viewerCohort)
+    .filter((request) => !swapBlockReason(request, viewer, requesters.get(id(request.student)))).map((request) => publicRequest(request, 'eligible'));
 }
 
 // Req 37 - one transaction: the first valid completion wins, nothing is applied partially.
@@ -123,6 +160,7 @@ export async function completeSwapRequest(viewerId, requestId, now = new Date())
   const session = await mongoose.startSession();
   try {
     let result;
+    let moves;
     await session.withTransaction(async () => {
       const request = await SwapRequest.findById(requestId).session(session).lean();
       if (!request || id(request.student) === id(viewerId)) throw new SwapError(404, 'Swap request not found.');
@@ -136,6 +174,10 @@ export async function completeSwapRequest(viewerId, requestId, now = new Date())
       if (!viewerDoc) throw new SwapError(404, 'Student not found.');
       const reason = swapBlockReason(request, viewer, requester);
       if (reason) throw new SwapError(409, reason);
+      const cohorts = await cohortsOf([viewer?.templateId, requester?.templateId], session);
+      if (!cohorts.get(id(viewer?.templateId)) || cohorts.get(id(viewer.templateId)) !== cohorts.get(id(requester?.templateId))) {
+        throw new SwapError(409, 'You can only swap with a student in your own major and semester.');
+      }
       if (await SwapRequest.exists({ student: viewerId, status: 'Open' }).session(session)) throw new SwapError(409, 'Withdraw your own open swap request before completing another.');
       const claimed = await SwapRequest.findOneAndUpdate({ _id: request._id, status: 'Open' },
         { $set: { status: 'Completed', completedBy: viewerId, completedAt: now, completedGroup: viewer.groupNumber } }, { session, new: true });
@@ -151,7 +193,13 @@ export async function completeSwapRequest(viewerId, requestId, now = new Date())
       await setStatus(request.student, 'Swap Completed', { session });
       await setStatus(viewerId, 'Swap Completed', { session });
       result = claimed.toObject();
+      moves = { requester: request.student, from: request.currentGroup, to: viewer.groupNumber };
     });
+    // Requirement 117: both students hear about the completed swap (the other stays anonymous, req. 36).
+    await notifySwapEvent(moves.requester, `swap-request:${result._id}:completed:requester`, 'Schedule swap completed',
+      `Your swap request was completed: you moved from Group ${moves.from} to Group ${moves.to}. Your new timetable is in My schedule.`);
+    await notifySwapEvent(viewerId, `swap-request:${result._id}:completed:completer`, 'Schedule swap completed',
+      `You completed a swap: you moved from Group ${moves.to} to Group ${moves.from}. Your new timetable is in My schedule.`);
     return publicRequest(result, 'completed');
   } finally { await session.endSession(); }
 }

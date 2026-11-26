@@ -72,3 +72,18 @@
   .swap-tabs { gap: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .swap-tabs button { font-size: .81rem; line-height: 1.35; }
 }
+
+/* Swap groups: the list of desired groups being collected (or the open request). */
+.swap-request-list { display: grid; gap: 10px; margin: 18px 0 22px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius-card, 10px); background: var(--surface-soft); }
+.swap-request-list-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.swap-request-list h2 { margin: 0; font: 650 1rem/1.35 var(--font-ui); }
+.swap-request-list p { margin: 0; color: var(--ink-soft, var(--muted)); font-size: .9rem; }
+.swap-request-note { color: var(--muted) !important; font-size: .85rem !important; }
+.swap-request-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.swap-request-chips li { display: inline-flex; align-items: center; border: 1px solid var(--line-strong, var(--line)); border-radius: 999px; background: var(--surface); font-size: .875rem; font-weight: 600; color: var(--ink); }
+.swap-request-chips li:not(:has(button)) { padding: 6px 12px; }
+.swap-chip-label { padding: 6px 4px 6px 12px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.swap-chip-label:hover { color: var(--accent); }
+.swap-chip-remove { display: grid; place-items: center; width: 26px; height: 26px; margin-right: 3px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.swap-chip-remove:hover:enabled { background: var(--surface-selected); color: var(--negative); }
+.swap-destination-action .action svg { flex: none; }
