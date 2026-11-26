@@ -23,6 +23,10 @@ import './admin.css';
 const section = (id, label, Component, action = null) => ({ id, label, Component, action });
 const single = (title, Component) => ({ title, tabs: [section('main', title, Component)] });
 
+// The two tabs of the coordinator's Standard schedules page.
+const ScheduleTemplatesTab = (props) => <StandardSchedulesPage {...props} part="templates" />;
+const ScheduleAssignmentTab = (props) => <StandardSchedulesPage {...props} part="assign" />;
+
 const WORKSPACES = {
   administrator: {
     students: single('Student directory', StudentsPage),
@@ -46,11 +50,13 @@ const WORKSPACES = {
           { label: 'New extra-hours request', path: 'request-extra-hours' }),
       ],
     },
-    'advising-setup': {
-      title: 'Advising setup',
+    // Separate pages: advisors serve advising students; standard schedules serve normal students.
+    advisors: single('Advisors', AdvisorsPage),
+    'standard-schedules': {
+      title: 'Standard schedules',
       tabs: [
-        section('advisors', 'Advisors', AdvisorsPage),
-        section('standard-schedules', 'Standard schedules', StandardSchedulesPage),
+        section('templates', 'Manage schedules', ScheduleTemplatesTab),
+        section('assign', 'Assign students', ScheduleAssignmentTab),
       ],
     },
     records: {
@@ -70,12 +76,17 @@ const ALIASES = {
     admin: 'workflow-dashboard',
     'staff-slot-changes': 'requests/slot-changes',
     'extra-hours-approvals': 'requests/extra-hours',
+    // The former "Advising setup" tabs.
+    'advising-setup': 'advisors',
+    'advising-setup/advisors': 'advisors',
+    'advising-setup/standard-schedules': 'standard-schedules',
   },
 };
 
 export function canonicalPath(role, path) {
-  const [view] = String(path || '').split('/');
-  return ALIASES[role]?.[view] ?? path;
+  const full = String(path || '');
+  const [view] = full.split('/');
+  return ALIASES[role]?.[full] ?? ALIASES[role]?.[view] ?? path;
 }
 
 export function hasStaffWorkspace(role, view) {

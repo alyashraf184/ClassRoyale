@@ -6,6 +6,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { notifyAdvisor } from '../services/advisorNotificationService.js';
 import { findEnrolledTerm, sameTerm } from '../services/enrolledTerm.js';
 import mongoose from 'mongoose';
+import { sendError } from '../utils/userFacingError.js';
 import { reviewSlotChange, mayReviewSlotChange } from '../services/slotChangeReviewService.js';
 
 const router = Router();
@@ -19,7 +20,7 @@ router.get('/students/:studentId', requireAuth, requireRole('advisor', 'coordina
       .select('term reason status responseNote reviewedAt reviewedBy createdAt updatedAt')
       .populate('term', 'name').populate('reviewedBy', 'fullName').sort({ createdAt: -1, _id: -1 }).lean();
     return res.json({ requests, canReview: mayReviewSlotChange({ id: req.authenticatedUserId, role: req.authenticatedUserRole }, student) });
-  } catch { return res.status(500).json({ error: 'Unable to load slot-change requests.' }); }
+  } catch (error) { return sendError(res, error, 'loading slot-change requests', 500); }
 });
 
 router.post('/:id/decision', requireAuth, requireRole('advisor', 'coordinator'), async (req, res) => {
@@ -65,7 +66,7 @@ router.post('/', async (req, res) => {
     return res.status(201).json({ request });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ error: 'This slot-change request already exists.' });
-    return res.status(400).json({ error: error.message });
+    return sendError(res, error, 'submitting the slot-change request', 400);
   }
 });
 
@@ -86,8 +87,8 @@ router.delete('/:id', async (req, res) => {
       eventKey: `slot-change:${request._id}:withdrawn`,
     });
     return res.json({ request });
-  } catch {
-    return res.status(500).json({ error: 'Unable to withdraw the slot-change request.' });
+  } catch (error) {
+    return sendError(res, error, 'withdrawing the slot-change request', 500);
   }
 });
 

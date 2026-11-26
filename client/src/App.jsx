@@ -1,4 +1,5 @@
 import Button from './components/Button.jsx';
+import { withReason } from './utils/apiErrors.js';
 import StudentExtraHoursPaymentPanel from './advising/StudentExtraHoursPaymentPanel.jsx';
 import useNavigationState, { animatePress, transitionNavigation } from './hooks/useNavigationState.js';
 import ExtraHoursRequestPanel from './advising/ExtraHoursRequestPanel.jsx';
@@ -116,7 +117,7 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     try {
       window.localStorage.setItem('classroyale-theme', theme);
-    } catch {}
+    } catch { /* Remembering the theme is optional (some private windows block storage); it still applies. */ }
     document.querySelector('meta[name="theme-color"]')?.setAttribute(
       'content',
       theme === 'dark' ? '#171419' : '#f8f6f0'
@@ -215,7 +216,7 @@ export default function App() {
       setCalendarMessage('Google Calendar connected and synchronized.');
       window.history.replaceState({}, '', window.location.pathname);
     } else if (calendar === 'error') {
-      setCalendarMessage(`Google Calendar connection failed: ${params.get('message') || 'Unknown error.'}`);
+      setCalendarMessage(`Google Calendar connection failed: ${params.get('message') || 'Google didn’t say why. Try connecting again.'}`);
       window.history.replaceState({}, '', window.location.pathname);
     }
   }, []);
@@ -283,10 +284,8 @@ export default function App() {
       }
 
       setUnreadCount(result.unreadCount);
-    } catch {
-      setNotificationError(
-        'Notifications could not be loaded. Please try again.'
-      );
+    } catch (failure) {
+      setNotificationError(withReason('Notifications could not be loaded', failure));
     } finally {
       setIsLoadingNotifications(false);
     }
@@ -332,10 +331,8 @@ export default function App() {
       setRecentNotifications(updateItem);
       setNotifications(updateItem);
       setUnreadCount(result.unreadCount);
-    } catch {
-      setNotificationError(
-        'The read status could not be updated. Please try again.'
-      );
+    } catch (failure) {
+      setNotificationError(withReason('The read status could not be updated', failure));
     } finally {
       setUpdatingNotificationId(null);
     }
@@ -446,12 +443,10 @@ export default function App() {
       enterSession(result.user);
       setPassword('');
       setApiAvailable(true);
-    } catch {
+    } catch (failure) {
       setApiAvailable(false);
 
-      setErrorMessage(
-        'The sign-in service is unavailable. Please try again shortly.'
-      );
+      setErrorMessage(withReason('Signing in failed', failure));
     } finally {
       setIsSubmitting(false);
     }
@@ -480,10 +475,8 @@ export default function App() {
 
       setEmail('');
       setPassword('');
-    } catch {
-      setErrorMessage(
-        'Unable to log out. Please try again.'
-      );
+    } catch (failure) {
+      setErrorMessage(withReason('Logging out failed', failure));
     } finally {
       setIsLoggingOut(false);
     }
@@ -534,10 +527,8 @@ export default function App() {
       }
 
       setProfile(result.profile);
-    } catch {
-      setProfileError(
-        'Your profile could not be loaded. Please try again.'
-      );
+    } catch (failure) {
+      setProfileError(withReason('Your profile could not be loaded', failure));
     } finally {
       setIsLoadingProfile(false);
     }
@@ -595,12 +586,10 @@ export default function App() {
 
       setResetMessage(result.message);
       setAuthView('confirm-reset');
-    } catch {
+    } catch (failure) {
       setApiAvailable(false);
 
-      setErrorMessage(
-        'The sign-in service is unavailable. Please try again shortly.'
-      );
+      setErrorMessage(withReason('The verification code could not be sent', failure));
     } finally {
       setIsSubmitting(false);
     }
@@ -652,12 +641,10 @@ export default function App() {
       setConfirmPassword('');
 
       setAuthView('reset-complete');
-    } catch {
+    } catch (failure) {
       setApiAvailable(false);
 
-      setErrorMessage(
-        'The sign-in service is unavailable. Please try again shortly.'
-      );
+      setErrorMessage(withReason('The password could not be reset', failure));
     } finally {
       setIsSubmitting(false);
     }

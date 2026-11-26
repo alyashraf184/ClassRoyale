@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import User from '../models/User.js';
 import ScheduleActivityHistory from '../models/ScheduleActivityHistory.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { sendError } from '../utils/userFacingError.js';
 
 const router = Router();
 
@@ -17,8 +18,8 @@ router.get('/', async (_req, res) => {
       .lean();
 
     res.json({ history });
-  } catch {
-    res.status(500).json({ error: 'Unable to load schedule activity history.' });
+  } catch (error) {
+    sendError(res, error, 'loading schedule activity history', 500);
   }
 });
 
@@ -45,8 +46,8 @@ router.get('/students/:studentId', async (req, res) => {
       .lean();
 
     res.json({ history });
-  } catch {
-    res.status(500).json({ error: 'Unable to load student schedule history.' });
+  } catch (error) {
+    sendError(res, error, 'loading student schedule history', 500);
   }
 });
 

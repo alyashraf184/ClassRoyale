@@ -10,7 +10,7 @@ function optionText(children) {
 function collectOptions(children) {
   return Children.toArray(children).flatMap((child) => {
     if (!isValidElement(child)) return [];
-    if (child.type === 'option') return [{ value: String(child.props.value ?? optionText(child.props.children)), label: optionText(child.props.children), disabled: child.props.disabled }];
+    if (child.type === 'option') return [{ value: String(child.props.value ?? optionText(child.props.children)), label: optionText(child.props.children), disabled: child.props.disabled, hidden: child.props.hidden }];
     return collectOptions(child.props.children);
   });
 }
@@ -38,9 +38,11 @@ export default function Dropdown({ children, value = '', onChange, multiple = fa
   const [query, setQuery] = useState('');
   const allOptions = collectOptions(children);
   // While searching, the empty "Select …" placeholder is hidden and only matches are listed.
+  // Hidden options (placeholders such as "Unassigned") label the closed field but aren't listed.
+  const listed = allOptions.filter((option) => !option.hidden);
   const options = searchable && query.trim()
-    ? allOptions.filter((option) => option.value !== '' && matches(option.label, query))
-    : allOptions;
+    ? listed.filter((option) => option.value !== '' && matches(option.label, query))
+    : listed;
   const values = multiple ? (Array.isArray(value) ? value.map(String) : []) : [String(value)];
   const selected = allOptions.filter((option) => values.includes(option.value) && (!multiple || option.value !== ''));
   const allOption = allOptions.find((option) => option.value === '');
@@ -63,16 +65,16 @@ export default function Dropdown({ children, value = '', onChange, multiple = fa
   function show() {
     if (disabled) return;
     setQuery('');
-    const selectedIndex = allOptions.findIndex((option) => !option.disabled && values.includes(option.value));
-    setActive(selectedIndex >= 0 ? selectedIndex : allOptions.findIndex((option) => !option.disabled));
+    const selectedIndex = listed.findIndex((option) => !option.disabled && values.includes(option.value));
+    setActive(selectedIndex >= 0 ? selectedIndex : listed.findIndex((option) => !option.disabled));
     setOpen(true);
   }
 
   function filter(text) {
     setQuery(text);
     const next = searchable && text.trim()
-      ? allOptions.filter((option) => option.value !== '' && matches(option.label, text))
-      : allOptions;
+      ? listed.filter((option) => option.value !== '' && matches(option.label, text))
+      : listed;
     setActive(Math.max(0, next.findIndex((option) => !option.disabled)));
   }
 

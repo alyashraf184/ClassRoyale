@@ -1,4 +1,6 @@
 import useNavigationState from '../hooks/useNavigationState.js';
+import { responseErrorMessage, withReason } from '../utils/apiErrors.js';
+import { cycleNote, isOnCycle } from '../utils/semester.js';
 import { Change, useConfirm } from '../components/ConfirmDialog.jsx';
 import { CalendarClock, Copy } from 'lucide-react';
 import Button from '../components/Button.jsx';
@@ -62,10 +64,10 @@ export default function TermsPage({ onSessionExpired, onNavigate }) {
       const response = await fetch('/api/terms', { credentials: 'include' });
       if (response.status === 401) return onSessionExpired();
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
+      if (!response.ok) throw new Error(responseErrorMessage(response, result));
       setTerms(result.terms);
-    } catch {
-      setLoadError('Terms could not be loaded. Please try again.');
+    } catch (failure) {
+      setLoadError(withReason('Terms could not be loaded', failure));
     } finally {
       setIsLoading(false);
     }
@@ -115,6 +117,13 @@ export default function TermsPage({ onSessionExpired, onNavigate }) {
     }, () => handleSubmit());
   }
 
+  // A semester can hold study groups if the season runs it, or if this term already had them.
+  function cycleAllowed(major, semester) {
+    if (isOnCycle(form.season, semester)) return true;
+    return Boolean(editingTerm && editingTerm.season === form.season
+      && editingTerm.studyGroups?.some((entry) => entry.major === major && entry.semester === semester && entry.count > 0));
+  }
+
   async function handleSubmit(event) {
     event?.preventDefault();
     setFormError('');
@@ -125,7 +134,8 @@ export default function TermsPage({ onSessionExpired, onNavigate }) {
         method: editingTerm ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ ...form, studyGroups: studyGroupPayload(form.studyGroups) }),
+        body: JSON.stringify({ ...form, studyGroups: studyGroupPayload(form.studyGroups).map((entry) => (
+          cycleAllowed(entry.major, entry.semester) ? entry : { ...entry, count: 0 })) }),
       });
       if (response.status === 401) return onSessionExpired();
       const result = await response.json();
@@ -137,8 +147,8 @@ export default function TermsPage({ onSessionExpired, onNavigate }) {
       setIsCreating(false);
       setNotice(`${result.term.name} was ${editingTerm ? 'updated' : 'created'}.`);
       await loadTerms();
-    } catch {
-      setFormError('The server is unavailable. Please try again shortly.');
+    } catch (failure) {
+      setFormError(withReason('The term could not be saved', failure));
     } finally {
       setIsSaving(false);
     }
@@ -192,6 +202,7 @@ export default function TermsPage({ onSessionExpired, onNavigate }) {
           <fieldset className="term-study-groups">
             <legend>Study groups</legend>
             <p>How many study groups (cohorts of normal students) each major's semester has this term. Coordinators can only create standard schedule templates and assign students within these groups. Leave a semester blank if it has none.</p>
+            <p className="term-cycle-note">{cycleNote(form.season)} Other semesters are off-cycle and can't have study groups.</p>
             <div className="admin-table-wrap">
               <table className="admin-table term-study-group-table">
                 <thead>
@@ -205,8 +216,10 @@ export default function TermsPage({ onSessionExpired, onNavigate }) {
                     <tr key={major}>
                       <th scope="row">{major}</th>
                       {SEMESTERS.map((semester) => (
-                        <td key={semester}>
+                        <td key={semester} className={cycleAllowed(major, semester) ? undefined : 'is-off-cycle'}>
                           <input type="number" min="0" max="20" step="1" inputMode="numeric"
+                            disabled={!cycleAllowed(major, semester)}
+                            title={cycleAllowed(major, semester) ? undefined : `Not a ${form.season} semester`}
                             aria-label={`${major} semester ${semester} study groups`}
                             value={form.studyGroups[major][semester]}
                             onChange={(e) => setField('studyGroups', {

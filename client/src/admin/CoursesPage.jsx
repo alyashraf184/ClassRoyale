@@ -1,4 +1,6 @@
 import ConfirmDialog, { Change, useConfirm } from '../components/ConfirmDialog.jsx';
+import { responseErrorMessage, withReason } from '../utils/apiErrors.js';
+import { semesterSeason } from '../utils/semester.js';
 import { PencilLine, Trash2 } from 'lucide-react';
 import Button from '../components/Button.jsx';
 import IconButton from '../components/IconButton.jsx';
@@ -61,10 +63,10 @@ export default function CoursesPage({ onSessionExpired }) {
       const response = await fetch('/api/courses', { credentials: 'include' });
       if (response.status === 401) return onSessionExpired();
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
+      if (!response.ok) throw new Error(responseErrorMessage(response, result));
       setCourses(result.courses);
-    } catch {
-      setLoadError('Courses could not be loaded. Please try again.');
+    } catch (failure) {
+      setLoadError(withReason('Courses could not be loaded', failure));
     } finally {
       setIsLoading(false);
     }
@@ -84,10 +86,10 @@ export default function CoursesPage({ onSessionExpired }) {
       const response = await fetch(`/api/courses/${courseId}`, { credentials: 'include' });
       if (response.status === 401) return onSessionExpired();
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
+      if (!response.ok) throw new Error(responseErrorMessage(response, result));
       setDetail(result);
-    } catch {
-      setDetailError('The course details could not be loaded. Please try again.');
+    } catch (failure) {
+      setDetailError(withReason('The course details could not be loaded', failure));
     } finally {
       setIsLoadingDetail(false);
     }
@@ -117,8 +119,8 @@ export default function CoursesPage({ onSessionExpired }) {
       setIsViewing(false);
       setNotice(`${result.deleted.code} – ${result.deleted.name} was deleted.`);
       await loadCourses();
-    } catch {
-      setDeleteError('The server is unavailable. Please try again shortly.');
+    } catch (failure) {
+      setDeleteError(withReason('The course could not be deleted', failure));
       setDeleteTarget(null);
     } finally {
       setIsDeleting(false);
@@ -210,8 +212,8 @@ export default function CoursesPage({ onSessionExpired }) {
       await loadCourses();
       if (editingCourse && !editFromList) await openDetails(editingCourse._id);
       setNotice(message);
-    } catch {
-      setFormError('The server is unavailable. Please try again shortly.');
+    } catch (failure) {
+      setFormError(withReason('The course could not be saved', failure));
     } finally {
       setIsSaving(false);
     }
@@ -416,6 +418,12 @@ export default function CoursesPage({ onSessionExpired }) {
                 ))}
               </div>
               {fieldErrors.offeringSeasons && <p className="field-error">{fieldErrors.offeringSeasons}</p>}
+              {Number(form.recommendedSemester) >= 1 && !form.offeringSeasons.includes(semesterSeason(form.recommendedSemester)) && (
+                <p className="field-warning">
+                  Semester {form.recommendedSemester} is a {semesterSeason(form.recommendedSemester)} semester, but this course isn’t offered in {semesterSeason(form.recommendedSemester)}.
+                  That’s fine for a course deliberately taught in another season; otherwise tick {semesterSeason(form.recommendedSemester)}.
+                </p>
+              )}
             </fieldset>
           </div>
 

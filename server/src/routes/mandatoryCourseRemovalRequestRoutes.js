@@ -2,6 +2,7 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { REMOVAL_REQUEST_STATUSES } from '../models/MandatoryCourseRemovalRequest.js';
+import { sendError } from '../utils/userFacingError.js';
 import {
   createMandatoryCourseRemovalRequest,
   decideMandatoryCourseRemovalRequest,
@@ -43,7 +44,7 @@ router.get('/', requireRole('coordinator'), async (request, response) => {
   } catch (error) {
     if (error.status) return response.status(error.status).json({ error: error.message });
     console.error('Unable to list mandatory-course removal requests:', error.message);
-    return response.status(500).json({ error: 'Unable to load mandatory-course removal requests.' });
+    return sendError(response, error, 'loading mandatory-course removal requests', 500);
   }
 });
 
@@ -54,7 +55,7 @@ router.get('/:id', requireRole('coordinator'), async (request, response) => {
     return response.json({ request: removalRequest });
   } catch (error) {
     console.error('Unable to load mandatory-course removal request details:', error.message);
-    return response.status(500).json({ error: 'Unable to load mandatory-course removal request details.' });
+    return sendError(response, error, 'loading mandatory-course removal request details', 500);
   }
 });
 

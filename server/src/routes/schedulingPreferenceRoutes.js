@@ -10,6 +10,7 @@ import { preferenceSummary } from '../services/schedulingPreferenceSerializer.js
 import { validateSchedulingPreferences } from '../validation/schedulingPreferenceValidation.js';
 import { createStaffSchedulingPreferenceRouter } from './staffSchedulingPreferenceRoutes.js';
 import { findEnrolledTerm, sameTerm } from '../services/enrolledTerm.js';
+import { sendError } from '../utils/userFacingError.js';
 
 // `now` is injectable so the deadline rule can be tested at exact moments.
 export function createSchedulingPreferenceRouter({ now = () => new Date() } = {}) {
@@ -115,7 +116,7 @@ router.put('/me/terms/:termId', async (request, response) => {
 router.use((error, _request, response, next) => {
   if (response.headersSent) return next(error);
   console.error('Scheduling preference request failed:', error.message);
-  return response.status(500).json({ error: 'Unable to load scheduling preferences. Please try again.' });
+  return sendError(response, error, 'loading scheduling preferences', 500);
 });
 
 return router;

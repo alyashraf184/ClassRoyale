@@ -9,6 +9,7 @@ import { STUDENT_MAJORS } from '../utils/majors.js';
 import { notifyAdvisor } from '../services/advisorNotificationService.js';
 import { ADVISING_REASONS } from '../models/advisingReasons.js';
 import { buildAdvisingStudentOverview } from '../services/advisingStudentOverview.js';
+import { sendError } from '../utils/userFacingError.js';
 
 const router = Router();
 
@@ -191,7 +192,7 @@ router.get(
       });
     } catch (error) {
       console.error('Unable to load student directory filter options:', error.message);
-      return response.status(500).json({ error: 'Unable to load student directory filter options.' });
+      return sendError(response, error, 'loading student directory filter options', 500);
     }
   },
 );
@@ -264,7 +265,7 @@ router.get(
       });
     } catch (error) {
       console.error('Unable to load student details:', error.message);
-      return response.status(500).json({ error: 'Unable to load student details.' });
+      return sendError(response, error, 'loading student details', 500);
     }
   }
 );
@@ -397,7 +398,7 @@ router.patch(
 
 router.use((error, _request, response, _next) => {
   console.error('Student directory request failed:', error.message);
-  return response.status(500).json({ error: 'Unable to complete the student directory request.' });
+  return sendError(response, error, 'completing the student directory request', 500);
 });
 
 export default router;

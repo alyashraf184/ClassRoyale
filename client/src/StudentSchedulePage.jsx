@@ -1,4 +1,5 @@
 import Button from './components/Button.jsx';
+import { isOnCycle, seasonOf, semesterNumber } from './utils/semester.js';
 import { useConfirm } from './components/ConfirmDialog.jsx';
 import { ClipboardCheck } from 'lucide-react';
 
@@ -188,6 +189,11 @@ export default function StudentSchedulePage({
         ? 'Ready for Student Review'
         : 'Draft schedule';
 
+  // Off-cycle students (e.g. semester 4 in a Winter term) aren't on the regular odd/even path.
+  const scheduleSeason = seasonOf(schedule.term);
+  const studentSemester = semesterNumber(data.student.currentSemester);
+  const offCycle = ['Winter', 'Spring'].includes(scheduleSeason) && studentSemester >= 1 && !isOnCycle(scheduleSeason, studentSemester);
+
   const totalCredits = schedule.courses.reduce(
     (sum, course) => sum + Number(course.creditHours || 0),
     0
@@ -253,10 +259,16 @@ export default function StudentSchedulePage({
       </div>
 
       {schedule.status !== 'processed' && <p className="schedule-status-note">This draft is provisional.</p>}
+      {offCycle && (
+        <p className="schedule-status-note is-off-cycle no-print" role="note">
+          Off-cycle student: semester {studentSemester} in a {scheduleSeason} term ({scheduleSeason} normally runs {scheduleSeason === 'Winter' ? 'odd' : 'even'} semesters).
+          Check their mandatory and eligible courses carefully: the regular semester plan may not line up.
+        </p>
+      )}
 
       {data.processing?.canReopen && (
         <form
-          className="course-detail-card no-print"
+          className="course-detail-card reopen-schedule-form no-print"
           onSubmit={(event) => {
             event.preventDefault();
             saveAction('reopen', 'POST', {
@@ -264,28 +276,37 @@ export default function StudentSchedulePage({
             });
           }}
         >
-          <h2>Reopen processed schedule</h2>
+          <div className="reopen-schedule-heading">
+            <h2>Reopen processed schedule</h2>
+            <p>Reopening turns the processed schedule back into an editable draft. The reason is kept in the schedule's activity history.</p>
+          </div>
 
-          <label>
-            Reason for reopening
+          <div className="admin-field">
+            <label htmlFor="reopen-reason">Reason for reopening</label>
             <textarea
+              id="reopen-reason"
+              rows={3}
               required
               maxLength={2000}
               value={reopenReason}
               disabled={saving}
+              placeholder="For example: the student failed a prerequisite and needs a different course."
               onChange={(event) =>
                 setReopenReason(event.target.value)
               }
             />
-          </label>
+            <small className="reopen-reason-count">{reopenReason.length} / 2000</small>
+          </div>
 
-          <Button
-            variant="primary"
-            type="submit"
-            disabled={saving || !reopenReason.trim()}
-          >
-            Reopen schedule
-          </Button>
+          <div className="reopen-schedule-actions">
+            <Button
+              variant="primary"
+              type="submit"
+              disabled={saving || !reopenReason.trim()}
+            >
+              Reopen schedule
+            </Button>
+          </div>
 
           {actionError && (
             <p

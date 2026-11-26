@@ -144,5 +144,7 @@ vite.config.ts.timestamp-*
 
 # Test-data seed backups (server/src/scripts/seedTestData.js)
 server/seed-backups/
+# Full database backups (server/src/scripts/backupDatabase.js); they contain password hashes
+server/db-backups/
 
 /blobtesting.bundle

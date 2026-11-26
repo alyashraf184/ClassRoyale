@@ -1,4 +1,5 @@
 import Button from '../components/Button.jsx';
+import { responseErrorMessage } from '../utils/apiErrors.js';
 import Dropdown from '../components/Dropdown.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 import { useEffect, useState } from 'react';
@@ -25,7 +26,7 @@ export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired, embe
       if (res.status === 401) return onSessionExpired();
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      if (!res.ok) throw new Error(responseErrorMessage(res, data));
 
       setRequests(data.requests);
     } catch (err) {
@@ -79,7 +80,7 @@ export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired, embe
       <div className="record-filters">
         <form onSubmit={handleSearch}>
           <input
-            type="text"
+            type="search"
             aria-label="Search students by ID or name"
             placeholder="Student ID or name"
             value={search}

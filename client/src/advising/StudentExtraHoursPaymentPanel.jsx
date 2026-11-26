@@ -1,4 +1,5 @@
 import Button from '../components/Button.jsx';
+import { withReason, responseErrorMessage } from '../utils/apiErrors.js';
 import { Change, useConfirm } from '../components/ConfirmDialog.jsx';
 import { CalendarClock, CreditCard, Wallet } from 'lucide-react';
 import LoadingState from '../components/LoadingState.jsx';
@@ -58,7 +59,7 @@ export default function StudentExtraHoursPaymentPanel({ onBack, onSessionExpired
       const response = await fetch('/api/extra-hours/me', { credentials: 'include' });
       if (response.status === 401) return onSessionExpired();
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Failed to load requests.');
+      if (!response.ok) throw new Error(responseErrorMessage(response, result));
       setRequests(result.requests);
     } catch (err) {
       setError(err.message);
@@ -95,7 +96,7 @@ export default function StudentExtraHoursPaymentPanel({ onBack, onSessionExpired
         setHistoryData(prev => ({ ...prev, [id]: result.history }));
         setExpandedHistory(id);
       }
-    } catch (err) { setError('Unable to load decision history.'); }
+    } catch (err) { setError(withReason('The decision history could not be loaded', err)); }
   };
 
   if (loading) return <LoadingState label="Loading extra-hours requests" />;

@@ -7,7 +7,6 @@ import '../models/CourseOffering.js';
 import '../models/Course.js';
 import { cairoDateOf } from './advisingDeadlineService.js';
 import { eligibleSwapDestinations } from './swapDestinationService.js';
-import { deriveBlockingStep } from '../utils/workflowStatus.js';
 
 export class SwapError extends Error {
   constructor(status, message) { super(message); this.name = 'SwapError'; this.status = status; }
@@ -50,7 +49,7 @@ function publicRequest(request, role = 'owner') {
 }
 
 async function setStatus(userId, status, options = {}) {
-  await User.updateOne({ _id: userId }, { $set: { 'studentProfile.scheduleStatus': status, 'studentProfile.blockingStep': deriveBlockingStep(status) } }, options);
+  await User.updateOne({ _id: userId }, { $set: { 'studentProfile.scheduleStatus': status } }, options);
 }
 
 // Called before every swap action and read: open requests of a term that has started become Expired.
@@ -62,7 +61,7 @@ export async function expireDueSwapRequests(now = new Date()) {
   if (!due.length) return 0;
   await SwapRequest.updateMany({ _id: { $in: due.map((r) => r._id) }, status: 'Open' }, { $set: { status: 'Expired', expiredAt: now } });
   for (const request of due) {
-    await User.updateOne({ _id: request.student, 'studentProfile.scheduleStatus': 'Swap Request Open' }, { $set: { 'studentProfile.scheduleStatus': 'Swap Expired', 'studentProfile.blockingStep': deriveBlockingStep('Swap Expired') } });
+    await User.updateOne({ _id: request.student, 'studentProfile.scheduleStatus': 'Swap Request Open' }, { $set: { 'studentProfile.scheduleStatus': 'Swap Expired' } });
   }
   return due.length;
 }

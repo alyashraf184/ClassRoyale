@@ -1,4 +1,5 @@
 import Dropdown from '../components/Dropdown.jsx';
+import { responseErrorMessage } from '../utils/apiErrors.js';
 import Button from '../components/Button.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import '../swaps/swaps.css';
@@ -9,7 +10,7 @@ async function call(path, options, onSessionExpired) {
   const response = await fetch(path, { credentials: 'include', ...options });
   if (response.status === 401) { onSessionExpired(); throw new Error('Your session has expired.'); }
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || 'Something went wrong. Please try again.');
+  if (!response.ok) throw new Error(responseErrorMessage(response, result));
   return result;
 }
 const slotText = (slot) => (slot ? `Group ${slot.groupNumber}: ${meetingsFor(slot).map((m) => `${m.day} ${m.startTime}–${m.endTime} (${m.room})`).join(', ')}` : '—');

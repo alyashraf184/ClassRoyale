@@ -4,11 +4,13 @@ import Course from '../models/Course.js';
 import CourseOffering from '../models/CourseOffering.js';
 import Term from '../models/Term.js';
 import StandardScheduleTemplate from '../models/StandardScheduleTemplate.js';
+import SwapRequest from '../models/SwapRequest.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { buildProcessedSchedule, normalizeCourses, validateTemplateCourses } from '../services/standardScheduleService.js';
 import { notifyScheduleProcessed } from '../services/studentNotificationService.js';
 import { STUDENT_MAJORS } from '../utils/majors.js';
-import { studyGroupCount, studyGroupProblem } from '../utils/studyGroups.js';
+import { databaseError, sendError } from '../utils/userFacingError.js';
+import { cycleDescription, isOnCycle, studyGroupCount, studyGroupProblem } from '../utils/studyGroups.js';
 
 const router = Router();
 
@@ -32,12 +34,25 @@ router.use(requireAuth, requireRole(...STAFF_ROLES));
 
 // Requirements 28-29: a template belongs to one of the term's study groups, and every course it
 // registers must be an offering open to that major and semester.
-async function templateProblem(termDoc, { major, semester, studyGroup, courses }) {
+// `previous` is the template being edited: an older off-cycle template can keep its semester.
+const templateName = (termDoc, major, semester, studyGroup) => `${major} semester ${semester}, group ${studyGroup} in ${termDoc.name}`;
+const DUPLICATE_TEMPLATE = 'A template for that term, major, semester and study group already exists. Edit that template instead.';
+
+async function templateProblem(termDoc, { major, semester, studyGroup, courses }, previous = null) {
   if (!STUDENT_MAJORS.includes(major)) return `Major must be one of: ${STUDENT_MAJORS.join(', ')}.`;
   const semesterNumber = Number(semester);
   if (!Number.isInteger(semesterNumber) || semesterNumber < 1 || semesterNumber > 10) return 'Semester must be from 1 to 10.';
+  const unchanged = previous && String(previous.term) === String(termDoc._id) && previous.semester === semesterNumber;
+  if (!isOnCycle(termDoc.season, semesterNumber) && !unchanged) {
+    return `${cycleDescription(termDoc.season)}, so normal students aren't in semester ${semesterNumber} in ${termDoc.name}.`;
+  }
   const groupProblem = studyGroupProblem(termDoc, major, semesterNumber, studyGroup);
   if (groupProblem) return groupProblem;
+  const existing = await StandardScheduleTemplate.exists({
+    term: termDoc._id, major, semester: semesterNumber, studyGroup: String(studyGroup).trim(),
+    ...(previous ? { _id: { $ne: previous._id } } : {}),
+  });
+  if (existing) return `A template for ${templateName(termDoc, major, semesterNumber, String(studyGroup).trim())} already exists. Edit that template instead.`;
   const ids = (courses ?? []).map((item) => item.courseOffering?._id ?? item.courseOffering).filter(Boolean);
   const offerings = await CourseOffering.find({ _id: { $in: ids } }).populate('course', 'code').lean();
   const closed = offerings.find((offering) => !offering.eligibleMajors?.includes(major)
@@ -63,7 +78,7 @@ router.get('/templates', async (req, res) => {
 
     res.json({ templates });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendError(res, error, 'loading standard schedule templates', 500);
   }
 });
 
@@ -89,8 +104,8 @@ router.post('/templates', async (req, res) => {
 
     res.status(201).json({ template: populated });
   } catch (error) {
-    const status = error.code === 11000 ? 409 : 400;
-    res.status(status).json({ error: error.message });
+    const friendly = databaseError(error, DUPLICATE_TEMPLATE);
+    res.status(friendly?.status ?? 400).json({ error: friendly?.message ?? error.message });
   }
 });
 
@@ -107,7 +122,7 @@ router.put('/templates/:id', async (req, res) => {
       semester: req.body.semester ?? template.semester,
       studyGroup: req.body.studyGroup !== undefined ? String(req.body.studyGroup).trim() : template.studyGroup,
       courses: req.body.courses ?? template.courses,
-    });
+    }, template);
     if (problem) return res.status(400).json({ error: problem });
     const resolved = await validateTemplateCourses(req.body.courses ?? template.courses, term);
 
@@ -125,8 +140,8 @@ router.put('/templates/:id', async (req, res) => {
       .populate({ path: 'courses.courseOffering', populate: { path: 'course', select: 'code name creditHours' } });
     res.json({ template: populated });
   } catch (error) {
-    const status = error.code === 11000 ? 409 : 400;
-    res.status(status).json({ error: error.message });
+    const friendly = databaseError(error, DUPLICATE_TEMPLATE);
+    res.status(friendly?.status ?? 400).json({ error: friendly?.message ?? error.message });
   }
 });
 
@@ -138,11 +153,21 @@ router.patch('/templates/:id/publish', async (req, res) => {
       return res.status(400).json({ error: 'isPublished must be a boolean.' });
     }
     if (req.body.isPublished) await validateTemplateCourses(template.courses, template.term);
+    if (!req.body.isPublished && template.isPublished) {
+      // Assigned students' schedules come from this template: unpublishing would hide their schedules
+      // and remove the group from swaps while they stay assigned (the rule offerings follow, req. 27).
+      const assigned = await User.countDocuments({ role: 'normal_student', 'studentProfile.standardScheduleGroup': template._id });
+      if (assigned) {
+        return res.status(409).json({
+          error: `${assigned} student${assigned === 1 ? ' is' : 's are'} assigned to ${template.major} semester ${template.semester}, group ${template.studyGroup}. Move or unassign ${assigned === 1 ? 'them' : 'them all'} on the Assign students tab before unpublishing.`,
+        });
+      }
+    }
     template.isPublished = req.body.isPublished;
     await template.save();
     res.json({ template });
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    sendError(res, error, 'publishing the template', 400);
   }
 });
 
@@ -172,7 +197,7 @@ router.get('/students', async (req, res) => {
       })),
     });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendError(res, error, 'loading normal students', 500);
   }
 });
 
@@ -203,6 +228,9 @@ router.patch('/students/:studentId/standard-group', async (req, res) => {
       new Date(right.term?.termStart || 0) - new Date(left.term?.termStart || 0),
     )[0];
     if (!template) return res.status(400).json({ error: 'A published standard schedule template for this student group does not exist.' });
+    if (!isOnCycle(template.term.season, semesterNumber)) {
+      return res.status(400).json({ error: `${cycleDescription(template.term.season)}; this student is in semester ${semesterNumber}, so they need an advisor-built schedule instead.` });
+    }
     if (Number(studyGroup) > studyGroupCount(template.term, major, semesterNumber)) {
       return res.status(400).json({ error: studyGroupProblem(template.term, major, semesterNumber, studyGroup) });
     }
@@ -241,7 +269,32 @@ router.patch('/students/:studentId/standard-group', async (req, res) => {
       templateId: template._id,
     });
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    sendError(res, error, 'assigning the student', 400);
+  }
+});
+
+// Removes a normal student's standard schedule group (the reverse of the assignment above): their
+// processed schedule is cleared and the template's seats are released.
+router.delete('/students/:studentId/standard-group', async (req, res) => {
+  try {
+    const student = await User.findOne({ _id: req.params.studentId, role: 'normal_student' });
+    if (!student) return res.status(404).json({ error: 'Normal student not found.' });
+    const templateId = student.studentProfile?.standardScheduleGroup;
+    if (!templateId) return res.status(400).json({ error: `${student.fullName} isn't assigned to a standard schedule group.` });
+    if (await SwapRequest.exists({ student: student._id, status: 'Open' })) {
+      return res.status(409).json({ error: `${student.fullName} has an open swap request from this group. It must be withdrawn or expire before they can be unassigned.` });
+    }
+
+    const template = await StandardScheduleTemplate.findById(templateId);
+    if (template) await changeAssignedCounts(template, -1);
+    student.studentProfile.standardScheduleGroup = null;
+    student.studentProfile.processedSchedule = { processedAt: null, templateId: null, term: null, groupNumber: null, courses: [] };
+    student.studentProfile.scheduleStatus = undefined;
+    await student.save();
+
+    res.json({ message: `${student.fullName} was unassigned; they have no standard schedule until they're assigned again.`, studentId: student._id });
+  } catch (error) {
+    sendError(res, error, 'unassigning the student', 400);
   }
 });
 

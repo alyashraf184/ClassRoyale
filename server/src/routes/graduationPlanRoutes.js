@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { GRADUATION_PLAN_STATUSES } from '../models/GraduationPlan.js';
+import { sendError } from '../utils/userFacingError.js';
 import {
   createGraduationPlan,
   decideGraduationPlan,
@@ -37,7 +38,7 @@ router.get('/me', requireRole('advising_student'), async (request, response) => 
     return response.json(result);
   } catch (error) {
     console.error('Unable to load the student’s graduation plan:', error.message);
-    return response.status(500).json({ error: 'Unable to load your graduation plan.' });
+    return sendError(response, error, 'loading your graduation plan', 500);
   }
 });
 
@@ -47,7 +48,7 @@ router.get('/mine', requireRole('advisor'), async (request, response) => {
     return response.json(await listGraduationPlansForAdvisor(request.authenticatedUserId));
   } catch (error) {
     console.error('Unable to list the Advisor’s graduation plans:', error.message);
-    return response.status(500).json({ error: 'Unable to load your graduation plans.' });
+    return sendError(response, error, 'loading your graduation plans', 500);
   }
 });
 
@@ -67,7 +68,7 @@ router.get('/', requireRole('coordinator'), async (request, response) => {
   } catch (error) {
     if (error.status) return response.status(error.status).json({ error: error.message });
     console.error('Unable to list graduation plans:', error.message);
-    return response.status(500).json({ error: 'Unable to load graduation plans.' });
+    return sendError(response, error, 'loading graduation plans', 500);
   }
 });
 
@@ -106,7 +107,7 @@ router.get('/:id', requireRole('advisor', 'coordinator'), async (request, respon
     return response.json({ plan: result });
   } catch (error) {
     console.error('Unable to load graduation plan details:', error.message);
-    return response.status(500).json({ error: 'Unable to load graduation plan details.' });
+    return sendError(response, error, 'loading graduation plan details', 500);
   }
 });
 

@@ -1,4 +1,5 @@
 import Dropdown from '../components/Dropdown.jsx';
+import { withReason } from '../utils/apiErrors.js';
 import ConfirmDialog, { useConfirm } from '../components/ConfirmDialog.jsx';
 import { Send, Trash2 } from 'lucide-react';
 import Button from '../components/Button.jsx';
@@ -156,8 +157,8 @@ export default function GraduationPlanPanel({ studentId, onBack, onSessionExpire
       }
       setNotice('Plan submitted. It is read-only while awaiting the Coordinator’s decision.');
       setRefresh((value) => value + 1);
-    } catch {
-      setSubmitError('The server is unavailable. Please try again shortly.');
+    } catch (failure) {
+      setSubmitError(withReason('The graduation plan could not be submitted', failure));
     } finally {
       setSubmitting(false);
     }

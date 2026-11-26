@@ -234,3 +234,13 @@
   .timetable :is(th, td) { border-color: #bbb; }
   .timetable-class { background: white; border: 1px solid #bbb; border-left-width: 3px; }
 }
+.portal-view .schedule-status-note.is-off-cycle { border-left-color: var(--warning); background: color-mix(in srgb, var(--warning) 10%, var(--surface)); }
+
+/* Advisor: reopening a processed schedule. */
+.portal-view .reopen-schedule-form { display: grid; gap: 14px; max-width: 760px; padding: 20px 22px; }
+.reopen-schedule-heading h2 { margin: 0 0 4px; font: 650 1.1rem/1.35 var(--font-ui); }
+.reopen-schedule-heading p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.reopen-schedule-form .admin-field { gap: 6px; }
+.reopen-schedule-form textarea { width: 100%; min-height: 84px; max-height: 260px; resize: vertical; line-height: 1.5; }
+.reopen-reason-count { justify-self: end; color: var(--muted); font-size: 12px; }
+.reopen-schedule-actions { display: flex; justify-content: flex-start; }

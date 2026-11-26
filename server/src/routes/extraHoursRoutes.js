@@ -8,6 +8,7 @@ import ScheduleDraft from '../models/ScheduleDraft.js';
 import CourseOffering from '../models/CourseOffering.js';
 import User from '../models/User.js';
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
+import { sendError } from '../utils/userFacingError.js';
 import Term from '../models/Term.js';
 
 const router = Router();
@@ -87,7 +88,7 @@ router.post('/', requireAuth, requireRole('advisor'), async (req, res) => {
     ) {
       return res.status(400).json({ error: error.message });
     }
-    return res.status(500).json({ error: 'An unexpected error occurred while creating the request.' });
+    return sendError(res, error, 'creating the extra-hours request', 500);
   }
 });
 
@@ -114,7 +115,7 @@ router.get('/', requireAuth, requireRole('coordinator'), async (req, res) => {
     }
     return res.json({ requests });
   } catch (error) {
-    return res.status(500).json({ error: 'Unable to load requests.' });
+    return sendError(res, error, 'loading requests', 500);
   }
 });
 
@@ -136,7 +137,7 @@ router.patch('/:id/decision', requireAuth, requireRole('coordinator'), async (re
     if (!request) return res.status(409).json({ error: 'Request is no longer pending.' });
     return res.json({ message: `Request ${decision.toLowerCase()}.`, request });
   } catch (error) {
-    return res.status(500).json({ error: 'Unable to process decision.' });
+    return sendError(res, error, 'processing decision', 500);
   }
 });
 
@@ -148,7 +149,7 @@ router.get('/me', requireAuth, requireRole('advising_student'), async (req, res)
       .sort({ createdAt: -1 });
     return res.json({ requests });
   } catch (error) {
-    return res.status(500).json({ error: 'Unable to load your requests.' });
+    return sendError(res, error, 'loading your requests', 500);
   }
 });
 
@@ -193,7 +194,7 @@ router.patch('/:id/settle', requireAuth, requireRole('advising_student'), async 
     return res.json({ message: `Request settled via ${settlementOption}.`, request: result.request });
   } catch (error) {
     if (error.status || error instanceof WalletError) return res.status(error.status ?? 400).json({ error: error.message });
-    return res.status(500).json({ error: 'Unable to process payment.' });
+    return sendError(res, error, 'processing payment', 500);
   }
 });
 
@@ -223,7 +224,7 @@ router.get('/:id/history', requireAuth, async (req, res) => {
     }
     return res.json({ request, history });
   } catch (error) {
-    return res.status(500).json({ error: 'Unable to load history.' });
+    return sendError(res, error, 'loading history', 500);
   }
 });
 
@@ -238,7 +239,7 @@ router.patch('/:id/withdraw', requireAuth, requireRole('advisor'), async (req, r
     if (!request) return res.status(409).json({ error: 'Only your own pending request can be withdrawn.' });
     return res.json({ message: 'Request withdrawn.', request });
   } catch (error) {
-    return res.status(500).json({ error: 'Unable to withdraw request.' });
+    return sendError(res, error, 'withdrawing request', 500);
   }
 });
 

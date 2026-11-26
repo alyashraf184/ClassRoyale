@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { withReason } from '../utils/apiErrors.js';
 import LoadingState from '../components/LoadingState.jsx';
 import { displayBlockingStep, displayWorkflowStatus, statusTone } from '../utils/workflowDisplay.js';
 
@@ -26,8 +27,8 @@ export default function WorkflowDashboardPage({ onSessionExpired }) {
         }
         if (!response.ok) throw new Error(result.error || 'Unable to load dashboard.');
         if (active) setStudents(result.students);
-      } catch {
-        if (active) setError('Unable to load the pending-work dashboard.');
+      } catch (failure) {
+        if (active) setError(withReason('The pending-work dashboard could not be loaded', failure));
       } finally {
         if (active) setLoading(false);
       }

@@ -1,4 +1,5 @@
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import { responseErrorMessage } from '../utils/apiErrors.js';
 import { ArrowLeftRight } from 'lucide-react';
 import Button from '../components/Button.jsx';
 import useNavigationState from '../hooks/useNavigationState.js';
@@ -11,7 +12,7 @@ async function call(path, options, onSessionExpired) {
   const response = await fetch(path, { credentials: 'include', ...options });
   if (response.status === 401) { onSessionExpired(); throw new Error('Your session has expired.'); }
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || 'Something went wrong. Please try again.');
+  if (!response.ok) throw new Error(responseErrorMessage(response, result));
   return result;
 }
 const dateText = (value) => (value ? new Date(value).toLocaleString() : '');

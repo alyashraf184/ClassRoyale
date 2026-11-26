@@ -1,4 +1,6 @@
+// 'Not Assigned' covers normal students without a standard schedule group (never assigned, or unassigned).
 export const NORMAL_STUDENT_WORKFLOW_STATUSES = [
+  'Not Assigned',
   'Schedule Assigned',
   'Swap Request Open',
   'Swap Completed',
@@ -25,6 +27,9 @@ export const STUDENT_WORKFLOW_STATUSES = [
 ];
 
 const BLOCKING_STEP_BY_STATUS = new Map([
+  ['Not Assigned', 'Standard group assignment'],
+  // An advisor has to create the advising student's schedule draft.
+  ['Not Started', 'Create schedule draft'],
   ['Swap Request Open', 'Awaiting confirmation'],
   ['Draft', 'Complete schedule draft'],
   ['Ready for Student Review', 'Student review'],
@@ -57,15 +62,14 @@ export function isWorkflowStatusAllowed(role, status) {
 
 export function deriveWorkflowStatus(student, activeDraft = null, pending = [], settlements = []) {
   const profile = student.studentProfile ?? {};
-  if (student.role === 'normal_student' && isWorkflowStatusAllowed(student.role, profile.scheduleStatus)) {
-    return profile.scheduleStatus;
-  }
-
   if (student.role === 'normal_student') {
-    if (profile.processedSchedule?.processedAt || profile.standardScheduleGroup) {
-      return 'Schedule Assigned';
+    // Without a group there is no schedule, whatever an older stored status says.
+    if (!profile.standardScheduleGroup && !profile.processedSchedule?.processedAt) return 'Not Assigned';
+    // The swap and assignment actions keep the stored status current (open, withdrawn, completed, expired).
+    if (isWorkflowStatusAllowed(student.role, profile.scheduleStatus) && profile.scheduleStatus !== 'Not Assigned') {
+      return profile.scheduleStatus;
     }
-    return null;
+    return 'Schedule Assigned';
   }
   if (student.role !== 'advising_student') return null;
 

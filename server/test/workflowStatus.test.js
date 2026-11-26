@@ -39,18 +39,24 @@ test('workflow status constraints are role-specific', async () => {
 
 test('workflow statuses are derived from completed schedule and draft state', () => {
   const normal = { role: 'normal_student', studentProfile: {} };
-  assert.equal(deriveWorkflowStatus(normal), null);
+  // A normal student without a standard schedule group is "Not Assigned", even with a stale stored status.
+  assert.equal(deriveWorkflowStatus(normal), 'Not Assigned');
+  assert.equal(deriveBlockingStep('Not Assigned'), 'Standard group assignment');
+  assert.equal(deriveWorkflowStatus({ ...normal, studentProfile: { scheduleStatus: 'Swap Completed' } }), 'Not Assigned');
+  assert.equal(deriveWorkflowStatus({ ...normal, studentProfile: { standardScheduleGroup: 'template-id' } }), 'Schedule Assigned');
   assert.equal(deriveWorkflowStatus({
     ...normal,
     studentProfile: { processedSchedule: { processedAt: new Date() } },
   }), 'Schedule Assigned');
   assert.equal(deriveWorkflowStatus({
     ...normal,
-    studentProfile: { scheduleStatus: 'Swap Expired' },
+    studentProfile: { scheduleStatus: 'Swap Expired', standardScheduleGroup: 'template-id' },
   }), 'Swap Expired');
 
   const advising = { role: 'advising_student', studentProfile: {} };
   assert.equal(deriveWorkflowStatus(advising), 'Not Started');
+  // Nobody has created the draft yet, so the advisor is what the student is waiting on.
+  assert.equal(deriveBlockingStep('Not Started'), 'Create schedule draft');
   assert.equal(deriveWorkflowStatus(advising, { updatedAt: new Date(), finalizedAt: null }), 'Draft');
   assert.equal(deriveWorkflowStatus(advising, {
     updatedAt: new Date(),
@@ -94,7 +100,7 @@ test('normal-student swap lifecycle statuses are supported', () => {
   for (const status of ['Swap Request Open', 'Swap Completed', 'Swap Withdrawn', 'Swap Expired']) {
     assert.equal(deriveWorkflowStatus({
       role: 'normal_student',
-      studentProfile: { scheduleStatus: status },
+      studentProfile: { scheduleStatus: status, standardScheduleGroup: 'template-id' },
     }), status);
   }
 });

@@ -28,7 +28,8 @@ const workspaces = {
   coordinator: [
     ['Coordination', [overview, ['workflow-dashboard', 'Pending work', ListChecks], ['students', 'Student directory', Users]]],
     ['Decisions', [['requests', 'Requests', Inbox]]],
-    ['Setup', [['advising-setup', 'Advising setup', UserCog], ['records', 'Records', Receipt]]],
+    ['Setup', [['advisors', 'Advisors', UserCog], ['standard-schedules', 'Standard schedules', CalendarRange]]],
+    ['Records', [['records', 'Records', Receipt]]],
   ],
   // Administrators: every page directly in the sidebar.
   administrator: [

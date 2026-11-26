@@ -8,6 +8,7 @@ import SchedulingPreference from '../models/SchedulingPreference.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { cairoToday, isAdvisingOpen } from '../services/advisingDeadlineService.js';
 import { hasSubmittedPreferences, preferenceItemSummary, rankedItems } from '../services/schedulingPreferenceSerializer.js';
+import { sendError } from '../utils/userFacingError.js';
 
 // Requirement 58: Advisors and Coordinators READ an advising student's preferences while
 // preparing a schedule. Mounted at /api/scheduling-preferences/students. There are no
@@ -94,7 +95,7 @@ router.use((_request, response) => response.status(404).json({ error: 'Not found
 router.use((error, _request, response, next) => {
   if (response.headersSent) return next(error);
   console.error('Staff scheduling preference request failed:', error.message);
-  return response.status(500).json({ error: 'Unable to load scheduling preferences. Please try again.' });
+  return sendError(response, error, 'loading scheduling preferences', 500);
 });
 
 return router;

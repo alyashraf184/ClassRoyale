@@ -22,6 +22,7 @@ import AdvisorMembership from '../models/AdvisorMembership.js';
 
 // Requirement 123
 import { recordScheduleActivity } from '../services/scheduleActivityHistoryService.js';
+import { sendError } from '../utils/userFacingError.js';
 
 const router = Router();
 const STUDENT_ROLES = ['normal_student', 'advising_student'];
@@ -75,8 +76,8 @@ async function currentSchedule(req, res, staff = false) {
         canEdit: ['advisor', 'coordinator'].includes(req.authenticatedUserRole),
         offerings: assessment.offerings.map((o) => ({ course: o.course._id, code: o.course.code,
           groups: o.groups.map((g) => ({ type: g.type, groupNumber: g.groupNumber, ...snapshotGroup(g), remainingCapacity: Math.max(0, g.maxCapacity - g.assignedCount) })) })) } } : {}) });
-  } catch {
-    return res.status(500).json({ error: 'Unable to load the schedule.' });
+  } catch (error) {
+    return sendError(res, error, 'loading the schedule', 500);
   }
 }
 
@@ -221,7 +222,7 @@ router.post('/students/:id/review-ready', requireAuth, requireRole('advisor', 'c
     try { await notifyScheduleReviewReady(req.params.id, draft._id, draft.updatedAt.toISOString()); }
     catch (error) { console.error('Unable to notify student about ready schedule:', error.message); }
     return res.json({ message: 'Ready for Student Review.' });
-  } catch { return res.status(500).json({ error: 'Unable to mark the draft ready.' }); }
+  } catch (error) { return sendError(res, error, 'marking the draft ready', 500); }
 }
 
 );
@@ -427,7 +428,7 @@ router.get('/me/processed-schedule', requireAuth, async (req, res) => {
       schedule,
     });
   } catch (error) {
-    res.status(500).json({ error: 'Unable to load your processed schedule.' });
+    sendError(res, error, 'loading your processed schedule', 500);
   }
 });
 

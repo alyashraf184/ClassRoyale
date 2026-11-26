@@ -1,4 +1,5 @@
 import useNavigationState from '../hooks/useNavigationState.js';
+import { responseErrorMessage } from '../utils/apiErrors.js';
 import Dropdown from '../components/Dropdown.jsx';
 import Button from '../components/Button.jsx';
 import { useCallback, useEffect, useState } from 'react';
@@ -11,7 +12,7 @@ async function call(path, onSessionExpired) {
   const response = await fetch(path, { credentials: 'include' });
   if (response.status === 401) { onSessionExpired(); throw new Error('Your session has expired.'); }
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || 'Something went wrong. Please try again.');
+  if (!response.ok) throw new Error(responseErrorMessage(response, result));
   return result;
 }
 const slotText = (slot) => (slot ? `Group ${slot.groupNumber}: ${meetingsFor(slot).map((m) => `${m.day} ${m.startTime}–${m.endTime}`).join(', ')}` : '—');
@@ -48,7 +49,7 @@ export default function StaffSlotChangePage({ onBack, onSessionExpired, role, em
     {!embedded && <div className="page-heading-row"><h1>Slot-change requests</h1><Button variant="quiet" type="button" onClick={onBack}>Back to overview</Button></div>}
     <p>{role === 'coordinator' ? 'All advising students.' : 'Your assigned advising students.'}</p>
     <form className="sc-filters" onSubmit={(event) => { event.preventDefault(); setPage(1); setApplied(filters); }}>
-      <label>Search student name, ID or course <input value={filters.search} maxLength={200} onChange={set('search')} /></label>
+      <label>Search student name, ID or course <input type="search" value={filters.search} maxLength={200} onChange={set('search')} /></label>
       <label>Status <Dropdown value={filters.status} onChange={set('status')}><option value="">All</option>{(options?.statuses ?? []).map((status) => <option key={status} value={status}>{status}</option>)}</Dropdown></label>
       <label>Course <Dropdown value={filters.course} onChange={set('course')}><option value="">All</option>{(options?.courses ?? []).map((code) => <option key={code} value={code}>{code}</option>)}</Dropdown></label>
       <label>Advisor <Dropdown value={filters.advisor} onChange={set('advisor')}><option value="">All</option><option value="unassigned">Unassigned</option>{(options?.advisors ?? []).map((advisor) => <option key={String(advisor.id)} value={String(advisor.id)}>{advisor.fullName}</option>)}</Dropdown></label>

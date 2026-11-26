@@ -1,4 +1,5 @@
 import Button from '../components/Button.jsx';
+import { withReason } from '../utils/apiErrors.js';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import { FileUp } from 'lucide-react';
 import { useState } from 'react';
@@ -86,8 +87,8 @@ export default function CourseImport({ onCancel, onImported, onSessionExpired })
         return;
       }
       onImported(`Imported ${result.imported} courses: ${result.created} created, ${result.updated} updated.`);
-    } catch {
-      setMessage('The file could not be read or the server is unavailable. Please try again.');
+    } catch (failure) {
+      setMessage(withReason('The file could not be imported', failure));
     } finally {
       setIsImporting(false);
     }

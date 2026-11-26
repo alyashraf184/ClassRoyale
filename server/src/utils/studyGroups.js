@@ -75,3 +75,26 @@ export function studyGroupsCoveringTemplates(base = [], templates = []) {
   }).filter((entry) => entry.count > 0)
     .sort((a, b) => a.major.localeCompare(b.major) || a.semester - b.semester);
 }
+
+// The academic year starts in Winter, so regular students are in odd semesters in Winter terms and
+// even semesters in Spring terms; Summer terms (retakes) have no standard study groups. Off-cycle
+// (irregular) students are advising students, so the rule is strict only for study groups and
+// standard schedule templates, which serve normal students.
+const CYCLE = { Winter: [1, 3, 5, 7, 9], Spring: [2, 4, 6, 8, 10], Summer: [] };
+
+export const termSemesters = (season) => CYCLE[season] ?? [];
+export const isOnCycle = (season, semester) => termSemesters(season).includes(Number(semester));
+
+export function cycleDescription(season) {
+  if (season === 'Summer') return 'Summer terms have no standard study groups';
+  return `${season} terms run the ${season === 'Winter' ? 'odd' : 'even'} semesters (${termSemesters(season).join(', ')})`;
+}
+
+// Study-group rows for semesters the term's season doesn't run. Rows the term already had (older
+// data) stay allowed, so they can still be kept or cleared.
+export function offCycleStudyGroupProblem(studyGroups, season, previous = []) {
+  const had = new Set(previous.filter((entry) => entry.count > 0).map((entry) => `${entry.major}|${entry.semester}`));
+  const wrong = studyGroups.find((entry) => entry.count > 0 && !isOnCycle(season, entry.semester)
+    && !had.has(`${entry.major}|${entry.semester}`));
+  return wrong ? `${cycleDescription(season)}, so ${wrong.major} semester ${wrong.semester} can't have study groups.` : null;
+}

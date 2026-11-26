@@ -8,6 +8,7 @@ import '../models/Term.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { eligibleSwapDestinations } from '../services/swapDestinationService.js';
 import { createStudentNotification } from '../services/studentNotificationService.js';
+import { sendError } from '../utils/userFacingError.js';
 const router = Router();
 router.get('/', requireAuth, requireRole('normal_student'), async (req, res) => {
   try {
@@ -19,7 +20,7 @@ router.get('/', requireAuth, requireRole('normal_student'), async (req, res) => 
       SwapRequest.findOne({ student: req.authenticatedUserId, status: 'open' }).select('destinationTemplate status requestedAt').lean(),
     ]);
     return res.json({ term: schedule.term, destinations: eligibleSwapDestinations(schedule, templates), request });
-  } catch { return res.status(500).json({ error: 'Unable to load destination schedules. Please try again.' }); }
+  } catch (error) { return sendError(res, error, 'loading destination schedules', 500); }
 });
 
 router.post('/', requireAuth, requireRole('normal_student'), async (req, res) => {
@@ -68,7 +69,7 @@ router.post('/', requireAuth, requireRole('normal_student'), async (req, res) =>
     return res.status(201).json({ request: { id: request._id, status: request.status, destinationTemplate: request.destinationTemplate, requestedAt: request.requestedAt } });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ error: 'You already have an open swap request.' });
-    return res.status(500).json({ error: 'Unable to submit the swap request.' });
+    return sendError(res, error, 'submitting the swap request', 500);
   }
 });
 
@@ -86,8 +87,8 @@ router.delete('/', requireAuth, requireRole('normal_student'), async (req, res) 
       { runValidators: true },
     );
     return res.json({ request: { id: request._id, status: request.status, resolvedAt: request.resolvedAt } });
-  } catch {
-    return res.status(500).json({ error: 'Unable to withdraw the swap request.' });
+  } catch (error) {
+    return sendError(res, error, 'withdrawing the swap request', 500);
   }
 });
 export default router;

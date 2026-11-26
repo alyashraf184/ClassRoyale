@@ -1,4 +1,5 @@
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import { withReason } from '../utils/apiErrors.js';
 import { UserX } from 'lucide-react';
 import Button from '../components/Button.jsx';
 
@@ -124,9 +125,9 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
       }
 
       setStudents(result.students);
-    } catch {
+    } catch (failure) {
       if (requestId === latestStudentRequest.current) {
-        setError('Unable to load the student directory.');
+        setError(withReason('The student directory could not be loaded', failure));
       }
     } finally {
       if (requestId === latestStudentRequest.current) {
@@ -158,8 +159,8 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
 
       returnPosition.current = position;
       setSelectedStudent(result.student);
-    } catch {
-      setError('Unable to load student details.');
+    } catch (failure) {
+      setError(withReason('The student details could not be loaded', failure));
     } finally {
       setOpeningStudentId(null);
     }
@@ -498,7 +499,7 @@ export default function StudentsPage({ onSessionExpired, userRole }) {
       <div className="student-directory-filters">
         <input
           aria-label="Search students"
-          type="text"
+          type="search"
           placeholder="Search by name, email or student ID"
           value={search}
           onChange={(event) => setSearch(event.target.value)}

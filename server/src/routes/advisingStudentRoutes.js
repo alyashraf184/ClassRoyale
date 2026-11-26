@@ -10,6 +10,7 @@ import { getWorkflowStateMap } from '../services/workflowStatus.js';
 import { blockingStepsForRole, ADVISING_STUDENT_WORKFLOW_STATUSES } from '../utils/workflowStatus.js';
 import { STUDENT_MAJORS } from '../utils/majors.js';
 import { buildAdvisingStudentOverview } from '../services/advisingStudentOverview.js';
+import { sendError } from '../utils/userFacingError.js';
 
 const router = Router();
 router.use(requireAuth, requireRole('advisor'));
@@ -176,7 +177,7 @@ router.get('/:id', async (request, response) => {
 
 router.use((error, _request, response, _next) => {
   console.error('Advising student directory failed:', error.message);
-  return response.status(500).json({ error: 'Unable to load advising students. Please try again.' });
+  return sendError(response, error, 'loading advising students', 500);
 });
 
 export default router;

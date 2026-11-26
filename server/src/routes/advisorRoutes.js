@@ -4,6 +4,7 @@ import AdvisorMembership from '../models/AdvisorMembership.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import mongoose from 'mongoose';
 import { deliverMembershipEmail, membershipHistoryEntry, sendAdvisorMembershipEmail } from '../services/advisorMembershipEmailService.js';
+import { sendError } from '../utils/userFacingError.js';
 
 export function createAdvisorRouter({ sendEmail = sendAdvisorMembershipEmail } = {}) {
 const router = Router();
@@ -290,7 +291,7 @@ router.patch('/remove', async (request, response) => {
 router.use((error, _request, response, next) => {
   if (response.headersSent) return next(error);
   console.error('Advisor membership request failed:', error.message);
-  return response.status(500).json({ error: 'The advising system is unavailable. Please try again.' });
+  return sendError(response, error, 'updating the advising system', 500);
 });
 
 return router;

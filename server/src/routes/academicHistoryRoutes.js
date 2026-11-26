@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { buildAcademicHistory, buildTranscript, isAcademicYear, listAttendedYears } from '../services/academicHistoryService.js';
 import { renderTranscriptPdf, transcriptPdfFilename } from '../services/transcriptPdfService.js';
+import { sendError } from '../utils/userFacingError.js';
 
 const router = Router();
 // Academic results must not be reused from a browser or shared HTTP cache.
@@ -68,7 +69,7 @@ async function sendTranscriptPdf(studentId, academicYear, response) {
     pdf = await renderTranscriptPdf(transcript);
   } catch (error) {
     console.error('Transcript PDF rendering failed:', error.message);
-    return response.status(500).json({ error: 'Unable to prepare the transcript PDF. Please try again.' });
+    return sendError(response, error, 'preparing the transcript PDF', 500);
   }
   response.set({
     'Content-Type': 'application/pdf',
@@ -94,7 +95,7 @@ router.get('/students/:id/transcripts/:academicYear/pdf', requireRole('advisor',
 
 router.use((error, _request, response, _next) => {
   console.error('Academic history request failed:', error.message);
-  return response.status(500).json({ error: 'Unable to load academic history. Please try again.' });
+  return sendError(response, error, 'loading academic history', 500);
 });
 
 export default router;

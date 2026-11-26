@@ -3,6 +3,7 @@ import AdvisingRequest from '../models/AdvisingRequest.js';
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
 import SwapRequest from '../models/SwapRequest.js';
 import { deriveBlockingStep, deriveWorkflowStatus } from '../utils/workflowStatus.js';
+import { expireDueSwapRequests } from './swapService.js';
 import { hasCurrentReview } from './scheduleVisibility.js';
 import { assessDraft } from './draftReviewService.js';
 
@@ -19,6 +20,8 @@ function groupRecords(records, keyFor) {
 }
 
 export async function getWorkflowStateMap(students) {
+  // Open swaps of a term that has started expire (and update the student's status) before anything reads them.
+  if (students.some((student) => student.role === 'normal_student')) await expireDueSwapRequests();
   const advisingStudents = students.filter((student) => student.role === 'advising_student');
   const drafts = advisingStudents.length
     ? await ScheduleDraft.find({
@@ -75,13 +78,10 @@ export async function getWorkflowStateMap(students) {
   return new Map(students.map((student) => {
     const draft = activeDrafts.get(String(student._id)) ?? null;
     const swapRequest = latestSwapRequests.get(String(student._id));
-    const swapStatus = swapRequest?.status === 'open'
-      ? 'Swap Request Open'
-      : swapRequest
-        ? `Swap ${swapRequest.status.charAt(0).toUpperCase()}${swapRequest.status.slice(1)}`
-        : null;
-    const derivedStudent = swapStatus && student.role === 'normal_student'
-      ? { ...student, studentProfile: { ...student.studentProfile, scheduleStatus: swapStatus } }
+    // The stored status is authoritative (swap actions update it); an open swap only fills in when a
+    // student has no stored status yet. Swap statuses are capitalised ('Open', 'Withdrawn', …).
+    const derivedStudent = student.role === 'normal_student' && !student.studentProfile?.scheduleStatus && swapRequest?.status === 'Open'
+      ? { ...student, studentProfile: { ...student.studentProfile, scheduleStatus: 'Swap Request Open' } }
       : student;
     const status = deriveWorkflowStatus(derivedStudent, draft,
       pendingByStudent.get(String(student._id)), paymentsByDraft.get(String(student._id) + '/' + String(draft?.term)));

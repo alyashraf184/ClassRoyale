@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { errorResponse } from '../utils/userFacingError.js';
 import { recordAcademicStanding } from '../services/probationWarningService.js';
 
 const router = Router();
@@ -15,7 +16,8 @@ router.post('/students/:id', requireAuth, requireRole('advisor', 'coordinator', 
       warning: { sent: result.warning.sent, reason: result.warning.reason ?? null },
     });
   } catch (error) {
-    return res.status(error.message.includes('not found') ? 404 : 502).json({ error: error.message });
+    const { status, message } = errorResponse(error, 'loading the academic standing', 502);
+    return res.status(error.message?.includes('not found') ? 404 : status).json({ error: message });
   }
 });
 

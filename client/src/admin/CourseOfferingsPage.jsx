@@ -1,6 +1,8 @@
 import useNavigationState from '../hooks/useNavigationState.js';
+import { withReason, responseErrorMessage } from '../utils/apiErrors.js';
+import { isOnCycle } from '../utils/semester.js';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
-import { Copy, Trash2 } from 'lucide-react';
+import { CloudUpload, Copy, EyeOff, Trash2 } from 'lucide-react';
 import Button from '../components/Button.jsx';
 import IconButton from '../components/IconButton.jsx';
 import Dropdown from '../components/Dropdown.jsx';
@@ -97,8 +99,16 @@ export default function CourseOfferingsPage() {
   const [duplicationSummary, setDuplicationSummary] = useState(null);
   const [editingOfferingId, setEditingOfferingId] = useNavigationState(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [instructorOptions, setInstructorOptions] = useState([]);
+  // List filters: the term shown (null until a default is picked), a course search and a status.
+  const [termFilter, setTermFilter] = useState(null);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [notice, setNotice] = useState('');
+  const [isBulkPublishing, setIsBulkPublishing] = useState(false);
+  const [prefillNote, setPrefillNote] = useState('');
   const [newOffering, setNewOffering] = useState({
-    course: '', term: '', instructors: '', eligibleMajors: [], eligibleSemesters: [],
+    course: '', term: '', instructors: [], eligibleMajors: [], eligibleSemesters: [],
     lectureSlots: 0, tutorialSlots: 0, labSlots: 0,
     groups: [{ type: 'Lecture', groupNumber: '1', ...newMeeting(), maxCapacity: 30 }]
   });
@@ -108,11 +118,17 @@ export default function CourseOfferingsPage() {
     const picked = courses.find(course => course._id === courseId);
     const programmes = picked?.majors?.length ? picked.majors : picked ? [picked.faculty] : [];
     const recommended = Number(picked?.recommendedSemester);
+    const termStart = (offering) => new Date(terms.find((term) => term._id === (offering.term?._id ?? offering.term))?.termStart ?? 0);
+    const previous = editingOfferingId ? null : offerings
+      .filter((offering) => (offering.course?._id ?? offering.course) === courseId)
+      .sort((a, b) => termStart(b) - termStart(a))[0];
+    setPrefillNote(previous ? `Weekly sessions copied from the ${previous.term?.season} ${previous.term?.year} offering; change them if needed.` : '');
     setNewOffering(current => ({
       ...current,
       course: courseId,
       eligibleMajors: current.eligibleMajors.length ? current.eligibleMajors : [...programmes],
       eligibleSemesters: current.eligibleSemesters.length || !recommended ? current.eligibleSemesters : [recommended],
+      ...(previous ? { lectureSlots: previous.lectureSlots, tutorialSlots: previous.tutorialSlots, labSlots: previous.labSlots } : {}),
     }));
   };
   const selectedTerm = terms.find(term => term._id === newOffering.term);
@@ -124,6 +140,11 @@ export default function CourseOfferingsPage() {
       && (offering.course?._id ?? offering.course) === course._id && (offering.term?._id ?? offering.term) === selectedTerm._id);
     return taken ? `already offered in ${selectedTerm.season} ${selectedTerm.year}` : '';
   };
+  // Winter terms run odd semesters and Spring terms even ones; Summer retakes are open to all.
+  const splitByCycle = Boolean(selectedTerm) && selectedTerm.season !== 'Summer';
+  const onCycleSemesters = splitByCycle ? SEMESTERS.filter((semester) => isOnCycle(selectedTerm.season, semester)) : SEMESTERS;
+  const offCycleSemesters = splitByCycle ? SEMESTERS.filter((semester) => !isOnCycle(selectedTerm.season, semester)) : [];
+  const offCycleChosen = newOffering.eligibleSemesters.filter((semester) => offCycleSemesters.includes(semester));
   const toggleSemester = (semester, checked) => setNewOffering(current => ({
     ...current,
     eligibleSemesters: checked
@@ -224,6 +245,18 @@ export default function CourseOfferingsPage() {
     }));
   }
 
+  function duplicateGroup(index) {
+    setNewOffering(current => {
+      const source = current.groups[index];
+      const copy = {
+        ...source,
+        groupNumber: nextGroupNumber(current.groups, source.type),
+        meetings: source.meetings?.map((meeting) => ({ ...meeting })),
+      };
+      return { ...current, groups: [...current.groups.slice(0, index + 1), copy, ...current.groups.slice(index + 1)] };
+    });
+  }
+
   function removeGroup(index) {
     setNewOffering(current => ({
       ...current,
@@ -290,6 +323,8 @@ export default function CourseOfferingsPage() {
         const offRes = await fetch('/api/course-offerings', { credentials: 'include' });
         const courseRes = await fetch('/api/courses', { credentials: 'include' });
         const termRes = await fetch('/api/terms', { credentials: 'include' });
+        const instructorRes = await fetch('/api/course-offerings/instructors', { credentials: 'include' });
+        if (instructorRes.ok) setInstructorOptions((await instructorRes.json()).instructors ?? []);
 
         // Safely parse offerings
         if (offRes.ok) {
@@ -310,7 +345,7 @@ export default function CourseOfferingsPage() {
         }
 
       } catch (err) {
-        setError('Unable to load data. Please refresh.');
+        setError(withReason('Course offerings could not be loaded', err));
         console.error(err);
       } finally {
         setLoading(false);
@@ -319,16 +354,27 @@ export default function CourseOfferingsPage() {
     fetchData();
   }, []);
 
+  useEffect(() => {
+    if (termFilter !== null || loading || !terms.length) return;
+    const withOfferings = terms.filter((term) => offerings.some((offering) => (offering.term?._id ?? offering.term) === term._id));
+    const now = new Date();
+    const upcoming = withOfferings.filter((term) => new Date(term.termEnd) >= now)
+      .sort((a, b) => new Date(a.termStart) - new Date(b.termStart))[0];
+    const latest = [...withOfferings].sort((a, b) => new Date(b.termStart) - new Date(a.termStart))[0];
+    setTermFilter((upcoming ?? latest)?._id ?? 'all');
+  }, [termFilter, loading, terms, offerings]);
+
   function startCreate() {
     setSelectedOfferingId(null);
     setEditingOfferingId(null);
     setNewOffering({
-      course: '', term: '', instructors: '', eligibleMajors: [], eligibleSemesters: [],
+      course: '', term: '', instructors: [], eligibleMajors: [], eligibleSemesters: [],
       lectureSlots: 0, tutorialSlots: 0, labSlots: 0,
       groups: [{ type: 'Lecture', groupNumber: '1', ...newMeeting(), maxCapacity: 30 }],
     });
     setError('');
     setFormError('');
+    setPrefillNote('');
     setIsCreating(true);
   }
 
@@ -338,7 +384,7 @@ export default function CourseOfferingsPage() {
     setNewOffering({
       course: offering.course?._id ?? offering.course,
       term: offering.term?._id ?? offering.term,
-      instructors: (offering.instructors ?? []).join(', '),
+      instructors: [...(offering.instructors ?? [])],
       eligibleMajors: [...(offering.eligibleMajors ?? [])],
       eligibleSemesters: [...(offering.eligibleSemesters ?? [])],
       lectureSlots: offering.lectureSlots,
@@ -350,7 +396,14 @@ export default function CourseOfferingsPage() {
     });
     setError('');
     setFormError('');
+    setPrefillNote('');
     setIsCreating(true);
+  }
+
+  function closeForm() {
+    setEditingOfferingId(null);
+    setIsCreating(false);
+    setFormError('');
   }
 
   const handleSaveOffering = async (e) => {
@@ -358,6 +411,10 @@ export default function CourseOfferingsPage() {
     setFormError('');
     if (!selectedCourse || weeklySlotTotal !== requiredWeeklySlots) {
       setFormError(`Weekly lecture, tutorial and lab slots must total exactly ${requiredWeeklySlots} for the selected course.`);
+      return;
+    }
+    if (!newOffering.instructors.length) {
+      setFormError('Choose at least one instructor.');
       return;
     }
     if (!newOffering.eligibleSemesters.length) {
@@ -380,7 +437,6 @@ export default function CourseOfferingsPage() {
     }
     const payload = {
       ...newOffering,
-      instructors: newOffering.instructors.split(',').map(i => i.trim()).filter(Boolean),
       lectureSlots: Number(newOffering.lectureSlots),
       tutorialSlots: Number(newOffering.tutorialSlots),
       labSlots: Number(newOffering.labSlots),
@@ -434,12 +490,24 @@ export default function CourseOfferingsPage() {
       ],
       effects: [
         ['lost', 'The offering and all of its groups.'],
-        ['lost', 'Its place in standard schedule templates, students’ schedules, drafts and scheduling preferences. Recreating the offering won’t bring these back.'],
+        ['lost', 'Its place in unpublished standard schedule templates and in scheduling preferences. Recreating the offering won’t bring these back.'],
         ['kept', `${off.course?.code} stays in the course catalogue.`],
+        ['note', 'An offering with students assigned can’t be deleted until they are moved or removed.'],
       ],
       confirmLabel: 'Delete offering', cancelLabel: 'Keep offering',
     };
   };
+
+  // Requirement 26: refuse straight away when the list already shows assigned students.
+  function requestDelete(off) {
+    const assigned = (off.groups ?? []).reduce((sum, group) => sum + (group.assignedCount || 0), 0);
+    if (assigned) {
+      setNotice('');
+      setError(`${off.course?.code} can't be deleted while ${assigned} student${assigned === 1 ? ' is' : 's are'} assigned to its groups. Move or remove those assignments first.`);
+      return;
+    }
+    askConfirm(deletionDetails(off), () => handleDelete(off._id));
+  }
 
   const handleDelete = async (id) => {
     setIsDeleting(true);
@@ -447,7 +515,7 @@ export default function CourseOfferingsPage() {
     try {
       const res = await fetch(`/api/course-offerings/${id}`, { method: 'DELETE', credentials: 'include' });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to delete');
+      if (!res.ok) throw new Error(responseErrorMessage(res, data));
       setOfferings(current => current.filter(o => o._id !== id));
       if (selectedOfferingId === id) setSelectedOfferingId(null);
     } catch (err) {
@@ -479,9 +547,66 @@ export default function CourseOfferingsPage() {
     }
   };
 
+  const termName = (term) => (term ? `${term.season} ${term.year}` : '');
+  const filterTerm = terms.find((term) => term._id === termFilter);
+  const inFilterTerm = (offering) => !termFilter || termFilter === 'all' || (offering.term?._id ?? offering.term) === termFilter;
+  const termOfferings = offerings.filter(inFilterTerm);
+  const needle = search.trim().toLowerCase();
+  const visibleOfferings = termOfferings.filter((offering) => {
+    if (needle && !`${offering.course?.code} ${offering.course?.name}`.toLowerCase().includes(needle)) return false;
+    if (statusFilter === 'published') return offering.isPublished;
+    if (statusFilter === 'draft') return !offering.isPublished;
+    if (statusFilter === 'clashes') return offering.conflictFlags?.length > 0;
+    return true;
+  });
+  const draftCount = termOfferings.filter((offering) => !offering.isPublished).length;
+  const publishedCount = termOfferings.length - draftCount;
+
+  function requestBulkPublish(isPublished) {
+    const count = isPublished ? draftCount : publishedCount;
+    const flagged = termOfferings.filter((offering) => !offering.isPublished && offering.conflictFlags?.length).length;
+    askConfirm({
+      tone: isPublished ? 'confirm' : 'caution', icon: isPublished ? CloudUpload : EyeOff,
+      eyebrow: isPublished ? 'Publish term' : 'Unpublish term',
+      title: `${isPublished ? 'Publish' : 'Unpublish'} ${count} offering${count === 1 ? '' : 's'} in ${termName(filterTerm)}?`,
+      details: [['Term', termName(filterTerm)], [isPublished ? 'Unpublished offerings' : 'Published offerings', count]],
+      effects: isPublished ? [
+        ['note', 'They appear in schedule creation, graduation planning and slot-change requests straight away.'],
+        ...(flagged ? [['lost', `${flagged} with timetable clashes stay unpublished until the clashes are reviewed.`]] : []),
+      ] : [
+        ['lost', 'They stop appearing in schedule creation, graduation planning and slot-change requests.'],
+        ['kept', 'Offerings used by a schedule or a published template stay published.'],
+        ['note', 'You can publish them again at any time.'],
+      ],
+      confirmLabel: isPublished ? 'Publish all' : 'Unpublish all',
+    }, () => bulkPublish(isPublished));
+  }
+
+  async function bulkPublish(isPublished) {
+    setIsBulkPublishing(true);
+    setError('');
+    setNotice('');
+    try {
+      const response = await fetch('/api/course-offerings/publish-term', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: JSON.stringify({ termId: termFilter, isPublished }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'The offerings could not be updated.');
+      const changed = new Set(result.changed);
+      setOfferings((current) => current.map((offering) => inFilterTerm(offering) && changed.has(offering.course?.code)
+        ? { ...offering, isPublished } : offering));
+      setNotice(`${isPublished ? 'Published' : 'Unpublished'} ${result.changed.length} offering${result.changed.length === 1 ? '' : 's'} in ${result.term}.${result.skipped.length
+        ? ` Skipped ${result.skipped.length}: ${result.skipped.map((item) => `${item.code} (${item.reason})`).join(', ')}.` : ''}`);
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setIsBulkPublishing(false);
+    }
+  }
+
   const offeringForm = (
     <form className="admin-form offering-form" onSubmit={handleSaveOffering}>
-      <h3>{editingOfferingId ? 'Edit course offering' : 'Create course offering'}</h3>
       <div className="admin-form-grid offering-term-course">
       <div className="admin-field">
         <label htmlFor="offering-term">Term</label>
@@ -532,6 +657,7 @@ export default function CourseOfferingsPage() {
               </div>
             ))}
           </div>
+          {prefillNote && <p className="offering-slot-help">{prefillNote}</p>}
           <p className={`offering-slot-total${weeklySlotTotal === requiredWeeklySlots ? ' is-complete' : ''}`} aria-live="polite">
             Weekly slots assigned: {weeklySlotTotal} of {requiredWeeklySlots} required.
           </p>
@@ -539,10 +665,19 @@ export default function CourseOfferingsPage() {
       )}
       <div className="admin-form-grid offering-details-grid">
         <div className="admin-field">
-          <label htmlFor="offering-instructors">Instructor GUC emails (comma separated)</label>
-          <input id="offering-instructors" type="text" placeholder="name@guc.edu.eg, another@guc.edu.eg"
-            value={newOffering.instructors} onChange={e => setNewOffering({...newOffering, instructors: e.target.value})} required />
-          <small>Each email must belong to an active Teaching Assistant or Advisor account.</small>
+          <label htmlFor="offering-instructors">Instructors</label>
+          <Dropdown id="offering-instructors" multiple searchable searchPlaceholder="Search by name or email"
+            value={newOffering.instructors} onChange={e => setNewOffering(current => ({ ...current, instructors: e.target.value }))}>
+            <option value="">None selected</option>
+            {instructorOptions.map((person) => (
+              <option key={person.email} value={person.email}>{person.fullName} · {person.role} · {person.email}</option>
+            ))}
+            {/* Older offerings may list someone who is no longer an active TA or advisor; untick them. */}
+            {newOffering.instructors.filter((email) => !instructorOptions.some((person) => person.email === email)).map((email) => (
+              <option key={email} value={email}>{email} · not an active TA or advisor</option>
+            ))}
+          </Dropdown>
+          <small>Active Teaching Assistants and Advisors. {newOffering.instructors.length} selected.</small>
         </div>
         <fieldset className="admin-field offering-majors">
           <legend>Eligible majors</legend>
@@ -563,15 +698,29 @@ export default function CourseOfferingsPage() {
         </fieldset>
         <fieldset className="admin-field offering-majors offering-semesters">
           <legend>Eligible semesters</legend>
-          <div className="offering-major-options">
-            {SEMESTERS.map((semester) => (
-              <label key={semester}>
-                <input type="checkbox" checked={newOffering.eligibleSemesters.includes(semester)}
-                  onChange={e => toggleSemester(semester, e.target.checked)} />
-                {semester}
-              </label>
-            ))}
-          </div>
+          {[['regular', onCycleSemesters], ['off-cycle', offCycleSemesters]].filter(([, list]) => list.length).map(([kind, list]) => (
+            <div className={`offering-semester-row is-${kind}`} key={kind}>
+              {offCycleSemesters.length > 0 && (
+                <span className="offering-semester-kind">
+                  {kind === 'regular' ? `${selectedTerm.season} semesters` : 'Off-cycle (irregular students only)'}
+                </span>
+              )}
+              <div className="offering-major-options">
+                {list.map((semester) => (
+                  <label key={semester}>
+                    <input type="checkbox" checked={newOffering.eligibleSemesters.includes(semester)}
+                      onChange={e => toggleSemester(semester, e.target.checked)} />
+                    {semester}
+                  </label>
+                ))}
+              </div>
+            </div>
+          ))}
+          {offCycleChosen.length > 0 && (
+            <small>
+              Semester{offCycleChosen.length === 1 ? '' : 's'} {offCycleChosen.join(', ')} {offCycleChosen.length === 1 ? 'isn’t a regular' : 'aren’t regular'} {selectedTerm.season} semester{offCycleChosen.length === 1 ? '' : 's'}: only off-cycle advising students there can take it.
+            </small>
+          )}
         </fieldset>
       </div>
       <section className="offering-groups" aria-labelledby="offering-groups-heading">
@@ -594,12 +743,13 @@ export default function CourseOfferingsPage() {
                   <label htmlFor={`offering-group-type-${index}`}>Type</label>
                   <Dropdown id={`offering-group-type-${index}`} value={group.type} onChange={e => updateGroup(index, 'type', e.target.value)}>
                     {GROUP_TYPES.map(type => (
-                      <option key={type} value={type} disabled={!allocatedTypes.includes(type)}>
-                        {type}{allocatedTypes.includes(type) ? '' : ' (none allocated per week)'}
+                      <option key={type} value={type} disabled={Boolean(selectedCourse) && !allocatedTypes.includes(type)}>
+                        {type}{!selectedCourse || allocatedTypes.includes(type) ? '' : ' (none allocated per week)'}
                       </option>
                     ))}
                   </Dropdown>
-                  {!allocatedTypes.includes(group.type) && (
+                  {/* Only once a course is chosen: before that, nothing is allocated yet. */}
+                  {selectedCourse && !allocatedTypes.includes(group.type) && (
                     <p className="field-error">No weekly {group.type.toLowerCase()} sessions are allocated. Change the type or remove this group.</p>
                   )}
                 </div>
@@ -613,7 +763,13 @@ export default function CourseOfferingsPage() {
                 </div>
               </div>
               {groupSessions(group, index)}
-              <IconButton kind="delete" label={`Remove group ${index + 1}`} onClick={() => removeGroup(index)} />
+              <div className="offering-group-card-actions">
+                <Button type="button" compact onClick={() => duplicateGroup(index)}
+                  aria-label={`Duplicate ${groupName(group)}`}>
+                  <Copy size={14} aria-hidden="true" /> Duplicate group
+                </Button>
+                <IconButton kind="delete" label={`Remove ${groupName(group)}`} onClick={() => removeGroup(index)} />
+              </div>
             </fieldset>
           ))}
         </div>
@@ -624,11 +780,7 @@ export default function CourseOfferingsPage() {
           {isSaving ? 'Saving…' : editingOfferingId ? 'Save changes' : 'Create offering'}
         </Button>
         {/* Leaves the form without saving; an edited offering stays open showing its saved details. */}
-        <Button type="button" variant="quiet" disabled={isSaving} onClick={() => {
-          setEditingOfferingId(null);
-          setIsCreating(false);
-          setFormError('');
-        }}>
+        <Button type="button" variant="quiet" disabled={isSaving} onClick={closeForm}>
           {editingOfferingId ? 'Cancel editing' : 'Cancel'}
         </Button>
       </div>
@@ -636,6 +788,21 @@ export default function CourseOfferingsPage() {
   );
 
   if (loading) return <LoadingState label="Loading offerings" />;
+
+  // Creating and editing get their own view instead of opening inside the list.
+  if (isCreating) {
+    const editing = offerings.find((offering) => offering._id === editingOfferingId);
+    return (
+      <div className="course-offerings-page">
+        {confirmDialog}
+        <div className="admin-panel-heading">
+          <h2>{editing ? `Edit ${editing.course?.code} – ${termName(editing.term)}` : 'New course offering'}</h2>
+          <Button type="button" variant="quiet" disabled={isSaving} onClick={closeForm}>Back to course offerings</Button>
+        </div>
+        {offeringForm}
+      </div>
+    );
+  }
 
   return (
     <div className="course-offerings-page">
@@ -648,14 +815,7 @@ export default function CourseOfferingsPage() {
             onClick={() => setShowDuplicate(!showDuplicate)}>
             {showDuplicate ? 'Close duplication' : 'Duplicate from a previous term'}
           </Button>
-          <Button type="button" variant="primary" onClick={isCreating ? () => {
-            setIsCreating(false);
-            setEditingOfferingId(null);
-            setError('');
-            setFormError('');
-          } : startCreate}>
-            {isCreating ? 'Cancel' : 'Create New Offering'}
-          </Button>
+          <Button type="button" variant="primary" onClick={startCreate}>Create New Offering</Button>
         </div>
       </div>
 
@@ -700,11 +860,44 @@ export default function CourseOfferingsPage() {
         </form>
       )}
 
-      {isCreating && !editingOfferingId && offeringForm}
-      {/*
-       * The edit form is rendered in the selected offering's expanded row below.
-       * Keeping creation here avoids moving the page when creating a new offering.
-       */}
+      <div className="offering-list-toolbar">
+        <div className="offering-list-filters">
+          <label className="admin-field">Term
+            <Dropdown value={termFilter ?? 'all'} onChange={(event) => setTermFilter(event.target.value)}>
+              <option value="all">All terms</option>
+              {terms.map((term) => {
+                const count = offerings.filter((offering) => (offering.term?._id ?? offering.term) === term._id).length;
+                return <option key={term._id} value={term._id}>{termName(term)} ({count})</option>;
+              })}
+            </Dropdown>
+          </label>
+          <label className="admin-field">Course
+            <input type="search" value={search} placeholder="Code or name" onChange={(event) => setSearch(event.target.value)} />
+          </label>
+          <label className="admin-field">Status
+            <Dropdown value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+              <option value="all">All</option>
+              <option value="published">Published</option>
+              <option value="draft">Unpublished</option>
+              <option value="clashes">Has clashes</option>
+            </Dropdown>
+          </label>
+        </div>
+        {filterTerm && (
+          <div className="offering-bulk-actions">
+            <Button type="button" compact disabled={isBulkPublishing || !draftCount} onClick={() => requestBulkPublish(true)}>
+              Publish all drafts ({draftCount})
+            </Button>
+            <Button type="button" compact disabled={isBulkPublishing || !publishedCount} onClick={() => requestBulkPublish(false)}>
+              Unpublish all ({publishedCount})
+            </Button>
+          </div>
+        )}
+      </div>
+      {notice && <p className="admin-notice" role="status">{notice}</p>}
+      <p className="offering-list-count">
+        Showing {visibleOfferings.length} of {termOfferings.length} offering{termOfferings.length === 1 ? '' : 's'}{filterTerm ? ` in ${termName(filterTerm)}` : ''}.
+      </p>
 
       <div className="admin-table-wrap">
       <table className="admin-table">
@@ -718,7 +911,7 @@ export default function CourseOfferingsPage() {
           </tr>
         </thead>
         <tbody>
-          {offerings.map(off => (
+          {visibleOfferings.map(off => (
             <Fragment key={off._id}>
             <tr className={selectedOfferingId === off._id || editingOfferingId === off._id ? 'offering-row-expanded' : ''}>
               <td>
@@ -737,6 +930,11 @@ export default function CourseOfferingsPage() {
                 <span className={`status-badge ${off.isPublished ? 'is-published' : 'is-draft'}`}>
                   {off.isPublished ? 'Published' : 'Unpublished'}
                 </span>
+                {off.conflictFlags?.length > 0 && (
+                  <span className="status-badge is-warning" title="Timetable clashes to review">
+                    {off.conflictFlags.length} clash{off.conflictFlags.length === 1 ? '' : 'es'}
+                  </span>
+                )}
               </td>
               <td>
                 <div>{off.lectureSlots} lecture · {off.tutorialSlots} tutorial · {off.labSlots} lab</div>
@@ -757,14 +955,13 @@ export default function CourseOfferingsPage() {
                   startEdit(off);
                 }} />
                 <IconButton kind="delete" label={`Delete ${off.course?.code} offering`}
-                  onClick={() => askConfirm(deletionDetails(off), () => handleDelete(off._id))} disabled={isDeleting || publishingOfferingId === off._id} />
+                  onClick={() => requestDelete(off)} disabled={isDeleting || publishingOfferingId === off._id} />
                 </div>
               </td>
             </tr>
             {selectedOfferingId === off._id && (
               <tr className="offering-expanded-row">
                 <td colSpan="5">
-                  {editingOfferingId === off._id && offeringForm}
                   <section className="offering-detail-panel" aria-labelledby={`offering-detail-heading-${off._id}`}>
                     <div className="offering-detail-heading">
                       <h3 id={`offering-detail-heading-${off._id}`}>
@@ -785,6 +982,13 @@ export default function CourseOfferingsPage() {
                       <div><dt>Created</dt><dd>{off.createdAt ? new Date(off.createdAt).toLocaleString() : '—'}</dd></div>
                       <div><dt>Last updated</dt><dd>{off.updatedAt ? new Date(off.updatedAt).toLocaleString() : '—'}</dd></div>
                     </dl>
+                    {off.conflictFlags?.length > 0 && (
+                      <div className="offering-clash-list" role="note">
+                        <h4>Timetable clashes to review</h4>
+                        <ul>{off.conflictFlags.map((flag, index) => <li key={index}>{flag.message}</li>)}</ul>
+                        <p>Edit the groups to move them, or publish anyway if the clash is intended.</p>
+                      </div>
+                    )}
                     <h4>Groups</h4>
                     {off.groups?.length ? (
                       <div className="admin-table-wrap">
@@ -804,8 +1008,8 @@ export default function CourseOfferingsPage() {
             )}
             </Fragment>
           ))}
-          {offerings.length === 0 && (
-            <tr><td colSpan="5">No course offerings found.</td></tr>
+          {visibleOfferings.length === 0 && (
+            <tr><td colSpan="5">{offerings.length ? 'No offerings match these filters.' : 'No course offerings found.'}</td></tr>
           )}
         </tbody>
       </table>

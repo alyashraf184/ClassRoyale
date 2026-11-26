@@ -1,4 +1,5 @@
 import ConfirmDialog, { useConfirm } from '../components/ConfirmDialog.jsx';
+import { responseErrorMessage } from '../utils/apiErrors.js';
 import { Send } from 'lucide-react';
 import Button from '../components/Button.jsx';
 import Dropdown from '../components/Dropdown.jsx';
@@ -107,7 +108,7 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
         }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
+      if (!response.ok) throw new Error(responseErrorMessage(response, result));
 
       setMessage('Extra hours request submitted successfully!');
       setSelectedCourses([]); setSelectedStudent('');
@@ -123,7 +124,7 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
     try {
       const res = await fetch(`/api/extra-hours/${id}/withdraw`, { method: 'PATCH', credentials: 'include' });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      if (!res.ok) throw new Error(responseErrorMessage(res, data));
       setMessage('Request withdrawn successfully.'); await fetchRequests();
     } catch (err) { setError(err.message); }
   };
