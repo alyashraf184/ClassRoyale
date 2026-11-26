@@ -4,7 +4,7 @@ import { destinationIcon } from './WorkspaceNav.jsx';
 
 const schedule = ['schedule', 'My schedule', 'View your timetable, rooms and course groups.'];
 const destinations = {
-  normal_student: [schedule, ['swap-destinations', 'Swap groups', 'Find available destination groups.'], ['swap-requests', 'Swap requests', 'Follow your current requests.']],
+  normal_student: [schedule, ['swap-requests', 'Swap requests', 'Browse groups and manage your swap requests.']],
   advising_student: [schedule, ['scheduling-preferences', 'Scheduling preferences', 'Rank your courses and preferred slots.'], ['academic-history', 'Academic history', 'Review courses, grades and transcripts.']],
   teaching_assistant: [['profile', 'My profile', 'View your teaching account and university contact details.']],
   advisor: [['advising-students', 'Student directory', 'Open an advising record or review a draft schedule.'], ['my-graduation-plans', 'Graduation plans', 'Review the plans you advise.'], ['staff-slot-changes', 'Slot-change requests', 'Review requested timetable changes.']],

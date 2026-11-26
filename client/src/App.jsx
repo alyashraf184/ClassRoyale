@@ -11,7 +11,6 @@ import StudentExitExamStatusPage from './academic/StudentExitExamStatusPage.jsx'
 import StaffWorkspace, { canonicalPath, hasStaffWorkspace } from './admin/StaffWorkspace.jsx';
 import AdvisingStudentsPage from './advising/AdvisingStudentsPage.jsx';
 import StudentSchedulePage from './StudentSchedulePage.jsx';
-import SwapDestinationsPage from './SwapDestinationsPage.jsx';
 import SwapRequestsPage from './swaps/SwapRequestsPage.jsx';
 import StudentSlotChangePage from './slotchange/StudentSlotChangePage.jsx';
 import StaffSlotChangePage from './slotchange/StaffSlotChangePage.jsx';
@@ -137,27 +136,28 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
 
-  const [currentView, changeView] = useState('home');
+  const [currentPath, changePath] = useState('home');
+  const [currentView, currentTab] = currentPath.split('/');
 
   // Paths are "view" or "view/tab" (staff pages with tabs); old addresses map to their new home.
   function setCurrentView(path) {
     const target = canonicalPath(user?.role, path);
     const hash = `#/${target}`;
     if (window.location.hash !== hash) window.history.pushState(null, '', hash);
-    transitionNavigation(() => changeView(target.split('/')[0]));
+    transitionNavigation(() => changePath(target));
   }
 
   function enterSession(account, restore = false) {
     const restored = restore && window.location.hash.match(/^#\/([\w-]+(?:\/[\w-]+)?)$/)?.[1];
     const destination = canonicalPath(account.role, restored || signedInView(account));
     window.history.replaceState(null, '', `#/${destination}`);
-    transitionNavigation(() => { setUser(account); changeView(destination.split('/')[0]); });
+    transitionNavigation(() => { setUser(account); changePath(destination); });
   }
 
   const clearSession = useCallback(() => {
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
     setAuthView('login');
-    transitionNavigation(() => { setUser(null); setProfile(null); changeView('home'); });
+    transitionNavigation(() => { setUser(null); setProfile(null); changePath('home'); });
   }, [setAuthView]);
 
   const [errorMessage, setErrorMessage] = useState('');
@@ -192,7 +192,7 @@ export default function App() {
     const fromHistory = () => {
       const path = canonicalPath(user.role, window.location.hash.slice(2) || signedInView(user));
       setAuthView('login');
-      transitionNavigation(() => changeView(path.split('/')[0]));
+      transitionNavigation(() => changePath(path));
     };
     window.addEventListener('hashchange', fromHistory);
     return () => window.removeEventListener('hashchange', fromHistory);
@@ -906,13 +906,9 @@ export default function App() {
           onBack={() => setCurrentView('home')}
           onSessionExpired={clearSession}
         />
-      ) : currentView === 'swap-destinations' && user?.role === 'normal_student' ? (
-        <SwapDestinationsPage
-          onBack={() => setCurrentView('home')}
-          onSessionExpired={clearSession}
-        />
       ) : currentView === 'swap-requests' && user?.role === 'normal_student' ? (
-        <SwapRequestsPage onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
+        <SwapRequestsPage activeTab={currentTab} onTabChange={(tab) => setCurrentView(`swap-requests/${tab}`)}
+          onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
       ) : ['slot-changes', 'slot-change-requests'].includes(currentView) && user?.role === 'advising_student' ? (
         <StudentSlotChangePage onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
       ) : currentView === 'staff-slot-changes' && user?.role === 'advisor' ? (

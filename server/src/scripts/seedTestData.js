@@ -824,7 +824,7 @@ async function seedNotifications(state) {
   const { now } = state;
   const notes = [
     ['ahmedMostafa', 'Schedule processed', 'Your Winter 2026 schedule (CSEN 5, group 1) has been processed.', true],
-    ['ahmedMostafa', 'Open swap request for your group', 'Two students want to move into your group. Open Swap groups to review the requests.', false],
+    ['ahmedMostafa', 'Open swap request for your group', 'Two students want to move into your group. Select “Open requests for my group” in Swap requests to review them.', false],
     ['mohamedSaleh', 'Schedule ready for review', 'Your Winter 2026 schedule is ready for your review.', true],
     ['mohamedSaleh', 'Slot-change request approved', 'Your tutorial change request was approved.', false],
     ['mohamedSaleh', 'Graduation plan accepted', 'Your graduation plan was accepted by the coordinator.', false],

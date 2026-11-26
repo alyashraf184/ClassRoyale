@@ -71,6 +71,7 @@ const WORKSPACES = {
 
 // Older addresses (and links elsewhere in the app) that now live inside these pages.
 const ALIASES = {
+  normal_student: { 'swap-destinations': 'swap-requests/groups' },
   administrator: { admin: 'students' },
   coordinator: {
     admin: 'workflow-dashboard',

@@ -12,7 +12,7 @@ const staffChanges = ['staff-slot-changes', 'Slot-change requests', ClipboardLis
 
 const workspaces = {
   normal_student: [
-    ['Schedule', [overview, schedule, ['swap-destinations', 'Swap groups', Users], ['swap-requests', 'Swap requests', ArrowLeftRight]]],
+    ['Schedule', [overview, schedule, ['swap-requests', 'Swap requests', ArrowLeftRight]]],
   ],
   advising_student: [
     ['Schedule', [overview, schedule, ['scheduling-preferences', 'Scheduling preferences', ClipboardList], ['slot-changes', 'Slot-change requests', ArrowLeftRight]]],

@@ -29,19 +29,8 @@
 .swap-checks label + label { border-top: 1px solid var(--line); }
 .swap-checks button { margin-left: auto; }
 .swap-status { padding: 4px 8px; border-radius: 4px; background: var(--surface-soft); font-weight: 600; }
-.portal-view .student-schedule-page.swap-destinations-page { padding-top: clamp(16px, 2vw, 28px); }
-.swap-destinations-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 20px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
-}
-.swap-destinations-heading h1 { margin: 0; font: 400 clamp(2rem, 3vw, 2.75rem)/1.06 var(--font-display); letter-spacing: -.04em; }
-.swap-destinations-heading p { margin: 5px 0 0; color: var(--muted); font-size: .9rem; }
-.swap-destinations-heading p strong { color: var(--ink); }
+.swap-groups-description { margin: 0; color: var(--muted); font-size: .9rem; }
+.swap-groups-description strong { color: var(--ink); }
 .swap-current-group, .swap-destination-field { display: grid; gap: 4px; min-width: 0; margin: 0; }
 .swap-current-group dt, .swap-destination-field label {
   color: var(--muted);
@@ -67,7 +56,7 @@
 }
 .swap-destination-field { flex: 1 1 8rem; max-width: 18rem; }
 .swap-destination-action { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-inline-start: auto; }
-.swap-destinations-page .swap-schedule-heading { margin: 0 0 8px; font-size: 1.25rem; }
+.student-schedule-page .swap-schedule-heading { margin: 0 0 8px; font-size: 1.25rem; }
 .sc-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 14px; align-items: end; margin: 20px 0; }
 .sc-filters label, .slot-request-form label { display: grid; gap: 6px; color: var(--muted); font: 600 .84rem/1.4 var(--font-ui); }
 .sc-filters input, .slot-request-form textarea { width: 100%; }
@@ -78,6 +67,6 @@
 .sc-clash { color: var(--negative); }
 .sc-ok { color: var(--positive); }
 @media (max-width: 540px) {
-  .swap-tabs { gap: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .swap-tabs { gap: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .swap-tabs button { font-size: .81rem; line-height: 1.35; }
 }
