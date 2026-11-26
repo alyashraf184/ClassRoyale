@@ -4,6 +4,7 @@ import Button from './components/Button.jsx';
 import Dropdown from './components/Dropdown.jsx';
 import { useEffect, useState } from 'react';
 import ScheduleGrid from './swaps/ScheduleGrid.jsx';
+import './swaps/swaps.css';
 export default function SwapDestinationsPage({ onBack, onSessionExpired }) {
   const [data, setData] = useState(null), [error, setError] = useState(''), [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useNavigationState(''), [refresh, setRefresh] = useState(0);
@@ -17,6 +18,12 @@ export default function SwapDestinationsPage({ onBack, onSessionExpired }) {
         if (response.status === 401) { onSessionExpired(); return; }
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || 'Unable to load destinations.');
+        // Older swap responses omit the group that My Schedule already provides.
+        if (result.currentGroup === undefined) {
+          const current = await fetch('/api/student-schedule/me/current', { credentials: 'include', signal: controller.signal }).catch(() => null);
+          if (current?.status === 401) { onSessionExpired(); return; }
+          if (current?.ok) result.currentGroup = (await current.json()).schedule?.groupNumber;
+        }
         if (!controller.signal.aborted) setData(result);
       } catch (failure) { if (!controller.signal.aborted) setError(failure.message); }
       finally { if (!controller.signal.aborted) setLoading(false); }
@@ -24,36 +31,66 @@ export default function SwapDestinationsPage({ onBack, onSessionExpired }) {
     void load(); return () => controller.abort();
   }, [refresh]);
   const selected = data?.destinations.find((group) => String(group.id) === selectedId) || data?.destinations[0];
-  return <section className="student-schedule-page">
-    <div className="page-heading-row"><h1>Eligible swap destination groups</h1><Button variant="quiet" type="button" onClick={onBack}>Back to overview</Button></div>
-    <p>Groups in your term with exactly the same registered subjects.</p>
+  async function updateRequest() {
+    const withdrawing = Boolean(data.request);
+    setActionLoading(true);
+    setActionError('');
+    try {
+      const response = await fetch('/api/student-schedule/me/swap-destinations', {
+        credentials: 'include',
+        ...(withdrawing ? { method: 'DELETE' } : {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ destinationTemplateId: selected.id }),
+        }),
+      });
+      if (response.status === 401) { onSessionExpired(); return; }
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || (withdrawing ? 'Unable to withdraw the request.' : 'Unable to submit the request.'));
+      setRefresh((value) => value + 1);
+    } catch (failure) {
+      setActionError(failure.message);
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  return <section className="student-schedule-page swap-destinations-page">
+    <header className="swap-destinations-heading">
+      <div>
+        <h1>Swap groups</h1>
+        <p>{data?.term.name && <><strong>{data.term.name}</strong>{' · '}</>}Groups with the same registered subjects as yours.</p>
+      </div>
+      <Button variant="quiet" onClick={onBack}>Back to overview</Button>
+    </header>
     {loading ? <LoadingState label="Loading destination schedules" /> : error ? <div role="alert"><p>{error}</p><Button onClick={() => setRefresh((value) => value + 1)}>Try again</Button></div> : <>
-      <p>{data.term.name}</p>
-      {data.request && <div role="status"><p>Swap request status: <strong>{data.request.status === 'open' ? 'Open' : data.request.status}</strong></p><Button variant="danger-outline" type="button" disabled={actionLoading} onClick={async () => {
-        setActionLoading(true); setActionError('');
-        try {
-          const response = await fetch('/api/student-schedule/me/swap-destinations', { method: 'DELETE', credentials: 'include' });
-          const result = await response.json();
-          if (response.status === 401) { onSessionExpired(); return; }
-          if (!response.ok) throw new Error(result.error || 'Unable to withdraw the request.');
-          setRefresh((value) => value + 1);
-        } catch (failure) { setActionError(failure.message); } finally { setActionLoading(false); }
-      }}>{actionLoading ? 'Withdrawing…' : 'Withdraw request'}</Button>{actionError && <p role="alert">{actionError}</p>}</div>}
-      {!selected ? <p role="status">No eligible destination groups are available.</p> : <>
-        <label>Destination group <Dropdown value={String(selected.id)} onChange={(event) => setSelectedId(event.target.value)}>{data.destinations.map((group) => <option key={String(group.id)} value={String(group.id)}>Group {group.groupNumber}</option>)}</Dropdown></label>
-        {!data.request && <><Button variant="primary" type="button" disabled={actionLoading} onClick={async () => {
-          setActionLoading(true); setActionError('');
-          try {
-            const response = await fetch('/api/student-schedule/me/swap-destinations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ destinationTemplateId: selected.id }) });
-            const result = await response.json();
-            if (response.status === 401) { onSessionExpired(); return; }
-            if (!response.ok) throw new Error(result.error || 'Unable to submit the request.');
-            setRefresh((value) => value + 1);
-          } catch (failure) { setActionError(failure.message); } finally { setActionLoading(false); }
-        }}>{actionLoading ? 'Submitting…' : 'Submit swap request'}</Button>{actionError && <p role="alert">{actionError}</p>}</>}
-        <h2>Group {selected.groupNumber} — complete weekly schedule</h2>
+      <div className="swap-destination-controls">
+        {selected && <div className="swap-destination-field">
+          <label htmlFor="swap-destination-group">Destination group</label>
+          <Dropdown id="swap-destination-group" value={String(selected.id)} onChange={(event) => setSelectedId(event.target.value)}>
+            {data.destinations.map((group) => (
+              <option key={String(group.id)} value={String(group.id)}>Group {group.groupNumber}</option>
+            ))}
+          </Dropdown>
+        </div>}
+        <dl className="swap-current-group">
+          <dt>Your current group</dt>
+          <dd>{data.currentGroup ? 'Group ' + data.currentGroup : 'Unavailable'}</dd>
+        </dl>
+        {(selected || data.request) && <div className="swap-destination-action">
+          {data.request && <span role="status">Request status: <strong>{data.request.status === 'open' ? 'Open' : data.request.status}</strong></span>}
+          <Button variant={data.request ? 'danger-outline' : 'primary'} disabled={actionLoading} onClick={updateRequest}>
+            {data.request
+              ? (actionLoading ? 'Withdrawing…' : 'Withdraw request')
+              : (actionLoading ? 'Submitting…' : 'Submit swap request')}
+          </Button>
+        </div>}
+      </div>
+      {actionError && <p role="alert">{actionError}</p>}
+      {selected ? <>
+        <h2 className="swap-schedule-heading">Group {selected.groupNumber} weekly schedule</h2>
         <ScheduleGrid courses={selected.courses} />
-      </>}
+      </> : <p role="status">No eligible destination groups are available.</p>}
     </>}
   </section>;
 }

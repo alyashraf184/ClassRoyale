@@ -1,9 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import express from 'express';
 import mongoose from 'mongoose';
 import User from '../src/models/User.js';
 import Notification from '../src/models/Notification.js';
+import Term from '../src/models/Term.js';
+import Course from '../src/models/Course.js';
+import CourseOffering from '../src/models/CourseOffering.js';
+import StandardScheduleTemplate from '../src/models/StandardScheduleTemplate.js';
+import SwapRequest from '../src/models/SwapRequest.js';
+import destinationRoutes from '../src/routes/swapDestinationRoutes.js';
+import swapRequestRoutes from '../src/routes/swapRequestRoutes.js';
 import { connectToTestDatabase, dropTestDatabase } from './mongoTestDatabase.js';
 import { eligibleSwapDestinations } from '../src/services/swapDestinationService.js';
 import { createStudentNotification } from '../src/services/studentNotificationService.js';
@@ -47,5 +56,66 @@ test('swap events create one persisted notification per event', async () => {
     assert.equal(await Notification.countDocuments({ userId: student._id }), 1);
   } finally {
     await dropTestDatabase(databaseName);
+  }
+});
+
+test('Group 1 can submit, reload and withdraw requests for Groups 2 and 3', async () => {
+  const database = `bt_${randomUUID().replaceAll('-', '')}`;
+  await connectToTestDatabase(database);
+  let server;
+  try {
+    const future = new Date(Date.now() + 14 * 86400000);
+    const { insertedId: term } = await Term.collection.insertOne({ name: 'Swap test', termStart: future, swapDeadline: future });
+    const { insertedId: course } = await Course.collection.insertOne({ code: 'CS101', name: 'Programming' });
+    const { insertedId: offering } = await CourseOffering.collection.insertOne({
+      term, course, isPublished: true, groups: [slot('Lecture', 'Sunday')],
+    });
+    const templates = await StandardScheduleTemplate.create(['1', '2', '3'].map((studyGroup) => ({
+      term, major: 'CSEN', semester: 1, studyGroup, isPublished: true,
+      courses: [{ courseOffering: offering, lectureGroup: '1' }],
+    })));
+    const [source, ...destinations] = templates;
+    const student = await User.create({
+      fullName: 'Swap Student', email: 'swap@student.guc.edu.eg', passwordHash: 'unused', role: 'normal_student',
+      studentProfile: { processedSchedule: { processedAt: new Date(), term, templateId: source._id,
+        groupNumber: '1', courses: [{ courseCode: 'CS101', courseName: 'Programming' }] } },
+    });
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => { req.session = { userId: student._id }; next(); });
+    const path = '/api/student-schedule/me/swap-destinations';
+    app.use(path, destinationRoutes);
+    app.use('/api/swap-requests', swapRequestRoutes);
+    server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const submit = (destination) => fetch(base + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ destinationTemplateId: destination.id }),
+    });
+    assert.equal((await submit(source)).status, 400);
+    for (const destination of destinations) {
+      const response = await submit(destination);
+      const { request } = await response.json();
+      assert.equal(response.status, 201);
+      assert.equal(request.status, 'Open');
+      assert.equal(request.destinationTemplate, destination.id);
+      const stored = await SwapRequest.findById(request.id).lean();
+      assert.equal(String(stored.currentTemplate), source.id);
+      assert.deepEqual(stored.courseCodes, ['CS101']);
+      const { requests } = await (await fetch(base + '/api/swap-requests/mine')).json();
+      const open = requests.find((row) => row.status === 'Open');
+      assert.equal(open.currentGroup, '1');
+      assert.deepEqual(open.desiredGroups, [{ id: destination.id, groupNumber: destination.studyGroup }]);
+      assert.equal((await (await fetch(base + path)).json()).request._id, request.id);
+      assert.equal((await submit(destination)).status, 409);
+      const withdrawn = await fetch(base + path, { method: 'DELETE' });
+      assert.equal(withdrawn.status, 200);
+      assert.equal((await withdrawn.json()).request.status, 'Withdrawn');
+      assert.equal((await (await fetch(base + path)).json()).request, null);
+    }
+  } finally {
+    if (server) await new Promise((resolve) => server.close(resolve));
+    await dropTestDatabase(database);
   }
 });
