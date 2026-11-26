@@ -233,7 +233,6 @@ export default function StudentSchedulePage({
           </Button>
 
           <Button
-            variant="quiet"
             type="button"
             onClick={onBack}
           >
