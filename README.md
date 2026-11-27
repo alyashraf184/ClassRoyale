@@ -1,194 +1,329 @@
-# ClassRoyale University Schedule Management System
+# ClassRoyale: University Schedule Management System
 
-ClassRoyale is a MERN application for the German University in Cairo (GUC). It brings student timetables, academic advising, course administration, scheduling preferences, academic history, transcripts and wallet records into one role-based portal. Normal Students, Advising Students, Advisors, Coordinators, Administrators and Teaching Assistants receive access appropriate to their responsibilities.
+ClassRoyale is a MERN web application for the German University in Cairo (GUC). It brings schedules, academic advising, course administration, extra-hours payments and the paperwork around them into one role-based portal. Six roles use it, each seeing only what applies to them: Normal Students, Advising Students, Advisors, Coordinators, Administrators and Teaching Assistants.
 
-This guide follows the supplied README template and documents the current implementation for Sprint 2 review. Requirement numbers in the detailed reference identify the corresponding coursework requirements; they are not claims that every requirement in the assignment has been completed.
+The project was built for the Advanced Computer Lab course (CSEN 704 / DMET 706, Winter 2026) by team **Batates**. This README follows the course's README template; requirement numbers (for example *req 62*) refer to the course's system-requirements sheet.
 
-**Contents:** [Motivation](#motivation) · [Code Style](#code-style) · [Screenshots](#screenshots) · [Tech/Framework used](#techframework-used) · [Features](#features) · [Code Examples](#code-examples) · [Installation](#installation) · [API reference](#api-reference) · [Tests](#tests) · [How to Use?](#how-to-use) · [Contribute](#contribute) · [Credits](#credits) · [License](#license) · [Detailed implementation reference](#detailed-implementation-reference)
+**Contents:** [Motivation](#motivation) · [Build Status](#build-status) · [Code Style](#code-style) · [Screenshots](#screenshots) · [Tech/Framework used](#techframework-used) · [Features](#features) · [Code Examples](#code-examples) · [Installation](#installation) · [API Reference](#api-reference) · [Tests](#tests) · [How to Use?](#how-to-use) · [Contribute](#contribute) · [Credits](#credits) · [License](#license) · [Detailed implementation reference](#detailed-implementation-reference)
 
 ## Motivation
 
-University scheduling involves more than selecting courses: students need suitable lecture, tutorial and lab groups, staff need to track advising progress, and academic decisions depend on prerequisites and completed coursework. ClassRoyale aims to put those connected tasks in one place, reduce repeated manual coordination, and make current schedules and pending actions visible to students and staff. It is developed as an Advanced Computer Lab coursework project using the MERN stack.
+Advising at the GUC is a chain of manual steps. Advisors work out which failed or unattended courses a student must retake, build a schedule group by group, and get approvals for exceptions such as extra credit hours, removed mandatory courses or exit exams. Coordinators chase every pending decision, and the paperwork goes back and forth by email. Normal students, whose schedules are fixed by group, have no simple way to swap groups.
+
+ClassRoyale puts that whole process in one place:
+- each step is checked against the university's rules (credit-hour allowances, prerequisites, timetable clashes, seat capacity);
+- every student's workflow status and blocking step are visible;
+- each request has a decision trail.
+
+The goal is for students to get a valid schedule sooner, and for staff to spend less time on coordination.
+
+## Build Status
+
+The application runs end to end on the `main` branch. The React client builds, and the automated test suite is described in [Tests](#tests). It is not a perfect project. These are the known issues and limitations at the time of writing:
+
+| Area | Issue |
+| --- | --- |
+| Test suite | The latest full run (27 Nov 2026) had **15 of 413 tests failing**, in four files. `schedulingPreferences.test.js` has 13 failures, where the tests and the current student preference routes disagree (not yet investigated). `transcriptAccess.test.js` has 1: its hand-built request and response objects predate the route's newer semester-PDF option, so the route itself works in the app. `removalDirectory.test.js` has 1, in a leap-day date-filter case. `timetableDistribution.test.js` has 1, in the template clash check. |
+| Card payments (req 91) | Stripe runs in **test mode only**, and needs `STRIPE_SECRET_KEY=sk_test_…` in `server/.env`; without it, paying by card is refused with a clear message. A payment is confirmed when Stripe returns the student to the site. There is no webhook yet, so if the student closes the browser on Stripe's page after paying, the request stays *Awaiting Payment Choice* and the payment has to be reconciled manually. |
+| Extra-hours limit (req 83) | Outside semesters 9–10, a student may add at most 3 extra hours, counting each requested course's **full** credit hours. Almost every course is 4–8 hours, and the short ones are first-year courses most students have passed, so semester 5–8 students can rarely request extra hours. The team still has to decide whether to count only the hours above the allowance instead. |
+| Seed data | The test-data seed has no account in *Awaiting Payment Choice* or *Ready to Process*: under the 3-hour rule above, no seeded semester 5–8 student has a valid request. Those statuses appear only after testing in the app. |
+| Shared development database | The team develops against one shared MongoDB Atlas cluster. Database tests create temporary `bt_<id>` databases and drop them, but a crashed run can leave them behind; Atlas then hits its 500-collection limit and every test that needs a new collection fails until they are dropped. |
+| Email features | Password reset, Advisor-membership emails and probation warnings need SMTP settings. Without them those actions fail; the rest of the site works. |
+| Google Calendar sync (req 116) | Needs Google OAuth credentials and `CALENDAR_ENCRYPTION_KEY`; it cannot be used without them. |
+| Development proxy | The Vite dev server proxies `/api` to port 5000. Changing the API `PORT` also requires changing [`client/vite.config.js`](client/vite.config.js). |
+| Client bundle | The production build is one JavaScript chunk larger than 500 kB, so Vite prints a size warning. Pages are not code-split yet. |
+| Legacy data | A few drafts created before drafts were limited to the scheduling term (for example two Spring 2027 drafts) still exist and cannot be processed. Older per-requirement seed scripts still use the previous demo emails; use `seed:test-data` instead. |
+| Code style | Indentation is not uniform (most files use two spaces, some offering code four), and there is no linter configured to enforce the conventions below. |
 
 ## Code Style
 
-The project uses JavaScript ES modules (`import` / `export`) and React function components with hooks. It does not claim compliance with StandardJS, XO or another enforced preset.
+The code uses JavaScript ES modules (`import` / `export`) on both sides and React function components with hooks. No StandardJS/XO preset is enforced; these are the conventions the team follows:
 
-| Convention | Example / guidance |
+| Convention | Examples |
 | --- | --- |
-| `camelCase` functions, variables and fields | `validateTermInput`, `studentProfile`, `assignedAdvisor` |
-| `PascalCase` components and Mongoose models | `StudentSchedulePage.jsx`, `User.js`, `CourseOffering.js` |
-| `UPPER_SNAKE_CASE` shared constants | `STUDENT_ID_PREFIXES`, `SLOT_TYPES`, `MAX_OTP_ATTEMPTS` |
-| Descriptive module names | `advisorRoutes.js`, `walletService.js`, `courseValidation.js` |
-| Tests alongside the server test directory | `server/test/<feature>.test.js`, using `node:test` and `node:assert/strict` |
-| CSS classes | Usually lowercase words separated by hyphens, such as `page-heading-row` |
+| `camelCase` for variables, functions and fields | `validateTermInput`, `studentProfile`, `assignedAdvisor` |
+| `PascalCase` for React components and Mongoose models | `StudentSchedulePage.jsx`, `DraftBuilder.jsx`, `ExtraHoursRequest.js` |
+| `UPPER_SNAKE_CASE` for shared constants | `MAX_TOTAL_HOURS`, `SLOT_TYPES`, `PROBATION_GPA_MIN` |
+| Descriptive module names by role | `extraHoursRoutes.js`, `walletService.js`, `termValidation.js` |
+| Lowercase hyphenated CSS classes | `draft-builder`, `extra-hours-breakdown`, `page-heading` |
+| Tests named after the feature | `server/test/<feature>.test.js`, using `node:test` and `node:assert/strict` |
 
-Most modules use two-space indentation, single-quoted JavaScript strings and semicolons; some offering code uses four spaces. Keep the surrounding style when editing. Put HTTP handlers in `routes/`, business logic in `services/`, data schemas in `models/`, and input checks in `validation/`. Resolve identity from the authenticated session, validate input on the server, return clear error responses, and keep credentials out of source control.
+Formatting: two-space indentation, single quotes and semicolons in most files. Keep the surrounding style when editing.
+
+Layering on the server:
+- HTTP handlers live in `routes/`;
+- business rules in `services/`;
+- schemas in `models/`;
+- input checks in `validation/`.
+
+Comments name the requirement a rule comes from (for example `// Requirement 83: …`). Identity always comes from the session, never from the request body. Every input is validated on the server, and conflicting edits are refused with `409` using revision checks.
 
 ## Screenshots
 
-Five screenshots of the running development application, refreshed on 11 October 2026 with ClassRoyale branding using a local read-only capture harness and the seeded **Test Advising Student** data. The harness blocks API writes and supplies the demo account session locally. These are stored in the repository, so they render on GitHub without external image hosting. Demo data and deadline state may differ after reseeding.
+Ten screenshots of the running application with the seeded test data (captured on 27 November 2026). The images are stored in [`docs/screenshots/`](docs/screenshots/).
 
 ### 1. Sign in
 
-Students and staff enter their GUC email and password; password recovery starts from this page.
+Students and staff sign in with their GUC email; password recovery starts here.
 
-![ClassRoyale sign-in page with GUC email and password fields](docs/screenshots/01-sign-in.jpg)
+![ClassRoyale sign-in page](docs/screenshots/01-sign-in.jpg)
 
-### 2. Student profile
+### 2. Normal student's weekly schedule
 
-The profile shows student information, the assigned Advisor and the derived workflow status.
+The processed weekly timetable with lectures, tutorials and labs per slot, plus registered courses and total credit hours (req 31–33).
 
-![Demo Advising Student profile showing academic information and assigned Advisor](docs/screenshots/02-student-profile.jpg)
+![Weekly timetable of a normal student](docs/screenshots/02-weekly-schedule.jpg)
 
 ### 3. Academic history
 
-The history page presents completed, current and remaining coursework. This screenshot shows the academic summary and completed-course table with credits and grades.
+Completed, current and remaining courses with grades, GPA and completed hours (req 54).
 
-![Demo academic history showing coursework, GPA and credit information](docs/screenshots/03-academic-history.jpg)
+![Academic history with completed courses and grades](docs/screenshots/03-academic-history.jpg)
 
-### 4. Scheduling preferences
+### 4. Advising student details (Advisor view)
 
-Ranked preferences are visible for the selected term. This screenshot demonstrates the read-only state after the advising deadline.
+Student information, advising reason, credit-hour allowance, schedule status, blocking step and bachelor-project eligibility (req 53, 59).
 
-![Ranked scheduling preferences for a closed advising term](docs/screenshots/04-scheduling-preferences.jpg)
+![Advisor's view of an advising student's details](docs/screenshots/04-advising-student-details.jpg)
 
-### 5. Wallet
+### 5. Draft schedule builder
 
-The wallet displays the current balance and transaction history. This account had no transactions at capture time, so the screenshot shows the supported empty state; `seed:wallet` adds the separate sample ledger.
+The guided builder: mandatory courses, other courses, slot assignment and review. A credit-hour summary is at the top, with the student's preferences and the bachelor project at the side (req 58, 60–82).
 
-![Student wallet with zero balance and an empty transaction history](docs/screenshots/05-wallet.jpg)
+![Draft schedule builder with credit-hour summary and steps](docs/screenshots/05-draft-schedule-builder.jpg)
+
+### 6. Coordinator's pending-work dashboard
+
+Every student's derived workflow status, blocking step and request awaiting action, grouped by Advisor (req 122).
+
+![Pending-work dashboard](docs/screenshots/06-pending-work-dashboard.jpg)
+
+### 7. Slot-change requests
+
+Coordinator queue of slot-change requests, with status tabs, search and filters (req 43–48).
+
+![Slot-change request list](docs/screenshots/07-slot-change-requests.jpg)
+
+### 8. Extra-hours approvals
+
+Extra-hours requests with search by student ID and filters for Advisor, decision, settlement option and settlement status (req 84–87).
+
+![Extra-hours approvals with filters open](docs/screenshots/08-extra-hours-approvals.jpg)
+
+### 9. Extra-hours payment (student)
+
+An approved request itemised by course: credit hours, price per hour, subtotals and total, plus the payment receipt (req 88, 94).
+
+![Student's extra-hours cost breakdown and receipt](docs/screenshots/09-extra-hours-payment.jpg)
+
+### 10. Course offerings (Administrator)
+
+Offerings for a term with publication controls, weekly session counts and duplication from a previous term (req 22–27).
+
+![Course offerings list](docs/screenshots/10-course-offerings.jpg)
 
 ## Tech/Framework used
 
-The main stack is **MongoDB, Express, React and Node.js (MERN)**. Exact installed versions are pinned by `package-lock.json`; the versions below were checked from installed package metadata during this review.
+The stack is **MongoDB, Express, React and Node.js (MERN)**. Versions below are the ones installed from `package-lock.json`.
 
-| Technology | Verified version | Purpose |
+| Technology | Version | Used for |
 | --- | --- | --- |
-| Node.js / npm | 24.15.0 / 11.12.1 in the review environment | JavaScript runtime and npm workspaces |
-| React / React DOM | 19.3.0 | Component-based student and staff interfaces |
-| Vite / React plugin | 7.3.6 / 5.2.0 | Development server, React integration and frontend bundling |
-| Express | 5.2.1 | HTTP API and route middleware |
-| MongoDB / Mongoose | MongoDB server version depends on deployment; Mongoose 8.24.4 | Persistence, schemas, indexes and data access |
-| `express-session` / `connect-mongo` | 1.19.0 / 6.0.0 | HTTP-only session cookies and MongoDB session storage |
-| `bcryptjs` / `express-rate-limit` | 3.0.3 / 8.7.0 | Password hashing and OTP request/confirmation limits |
-| Nodemailer | 10.0.13 | Password-reset and Advisor membership email |
-| ExcelJS / PDFKit | 4.4.0 / 0.20.2 | Curriculum workbook import and transcript PDF generation |
-| Lucide React | 1.50.0 | Interface icons |
-| `cors` / `dotenv` / `concurrently` | 2.8.6 / 16.6.1 / 9.2.4 | Origin configuration, environment loading and combined development startup |
-| Native `fetch`, CSS, `node:test` | Platform/runtime features | Client API requests, styling and automated tests |
-
-### Project layout
+| Node.js / npm | 20.19+ or 22.12+ (developed on 24.11) | Runtime and npm workspaces (`client`, `server`) |
+| React / React DOM | 19.3.0 | Student and staff interfaces |
+| Vite + `@vitejs/plugin-react` | 7.3.6 / 5.2.0 | Dev server, `/api` proxy and production build |
+| Express | 5.2.1 | REST API and middleware |
+| MongoDB + Mongoose | Atlas (replica set) / Mongoose 8.24.4 | Data, schemas, indexes and multi-document transactions |
+| `express-session` + `connect-mongo` | 1.19.0 / 6.0.0 | HTTP-only session cookies stored in MongoDB |
+| `bcryptjs`, `express-rate-limit` | 3.0.3 / 8.7.0 | Password hashing and OTP rate limits |
+| Stripe (`stripe` Node library) | 23.1.0 | Card payments through Stripe Checkout in test mode (req 91) |
+| Nodemailer | 10.0.13 | Password-reset, Advisor-membership and probation emails |
+| Google Calendar API (OAuth 2.0) | REST | Syncing a processed schedule to Google Calendar (req 116) |
+| ExcelJS / PDFKit | 4.4.0 / 0.20.2 | Course import from CSV/XLSX and transcript PDFs |
+| `@hello-pangea/dnd` | 18.0.1 | Drag-and-drop ranking of scheduling preferences |
+| Lucide React | 1.50.0 | Icons |
+| `cors`, `dotenv`, `concurrently` | 2.8.6 / 16.6.1 / 9.2.4 | Origin settings, environment loading, running client and server together |
+| `node:test` + `mongodb-memory-server` | Built in / 10.1.4 | Automated tests |
 
 ```text
-ClassRoyale/
-├── README.md
-├── package.json                 # Workspace scripts
-├── package-lock.json            # Dependency lockfile
-├── client/
-│   ├── src/App.jsx              # Authentication, account menus and view selection
-│   ├── src/admin/               # Terms, courses, offerings, directories, schedules
-│   ├── src/advising/            # Advisor student directory and details
-│   ├── src/academic/            # Academic history, transcripts, candidates
-│   ├── src/preferences/         # Student and staff preference views
-│   └── src/wallet/              # Student wallet
-├── server/
-│   ├── .env                     # Private local configuration (ignored by Git)
-│   ├── src/config/              # Environment and database connection
-│   ├── src/middleware/          # Authentication, roles and OTP limits
-│   ├── src/models/              # Mongoose schemas
-│   ├── src/routes/              # Express API endpoints
-│   ├── src/services/            # Workflow, schedules, email, ledger and PDF logic
-│   ├── src/validation/          # Course, offering, term and preference validation
-│   ├── src/scripts/             # Development seeds and data migrations
-│   └── test/                    # Unit and database/HTTP integration tests
-└── docs/
-    ├── screenshots/             # Five application screenshots
-    └── postman/                 # Importable API smoke-test collection
+Batates/
+├── package.json              # Workspace scripts (dev, build, start)
+├── client/src/               # React app
+│   ├── App.jsx               # Sign-in, navigation and page selection
+│   ├── admin/                # Coordinator and Administrator pages
+│   ├── advising/             # Advisor pages, draft builder, extra hours
+│   ├── academic/             # Academic history, transcripts, mandatory courses
+│   ├── preferences/          # Scheduling preferences
+│   └── components/           # Shared UI (dropdowns, dialogs, badges, filters)
+├── server/src/
+│   ├── models/               # Mongoose schemas
+│   ├── routes/               # Express endpoints
+│   ├── services/             # Business rules (drafts, extra hours, wallet, payments…)
+│   ├── validation/           # Input validation
+│   └── scripts/              # Seeds and data migrations
+├── server/test/              # Automated tests
+└── docs/                     # Screenshots, Postman collection, test accounts
 ```
-
-The browser calls `/api/*`; Vite proxies those requests to `127.0.0.1:5000` in development. Express handlers call services/models, MongoDB stores application data and sessions, and protected handlers enforce session ownership and role checks. The authorization gap listed above is an exception that must be fixed.
 
 ## Features
 
-| Area | Implemented features |
-| --- | --- |
-| Authentication and accounts | Role-aware GUC email sign-in, logout, inactive-account rejection, MongoDB-backed sessions, OTP password reset/change and role-appropriate profiles |
-| Notifications | Recent notification bell, complete notification list, unread counts, per-user read/unread updates, schedule-review/processing events, wallet events, swap-request events and advisor assignment/slot-change events |
-| Advising deadline reminders | Advisors and Coordinators receive one deduplicated in-app digest at 7, 3 and 1 day before the deadline, showing the total number of open advising-student schedules |
-| Advisor notifications | In-app notifications when an Advisor receives an advising student assignment or an assigned student submits/withdraws a slot-change request |
-| Probation warnings | Persisted advising-student semester standings, startup/hourly scans after completed consecutive probation semesters, and deduplicated warning emails |
-| Academic terms | Term creation/editing with season/year, teaching dates, advising/swap deadlines and date validation |
-| Course catalogue | Course creation/view/edit/delete; credit, faculty, season and prerequisite validation; flat CSV and curriculum CSV/XLSX import with whole-file validation |
-| Course offerings | Term-linked offerings, instructors, eligible majors/semesters, lecture/tutorial/lab groups, repeated weekly meetings, room/time/capacity details and publication controls |
-| Student administration | Coordinator/Administrator directory, search/filter/detail views, derived workflow status/blocking step, Administrator activation controls and Coordinator Advisor assignment/reassignment with history and conflict checks |
-| Advisor membership | Coordinator roster management, eligible Advisor/TA lookup, addition/removal, role promotion/demotion, conditional reassignment restoration, membership history and explicit email retries |
-| Advisor workspace | Browse all Advising Students, search by academic ID/name/email, combined filters, open details, inspect current schedules and review academic records/preferences |
-| Standard schedules | Create/edit/publish standard templates and assign student groups; validate required session types and timetable clashes |
-| Current schedules and review | Weekly student/staff timetable views, repeated meetings, staff draft-group editing, completion checks, Advisor/Coordinator review-ready marking and invalidation of stale review approvals |
-| Schedule swaps | Normal Student eligibility list, destination selection, persisted open requests and request withdrawal; completion still requires a future staff-side acceptance workflow |
-| Course-offering duplication | Administrators can copy an earlier term's offerings into a later term as unpublished drafts; existing courses are skipped and room/instructor conflicts are flagged for review |
-| Academic history and transcripts | Completed/current/remaining courses, grades, GPA/credits, prerequisite indicators, attended-year transcripts, makeup sections and PDF download |
-| Scheduling preferences | Advising Student ranked day/time/group preferences and notes, version checks, deadline enforcement and read-only Advisor/Coordinator views |
-| Mandatory-course candidates | Staff read-only candidate calculation from history/catalogue and approved removal records, with totals and explanatory reasons |
-| Wallet | Own-wallet balance in EGP, paginated history, empty state, integer-piastre append-only ledger service, overdraft prevention and idempotent posting |
-| Development tooling | Role-based demo accounts/cohort, profile/history/notification/preference/wallet fixtures, curriculum/timetable seeds, migration scripts and requirement 31 review scenarios |
+Every feature below is enforced on the server and reflected in the database, not just in the interface.
 
-Detailed permissions, edge cases and seed commands are retained in the [implementation reference](#detailed-implementation-reference).
+| Area | Features (requirement numbers) |
+| --- | --- |
+| Accounts | Sign in with GUC email and password, password reset by emailed one-time code, log out, role-specific profile, in-app notifications with read/unread (1–5) |
+| Student directory | Coordinators and Administrators list every student with workflow status, search by ID/name/email, filter by type, Advisor, major, semester, standing and status, open details (6–9); Administrators activate or deactivate accounts (10) |
+| Advisors | Coordinators add or remove Advisors by GUC email (with email notice) and assign or reassign each advising student's Advisor; students see their Advisor (11–15) |
+| Terms and catalogue | Create and update terms with advising and swap deadlines (overlapping or mis-dated terms are refused) (16–17); create, view, update and delete courses (18–21); import courses from CSV (128) |
+| Course offerings | Create, view, update and delete offerings and their lecture, tutorial and lab groups; duplicate a previous term's offerings; publish or unpublish (22–27) |
+| Standard schedules | Coordinators create and update standard schedule templates by major, semester and group, and assign normal students to groups (28–30) |
+| Schedules | Weekly timetable for students and staff, registered courses with credit hours, course slot details, download or print (31–33, 49) |
+| Group swaps | Normal students see eligible destination groups, submit, view, complete and withdraw whole-schedule swap requests before the deadline (34–39) |
+| Slot changes | Advising students request one slot change and can withdraw it; Advisors and Coordinators list, search and filter requests, compare alternatives with seats and clashes, and approve or reject (40–48) |
+| Advising workspace | Advisors list, search and filter advising students and open their details; view academic history, transcripts by year with PDF download, preferences, advising reasons, credit-hour allowance and bachelor-project eligibility (50–59) |
+| Scheduling preferences | Advising students rank day, time and group preferences with a note before the deadline; staff see them while building the draft (57–58) |
+| Draft schedule builder | One guided builder: open a draft for the scheduling term; select mandatory courses within the allowance; add or remove eligible courses (one click for the semester plan); assign, change or remove lecture, tutorial and lab groups with live seat counts; see credit-hour totals and every validation issue; save and continue later; mark ready for student review; process; reopen with a reason (60–63, 70–82) |
+| Bachelor project | Add the project to an eligible student's draft for Winter or Spring, with the companion-course limits (2 core, 2 humanities) (60) |
+| Mandatory-course removal | Advisors request a removal with a reason; Coordinators list, search, filter, open and decide (64–69) |
+| Extra credit hours | Advisors request extra hours for specific courses, with the reason shown when a student cannot have any; Coordinators view, search by student ID, filter and approve or reject; Advisors withdraw before a decision (83–87, 96) |
+| Payments | Students see the itemised approved request; pay now from their wallet or by card through the Stripe sandbox, or defer to the next installment; retry a cancelled card payment; download a receipt or deferral confirmation; see payment and decision history (88–95, 97) |
+| Wallet | Balance and transaction history in EGP; append-only ledger with no overdrafts (89) |
+| Financial records | Coordinators and Administrators list, search, filter, open and export extra-hours financial records, and refund paid or cancel deferred charges (98–102, 127) |
+| Graduation plans and exit exams | Advisors create, update, delete, save and submit graduation plans and request exit exams; Coordinators view, search, filter and decide; students see their accepted plan and exit-exam status (103–115) |
+| Notifications and reminders | Notifications for swaps, schedule review, slot changes, processing, extra-hours decisions and payments; Advisor and Coordinator notifications; reminders before the advising deadline; probation warning email after two consecutive probation semesters (117–121) |
+| Oversight | Coordinator pending-work dashboard (122); schedule activity history with filters, search and export (123–126) |
+| Calendar | Connect a Google account and sync a processed schedule to Google Calendar (116) |
 
 ## Code Examples
 
-These five function snippets come from the application source. Open the linked modules for their imports, constants and surrounding logic.
+Six functions from the server, each tied to a requirement.
 
-### 1. Validate an academic student ID
+### 1. GPA: only the latest attempt of each course counts
 
-Source: [`isValidStudentId`](server/src/utils/studentId.js). `studentIdPattern` accepts the allowed cohort prefixes and a four- or five-digit suffix.
+Source: [`academicHistoryService.js`](server/src/services/academicHistoryService.js). A makeup replaces the regular exam and a retake replaces earlier attempts. Transfer credits are excluded.
 
 ```js
-export function isValidStudentId(studentId) {
-  return typeof studentId === 'string' && studentIdPattern.test(studentId);
+export function latestResultPerCourse(records) {
+  const latest = new Map();
+  for (const record of records.filter(graded)) {
+    const key = courseKey(record);
+    const current = latest.get(key);
+    if (!current || (termOrderOf(record) ?? -1) > (termOrderOf(current) ?? -1)) latest.set(key, record);
+  }
+  return [...latest.values()];
+}
+
+export function gpaOf(records) {
+  const results = latestResultPerCourse(records);
+  const hours = results.reduce((sum, record) => sum + record.creditHours, 0);
+  return hours > 0
+    ? Number((results.reduce((sum, record) => sum + record.grade * record.creditHours, 0) / hours).toFixed(GPA_DECIMALS))
+    : null;
 }
 ```
 
-### 2. Normalize repeated weekly meetings
+### 2. Credit-hour allowance (req 59)
 
-Source: [`meetingsOf`](server/src/services/scheduleMeetings.js). This also supports legacy slots that store one meeting directly.
+Source: [`advisingStudentOverview.js`](server/src/services/advisingStudentOverview.js). The allowance depends on the semester. A student on probation (GPA ≥ 3.70 on the GUC scale) gets 75% of it and cannot receive extra hours.
 
 ```js
-export function meetingsOf(slot) {
-  return !slot ? [] : slot.meetings?.length ? slot.meetings : [slot];
+export function calculateCreditHourAllowance(currentSemester, gpa) {
+  const standardHours = standardHoursForSemester(semesterNumber(currentSemester));
+  const isProbation = typeof gpa === 'number' ? gpa >= PROBATION_GPA_MIN : null;
+  return {
+    standardHours,
+    allowedHours: standardHours === null || isProbation === null
+      ? null
+      : isProbation ? Math.ceil(standardHours * 0.75) : standardHours,
+    gpa: typeof gpa === 'number' ? gpa : null,
+    isProbation,
+    canReceiveIncrease: isProbation === null ? null : !isProbation,
+  };
 }
 ```
 
-### 3. Validate a meeting before displaying a schedule
+### 3. Draft credit-hour summary (req 73)
 
-Source: [`validMeeting`](server/src/services/scheduleVisibility.js). `days` contains recognized weekday names and `time` validates 24-hour `HH:mm` values.
+Source: [`draftCreditHours.js`](server/src/services/draftCreditHours.js). Approved extra hours raise the allowance by each approved course's hours.
 
 ```js
-export function validMeeting(slot) {
-  return !!slot?.room && days.includes(slot.day)
-    && time.test(slot.startTime) && time.test(slot.endTime)
-    && slot.startTime < slot.endTime;
+export function draftCreditHours(courses, allowedHours, approvals) {
+  let selected = 0;
+  let extra = 0;
+  for (const { course, creditHours } of courses) {
+    selected += creditHours;
+    extra += Math.min(creditHours, approvals[course] ?? 0);
+  }
+  return { selected, allowed: allowedHours, extra,
+    remaining: allowedHours == null ? null : Math.max(0, allowedHours + extra - selected),
+    exceedsAllowance: allowedHours != null && selected > allowedHours + extra };
 }
 ```
 
-### 4. Sort student preferences without changing the stored array
+### 4. Deriving a student's workflow status (req 6, 122)
 
-Source: [`rankedItems`](server/src/services/schedulingPreferenceSerializer.js).
+Source: [`workflowStatus.js`](server/src/utils/workflowStatus.js), abridged. The status is computed from the data rather than stored, so it can never fall out of date.
 
 ```js
-export function rankedItems(preference) {
-  return [...(preference.items ?? [])].sort((left, right) => left.rank - right.rank);
+export function deriveWorkflowStatus(student, activeDraft = null, pending = [], settlements = []) {
+  const profile = student.studentProfile ?? {};
+  // (normal students are handled separately)
+  const processedAt = profile.processedSchedule?.processedAt;
+  if (processedAt && (!activeDraft || new Date(processedAt) >= new Date(activeDraft.updatedAt))) return 'Processed';
+  if (pending.some((item) => item.type === 'slot_change')) return 'Change Request Pending';
+  if (pending.length || settlements.some((item) => item.status === 'Pending')) return 'Pending Approval';
+  if (settlements.some((item) => ['Approved', 'Awaiting Payment Choice'].includes(item.status))) return 'Awaiting Payment Choice';
+  if (settlements.some((item) => item.status === 'Deferred')) return 'Deferred to Next Installment';
+  if (activeDraft && !activeDraft.finalizedAt) {
+    if (settlements.some((item) => item.status === 'Paid') && activeDraft.readyForStudentReviewAt) return 'Ready to Process';
+    if (activeDraft.readyForStudentReviewAt && activeDraft.readyForStudentReviewBy) return 'Ready for Student Review';
+    return 'Draft';
+  }
+  return processedAt ? 'Processed' : 'Not Started';
 }
 ```
 
-### 5. Check whether a student has submitted preferences
+### 5. A term must start in its season (req 16–17)
 
-Source: [`hasSubmittedPreferences`](server/src/services/schedulingPreferenceSerializer.js). Clearing every item and the note counts as no submission.
+Source: [`termValidation.js`](server/src/validation/termValidation.js). For example, a "Winter 2026" term must start between 1 Aug 2026 and 31 Jan 2027.
 
 ```js
-export function hasSubmittedPreferences(preference) {
-  return Boolean(preference && (preference.items?.length || preference.note));
+const SEASON_START_WINDOWS = {
+  Winter: [[8, 0], [1, 1]],
+  Spring: [[2, 0], [6, 0]],
+  Summer: [[6, 0], [9, 0]],
+};
+
+export function seasonStartWindow(season, year) {
+  const [[fromMonth, fromOffset], [toMonth, toOffset]] = SEASON_START_WINDOWS[season];
+  return {
+    from: new Date(Date.UTC(year + fromOffset, fromMonth - 1, 1)),
+    to: new Date(Date.UTC(year + toOffset, toMonth, 0)), // day 0 = last day of toMonth
+  };
+}
+```
+
+### 6. Opening a Stripe test-mode checkout (req 91)
+
+Source: [`paymentGateway.js`](server/src/services/paymentGateway.js). Card details are entered on Stripe's own page, so they never reach the server. The checkout is itemised exactly like the approved request.
+
+```js
+export function createCheckoutSession({ request, email, successUrl, cancelUrl }) {
+  return gateway().checkout.sessions.create({
+    mode: 'payment',
+    client_reference_id: String(request._id),
+    metadata: { requestId: String(request._id), studentId: String(request.student) },
+    ...(email ? { customer_email: email } : {}),
+    line_items: request.courses.map((course) => ({
+      quantity: 1,
+      price_data: {
+        currency: 'egp',
+        unit_amount: course.costMinor,
+        product_data: { name: `${course.courseCode} – ${course.courseName}` },
+      },
+    })),
+    success_url: successUrl,
+    cancel_url: cancelUrl,
+  });
 }
 ```
 
@@ -196,308 +331,305 @@ export function hasSubmittedPreferences(preference) {
 
 ### Prerequisites
 
-- Node.js **20.19+ within the Node 20 line, or 22.12+ on newer supported lines**, with npm. The review used Node 24.15.0. Vite's engine requirement is `^20.19.0 || >=22.12.0`.
-- A reachable MongoDB deployment: local MongoDB or Atlas. Use a replica set/Atlas for transaction-dependent operations.
-- Git to clone the repository, and SMTP credentials if testing email delivery.
+- **Node.js** 20.19+ or 22.12+, with npm. This is Vite's requirement; the team develops on Node 24.
+- **MongoDB** as a replica set. MongoDB Atlas (the free tier works) is easiest. Schedule processing, seat assignment and payments use multi-document transactions, which a standalone local `mongod` does not support.
+- **Git**.
+- *Optional:*
+  - SMTP credentials, for email features;
+  - a Stripe account in **test mode**, for card payments;
+  - Google OAuth credentials, for calendar sync.
 
 ### Set up and run
 
-1. Clone the repository and enter its directory:
+1. Clone the repository and install both workspaces from the root:
 
    ```sh
-   git clone https://github.com/Advanced-Computer-Lab-2026/Batates.git ClassRoyale
-   cd ClassRoyale
-   ```
-
-2. Install both workspaces from the root using the committed lockfile:
-
-   ```sh
+   git clone https://github.com/Advanced-Computer-Lab-2026/Batates.git
+   cd Batates
    npm ci
    ```
 
-3. Create `server/.env` in your editor. Generate a session secret with:
+2. Create `server/.env`. It is ignored by Git, so never commit it. Generate secrets with:
 
    ```sh
    node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
    ```
 
-   Add the following configuration, replacing the placeholder secret and optional SMTP values:
-
    ```dotenv
-   MONGODB_URI=mongodb://127.0.0.1:27017/classroyale
-   SESSION_SECRET=replace-with-the-generated-secret
+   MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>/<database>
+   SESSION_SECRET=<generated secret>
    PORT=5000
    CLIENT_ORIGIN=http://localhost:5173
    NODE_ENV=development
 
-   # Required for password-reset and Advisor membership emails:
-   SMTP_HOST=your-smtp-host
+   # Email (password reset, Advisor membership, probation warnings)
+   SMTP_HOST=smtp.example.com
    SMTP_PORT=587
    SMTP_SECURE=false
-   SMTP_USER=your-smtp-user
-   SMTP_PASS=your-smtp-password
-   MAIL_FROM=your-sender-address
-   # Optional separate OTP digest secret; otherwise SESSION_SECRET is used:
-   # OTP_SECRET=another-generated-secret
-   # Optional DNS override for Atlas SRV lookup problems:
-   # DNS_SERVERS=1.1.1.1,8.8.8.8
+   SMTP_USER=<user>
+   SMTP_PASS=<password>
+   MAIL_FROM=<sender address>
+
+   # Card payments: Stripe TEST secret key (live keys are refused)
+   STRIPE_SECRET_KEY=sk_test_...
+
+   # Google Calendar sync (optional)
+   GOOGLE_CALENDAR_CLIENT_ID=<client id>
+   GOOGLE_CALENDAR_CLIENT_SECRET=<client secret>
+   GOOGLE_CALENDAR_REDIRECT_URI=http://localhost:5000/api/calendar/google/callback
+   CALENDAR_ENCRYPTION_KEY=<64 hex characters>
+
+   # Optional
+   # OTP_SECRET=<separate secret for one-time codes>
+   # DNS_SERVERS=1.1.1.1,8.8.8.8   # if Atlas SRV lookups fail
+   # UNIVERSITY_TIMEZONE=Africa/Cairo
    ```
 
-   `server/.env` is ignored by Git. For Atlas, supply your private connection URI. SMTP port 465 typically uses `SMTP_SECURE=true`; use the settings supplied by your provider. Gmail requires an App Password. Restart the API after configuration changes. SMTP can be omitted for non-email browsing, but email actions then fail.
-
-4. Seed development accounts into a **development database**. In PowerShell:
-
-   ```powershell
-   $env:SEED_PASSWORD = "DevTestPass123!"
-   npm.cmd run seed --workspace=server
-   ```
-
-   The password is a public demo example; choose your own development value of at least 12 characters. The seed resets the listed accounts to that value and refuses production mode. It creates the accounts below and an inactive student for access checks.
-
-   | Account | Role |
-   | --- | --- |
-   | `normal.student@student.guc.edu.eg` | Normal Student |
-   | `advising.student@student.guc.edu.eg` | Advising Student |
-   | `test.advisor@guc.edu.eg` | Advisor |
-   | `test.coordinator@guc.edu.eg` | Coordinator |
-   | `test.administrator@guc.edu.eg` | Administrator |
-   | `inactive.student@student.guc.edu.eg` | Inactive Normal Student; login is rejected |
-
-   The base seed does not establish active Advisor roster membership. Sign in as Coordinator and add the Advisor through **Administration → Advisors** before testing Advisor-only views.
-
-5. Optionally populate the existing demo users with additional data:
+3. Load the test data into a **development** database. Run it first without `--apply` to see what would change. With `--apply` it backs up every collection to `server/seed-backups/` first.
 
    ```sh
-   npm run seed:profiles --workspace=server
-   npm run seed:notifications --workspace=server
-   npm run seed:academic-history --workspace=server
-   npm run seed:scheduling-preferences --workspace=server
-   npm run seed:wallet --workspace=server
+   npm run seed:test-data --workspace=server -- --apply
    ```
 
-   These commands write to the configured application database. The preferences seed reuses an open term or creates a suitable demo term when possible; scheduling demonstrations also need published offerings/templates. Read the detailed seed and migration notes before running additional fixtures against existing data. The wallet seed is idempotent and supplies sample refunds/payments.
+   Every seeded account uses the password `DevTestPass123!` (or `SEED_PASSWORD` if set). The accounts and what each one demonstrates are listed in [`docs/TEST_ACCOUNTS.md`](docs/TEST_ACCOUNTS.md).
 
-6. Start the client and API:
+4. Start the client and the API together:
 
    ```sh
    npm run dev
    ```
 
-7. Open `http://localhost:5173`; check API health at `http://localhost:5000/api/health`. Keep the terminal running and use Ctrl+C to stop it. On PowerShell, use `npm.cmd` when execution policy blocks `npm.ps1`.
+   Open <http://localhost:5173>. The API health check is <http://localhost:5000/api/health>. On Windows PowerShell, use `npm.cmd` if script execution is blocked.
 
-### Build and scripts
-
-| Command from repository root | Purpose |
+| Command (from the repository root) | Purpose |
 | --- | --- |
-| `npm run dev` | Start React and API together |
-| `npm run dev:client` / `npm run dev:server` | Start one workspace |
-| `npm run build` | Build React into `client/dist` |
-| `npm run preview --workspace=client` | Preview the frontend build; API routing must also be configured |
-| `npm start` | Start the API only |
-| `node --test --test-concurrency=1 server/test/*.test.js` | Run all committed automated tests |
+| `npm run dev` | Run the React client and the API together |
+| `npm run dev:client` / `npm run dev:server` | Run one of them |
+| `npm run build` | Build the client into `client/dist` |
+| `npm start` | Run the API only |
+| `node --test --test-concurrency=1 server/test/*.test.js` | Run the whole test suite |
 
-Vite's development proxy currently targets API port 5000. Changing `PORT` alone will not update that proxy; change `client/vite.config.js` as well. If either port is occupied, stop the conflicting process or deliberately configure both sides. For `querySrv ECONNREFUSED`, use an approved DNS resolver via `DNS_SERVERS`. A healthy API response means startup completed, not that every feature or SMTP delivery is working.
+**Card payments for testing:** with a test key set, use card `4242 4242 4242 4242`, any future expiry date and any CVC. The card `4000 0000 0000 0002` is declined.
 
-## API reference
+## API Reference
 
-Development base URL: `http://localhost:5000`. Request/response bodies are JSON except transcript PDFs. Sign in first and keep the `classroyale.sid` session cookie; browser requests use `credentials: 'include'`. Use the API host consistently in Postman so its cookie jar can preserve the session. IDs in staff routes are MongoDB document IDs, not the formatted academic student ID.
+Base URL in development: `http://localhost:5000`. Requests and responses are JSON, except transcript PDFs and CSV exports.
+- **Authentication:** sign in first and send the `classroyale.sid` session cookie (`credentials: 'include'` in the browser).
+- **IDs:** in staff routes these are MongoDB document IDs, not the formatted academic student ID.
+- **Errors:** `401` when not signed in, `403` for the wrong role, `400` for invalid input, `404` when not found, `409` for conflicts (stale revisions, seats taken, rule violations), and `429` for rate limits.
 
-| Method and route | Access | Input / result |
+| Method and route | Who | What it does |
 | --- | --- | --- |
-| `GET /api/health` | Public | API startup health: `status` and `database` |
-| `POST /api/auth/login` | Public | `{ email, password }`; returns `user` and sets session cookie |
-| `POST /api/auth/logout` | Session logout | Destroys session and clears its cookie |
-| `GET /api/auth/me` | Session inspection | Current `user`, or no signed-in user |
-| `POST /api/auth/password-reset/request` | Public, rate limited | `{ email }`; sends an OTP for an eligible account |
-| `POST /api/auth/password-reset/confirm` | Public, rate limited | `{ email, code, newPassword }`; validates OTP and changes password |
-| `GET /api/profile/me` | Active signed-in user | `{ profile }` for session owner |
-| `GET /api/notifications?limit=5` | Active signed-in user | Recent own notifications and unread count; omit limit for all |
-| `PATCH /api/notifications/:notificationId/read-state` | Notification owner | `{ isRead: true }` or `false` |
-| `GET /api/terms` | Administrator / Coordinator | `{ terms }` |
-| `POST /api/terms` | Administrator | Season, year and required date fields; creates a term |
-| `GET /api/courses` | Administrator | Course catalogue |
-| `POST /api/courses/import` | Administrator | See [course import](#course-import-requirement-128) for formats and validation |
-| `GET /api/course-offerings?termId=<id>` | Currently unguarded | Offerings and group capacity; see authorization issue |
-| `PATCH /api/course-offerings/:id/publish` | Administrator | `{ isPublished: true }` or `false`; dependency checks apply |
-| `GET /api/advisors` | Coordinator | Active advising roster |
-| `POST /api/advisors` | Coordinator | `{ email }`; adds an eligible existing account |
-| `PATCH /api/advisors/remove` | Coordinator | `{ email }`; removes membership and updates assignments |
-| `PATCH /api/students/:id/advisor` | Coordinator | `{ advisorId, expectedAdvisorId, expectedAssignmentVersion }` |
-| `GET /api/advising-students` | Active roster Advisor | Advising directory; search and combined filters supported |
-| `GET /api/advising-students/:id` | Active roster Advisor | Advising-student details |
-| `GET /api/student-schedule/me/current` | Normal / Advising Student | Own visible timetable |
-| `GET /api/student-schedule/students/:id/current` | Advisor / Coordinator / Administrator | Staff timetable view |
-| `POST /api/student-schedule/students/:id/review-ready` | Advisor / Coordinator | Marks a complete current draft for student review; revision checks apply |
-| `GET /api/student-schedule/me/swap-destinations` | Normal Student | Eligible destination groups and the student's open request |
-| `POST /api/student-schedule/me/swap-destinations` | Normal Student | `{ destinationTemplateId }`; records one eligible open swap request |
-| `DELETE /api/student-schedule/me/swap-destinations` | Normal Student | Withdraws the student's open swap request |
-| `POST /api/course-offerings/duplicate` | Administrator | `{ sourceYear, sourceSeason, targetTermId }`; copies earlier offerings as unpublished drafts and reports skipped courses/conflicts |
-| `POST /api/academic-standing/students/:id` | Advisor / Coordinator / Administrator | `{ termId, standing }`; records an advising student's semester standing and sends the second-consecutive-probation warning when applicable |
-| `POST /api/slot-change-requests` | Advising Student | `{ termId, reason }`; records a pending slot-change request and notifies the assigned Advisor |
-| `DELETE /api/slot-change-requests/:id` | Advising Student | Withdraws the student's pending slot-change request and notifies the assigned Advisor |
-| `GET /api/academic-history/me` | Advising Student | `{ academicHistory }` for session owner |
-| `GET /api/academic-history/me/transcripts` | Advising Student | `{ years }`, attended academic years |
-| `GET /api/academic-history/me/transcripts/:academicYear` | Advising Student | Transcript JSON, e.g. year `2024-2025` |
-| `GET /api/academic-history/me/transcripts/:academicYear/pdf` | Advising Student | PDF attachment for that year |
-| `GET /api/scheduling-preferences/me/terms` | Advising Student | Available preference terms |
-| `PUT /api/scheduling-preferences/me/terms/:termId` | Advising Student, before deadline | Ranked items/note with version checks; see detailed preference contract |
-| `GET /api/mandatory-candidates/students/:id` | Advisor / Coordinator | Read-only mandatory-course candidates |
-| `GET /api/mandatory-course-removal-requests?search=<term>&advisorId=<id>&status=<status>&from=<date>&to=<date>` | Coordinator | Search and filter mandatory-course removal requests |
-| `GET /api/mandatory-course-removal-requests/:id` | Coordinator | Minimal detail for one removal request |
-| `POST /api/mandatory-course-removal-requests/:id/decision` | Coordinator | `{ decision, responseNote }`; atomically approves or rejects |
-| `GET /api/mandatory-course-removal-requests/students/:id/options` | Active Advisor | Eligible mandatory-course removal reasons |
-| `POST /api/mandatory-course-removal-requests/students/:id` | Active Advisor | `{ courseId, reasonType, reason }`; submits a pending removal request |
-| `GET /api/eligible-other-courses/students/:id/terms` | Advisor / Coordinator | Published terms with offerings eligible for the student's major and semester |
-| `GET /api/eligible-other-courses/students/:id/terms/:termId` | Advisor / Coordinator | Read-only courses eligible in the selected term |
-| `GET /api/wallet/me` | Advising Student | `{ wallet: { balanceMinor, currency, transactionCount, lastTransactionAt } }` |
-| `GET /api/wallet/me/transactions?limit=20` | Advising Student | `{ transactions, nextCursor }`; pass cursor as `before` for next page |
+| `GET /api/health` | Public | API and database health |
+| `POST /api/auth/login` | Public | `{ email, password }` → `{ user }` and a session cookie |
+| `POST /api/auth/logout` | Signed in | Ends the session |
+| `POST /api/auth/password-reset/request` | Public (rate limited) | `{ email }` → emails a one-time code |
+| `POST /api/auth/password-reset/confirm` | Public (rate limited) | `{ email, code, newPassword }` |
+| `GET /api/profile/me` | Signed in | Own profile |
+| `GET /api/notifications` | Signed in | Own notifications and unread count |
+| `GET /api/students` | Coordinator, Administrator | Student directory with search and filters |
+| `PATCH /api/students/:id/advisor` | Coordinator | Assign or reassign an advising student's Advisor |
+| `POST /api/advisors` | Coordinator | `{ email }` → adds an Advisor |
+| `POST /api/terms` | Administrator | Creates a term (dates and season validated, overlaps refused) |
+| `GET /api/course-offerings?termId=<id>` | Administrator, Coordinator | Offerings and groups for a term |
+| `POST /api/course-offerings/duplicate` | Administrator | Copies a previous term's offerings as unpublished drafts |
+| `GET /api/student-schedule/me/current` | Student | Own current schedule |
+| `POST /api/student-schedule/students/:id/draft` | Advisor, Coordinator | `{ termId }` → opens a draft (scheduling term only) |
+| `PUT /api/student-schedule/students/:id/mandatory-courses` | Advisor, Coordinator | `{ revision, courseIds }` → mandatory selection |
+| `POST /api/eligible-other-courses/students/:id/terms/:termId/courses` | Advisor, Coordinator | `{ revision, courseCode }` → adds an eligible course |
+| `PUT /api/student-schedule/students/:id/courses/:courseId/slots/:slotType` | Advisor, Coordinator | `{ revision, groupNumber }` → assigns a lecture, tutorial or lab group |
+| `POST /api/student-schedule/students/:id/review-ready` | Advisor, Coordinator | Marks a valid draft ready for student review |
+| `POST /api/student-schedule/students/:id/process` | Advisor, Coordinator | Processes a valid schedule |
+| `POST /api/student-schedule/students/:id/reopen` | Advisor, Coordinator | `{ revision, reason }` → reopens a processed schedule |
+| `POST /api/swap-requests` | Normal student | Submits a whole-schedule swap request |
+| `POST /api/slot-change-requests` | Advising student | Requests a slot change |
+| `POST /api/slot-change-requests/:id/decision` | Advisor, Coordinator | Approves or rejects a slot change |
+| `GET /api/academic-history/me/transcripts/:academicYear/pdf` | Advising student | Transcript PDF |
+| `PUT /api/scheduling-preferences/me/terms/:termId` | Advising student | Saves ranked preferences before the deadline |
+| `GET /api/extra-hours/staff/options/:student` | Advisor | Courses that can be requested, or the rule that blocks a request |
+| `POST /api/extra-hours` | Advisor | `{ studentId, termId, courses }` → extra-hours request |
+| `GET /api/extra-hours?search=&decision=&settlementOption=&settlementStatus=&advisorId=` | Coordinator | Search and filter requests |
+| `PATCH /api/extra-hours/:id/decision` | Coordinator | `{ decision, note }` → approve or reject |
+| `PATCH /api/extra-hours/:id/settle` | Advising student | `{ settlementOption: "Wallet" \| "Installment" }` pays or defers; `"Gateway"` returns a Stripe `checkoutUrl` |
+| `POST /api/extra-hours/:id/gateway/confirm` | Advising student | `{ sessionId }` → verifies the payment with Stripe and marks the request Paid |
+| `GET /api/wallet/me/transactions` | Advising student | Wallet history (paginated) |
+| `GET /api/extra-hours-financial-records/export` | Coordinator, Administrator | CSV export of filtered financial records |
+| `POST /api/graduation-plans/:id/decision` | Coordinator | Accepts or rejects a graduation plan |
+| `POST /api/exit-exam-requests/students/:id` | Advisor | Requests an exit exam |
+| `GET /api/workflow-dashboard` | Coordinator | Pending-work dashboard |
+| `GET /api/activity-history-search/export` | Coordinator, Administrator | Exports schedule activity history |
 
-Advisor access on protected staff routes additionally requires active roster membership. Protected routes generally return `401` when unauthenticated, `403` for a forbidden role, `400` for invalid input, `404` for unavailable targets and `409` for conflicting revisions/assignments; OTP limits return `429`. See each route's source for its exact contract and exceptions.
-
-Example authenticated browser request:
+Example: paying an approved request by card from the browser:
 
 ```js
-const response = await fetch('/api/wallet/me', { credentials: 'include' });
-if (!response.ok) throw new Error(`Wallet request failed: ${response.status}`);
-const { wallet } = await response.json();
-console.log(wallet.balanceMinor / 100, wallet.currency);
+const response = await fetch(`/api/extra-hours/${requestId}/settle`, {
+  method: 'PATCH',
+  credentials: 'include',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ settlementOption: 'Gateway' }),
+});
+const { checkoutUrl } = await response.json();
+window.location.assign(checkoutUrl); // Stripe returns to /?gateway=success&session_id=…
 ```
-
-A wallet balance of `170000` minor units represents EGP 1,700.00; amounts are stored as whole piastres. For five-plus runnable API checks, import the [Postman collection](docs/postman/ClassRoyale.postman_collection.json).
 
 ## Tests
 
-### Existing automated suite
+### Automated tests (Node.js test runner)
 
-Tests use **Node.js's built-in test runner**, not Jest. They include unit checks plus Mongoose/HTTP integration tests. From the root:
+The project uses Node's built-in test runner (`node:test` with `node:assert/strict`), not Jest. Two kinds of test:
+- **Unit tests** check pure rules, such as GPA, allowances, term windows and workflow status.
+- **Integration tests** start the Express routes against a real MongoDB database. Each one creates a temporary database named `bt_<random id>` on the cluster in `MONGODB_URI` and removes it at the end, so the application's own data is never touched.
 
 ```sh
-# Fast checks that do not need a running database:
-node --test server/test/studentId.test.js server/test/workflowStatus.test.js server/test/courseCreditValidation.test.js server/test/courseOfferingGroupValidation.test.js server/test/timetableDistribution.test.js
-
-# Entire suite, including database-backed tests:
+# Whole suite, one file at a time
 node --test --test-concurrency=1 server/test/*.test.js
+
+# A single feature
+node --test server/test/extraHoursLimits.test.js
 ```
 
-Database tests load `MONGODB_URI` from `server/.env`, replace its database name with a unique `bt_<32 hex digits>` test database, and drop only that temporary database during cleanup. The MongoDB user must have permission to create/drop those databases. They do not require MongoDB specifically on port 27017 when the configured URI points elsewhere. Tests that open a local HTTP listener also need local socket permissions. Mail-related integration tests capture messages instead of sending real SMTP mail.
+**Latest full run (27 November 2026):** 57 test files, 413 tests. **398 passed and 15 failed**; the failures are listed under [Build Status](#build-status). The run took about 7 minutes against the shared Atlas cluster.
 
-| Test case | Existing source | What is checked |
-| --- | --- | --- |
-| Student ID validation | [`studentId.test.js`](server/test/studentId.test.js) | Valid cohort prefixes and four/five-digit suffixes; malformed IDs rejected |
-| Workflow status derivation | [`workflowStatus.test.js`](server/test/workflowStatus.test.js) | Statuses and blocking steps derived from schedule/draft state and restricted by role |
-| Offering credit allocation | [`courseCreditValidation.test.js`](server/test/courseCreditValidation.test.js) | Odd catalogue credits accepted; offering counts validated against credits |
-| Required weekly meetings | [`courseOfferingGroupValidation.test.js`](server/test/courseOfferingGroupValidation.test.js) | Missing, overlapping and malformed repeated sessions rejected |
-| Clash-free timetable planning | [`timetableDistribution.test.js`](server/test/timetableDistribution.test.js) | Weekday distribution, resource conflicts, repeated meeting counts and preserved input |
-| Advisor assignment | [`advisorAssignment.test.js`](server/test/advisorAssignment.test.js) | Authorization, history preservation and competing assignment updates |
-| Session-owned academic history | [`academicHistory.test.js`](server/test/academicHistory.test.js) | Role checks, own-history access, academic summaries and private-field exclusion |
-| Wallet ledger | [`wallet.test.js`](server/test/wallet.test.js) | No overdrafts, append-only rules, idempotent/parallel posts, pagination and ownership |
-| Current draft review | [`studentSchedule.test.js`](server/test/studentSchedule.test.js) | Complete sessions, staff permissions, stale reviews and approval invalidation |
+Some of the test files:
 
-Example of a runnable test of the real function (run from the repository root):
+| Test file | What it checks |
+| --- | --- |
+| [`extraHoursLimits.test.js`](server/test/extraHoursLimits.test.js) | Req 83: the 3-hour and 34-hour limits, semester 9–10 limits, per-hour pricing, invalid requests, and the reason shown for each blocked case |
+| [`extraHoursGateway.test.js`](server/test/extraHoursGateway.test.js) | Req 91: Stripe test-key checks, itemised checkout, unpaid, mismatched or foreign sessions apply nothing, one successful payment, wallet balance, installment deferral |
+| [`extraHoursReversal.test.js`](server/test/extraHoursReversal.test.js) | Req 102: refunds and cancellations of extra-hours charges |
+| [`draftCreation.test.js`](server/test/draftCreation.test.js) | Req 62: only the scheduling term, no second draft for a processed term, one open draft per student even under concurrent requests |
+| [`mandatoryCourseSelection.test.js`](server/test/mandatoryCourseSelection.test.js) | Req 63: mandatory courses within the allowance; missing courses offered this term block the draft, others are carried over |
+| [`bachelorProject.test.js`](server/test/bachelorProject.test.js) | Req 60: eligibility, season choice and companion-course limits, settled through extra hours |
+| [`termValidation.test.js`](server/test/termValidation.test.js) | Req 16–17: a term's start date must fall in its season and year |
+| [`academicHistory.test.js`](server/test/academicHistory.test.js) | Req 54: role checks, GPA from latest attempts, private fields hidden |
+| [`wallet.test.js`](server/test/wallet.test.js) | Req 89: no overdrafts, append-only ledger, idempotent and concurrent posts |
+| [`financialRecords.test.js`](server/test/financialRecords.test.js) | Req 98–101, 127: listing, search, filters, details and export |
+| [`workflowStatus.test.js`](server/test/workflowStatus.test.js) | Req 6, 122: status and blocking step derived for every situation |
+
+An excerpt from `extraHoursLimits.test.js`:
+
+```js
+await t.test('outside the final year: at most 3 extra hours, counting full course hours', async () => {
+  const user = await student(5, { hours: 29 }); // allowance 30, 1 hour left in it
+  const options = await getExtraHoursOptions(user._id);
+  assert.equal(options.availableHours, 3);
+  assert.deepEqual(fits(options), ['EXT 102']);
+  await assert.rejects(ask(user, [four]), /add 4 hours, but only 3 are available/);
+  const request = await ask(user, [two]);
+  assert.equal(request.totalCostMinor, 2 * 80000); // EGP 800 per hour for a new course
+});
+```
+
+### Postman tests
+
+[`docs/postman/ClassRoyale.postman_collection.json`](docs/postman/ClassRoyale.postman_collection.json) contains nine requests with `pm.test` assertions: health, sign-in, own profile, academic history, wallet, a transaction page, an invalid page size (`400`), logout, and a protected request after logout (`401`). To run it:
+1. Import it into Postman and set `baseUrl` to `http://localhost:5000`.
+2. Set `password` to the seed password. The email defaults to the model advising student.
+3. Run the collection in order with cookies enabled.
+
+The same collection runs from the command line with Newman:
 
 ```sh
-node --input-type=module -e "import assert from 'node:assert/strict'; import { isValidStudentId } from './server/src/utils/studentId.js'; assert.equal(isValidStudentId('64-12345'), true); assert.equal(isValidStudentId('02-1234'), false);"
+npx newman run docs/postman/ClassRoyale.postman_collection.json --env-var "password=DevTestPass123!"
 ```
 
-**Recorded verification, 11 October 2026:** the frontend production build passed, and the five-file fast command above passed **23 tests with zero failures**. The full suite also passed **197 tests with zero failures, skips or cancellations**, using isolated MongoDB test databases (approximately 233 seconds). The first build attempt encountered a sandbox filesystem `EPERM`; rerunning with the required local filesystem access passed. That was an execution-environment restriction, not a client build defect.
-
-### Postman API tests
-
-The rubric accepts Postman tests. Import [`docs/postman/ClassRoyale.postman_collection.json`](docs/postman/ClassRoyale.postman_collection.json), set `baseUrl` to `http://localhost:5000`, set `email` to the demo Advising Student and set `password` privately to the password used during seeding. Start the API, then run the collection **in order** with the cookie jar enabled. No SMTP or wallet seed is required; an empty wallet/history is a valid result. The collection signs in, makes read-only checks and logs out; it does not modify academic or financial records.
-
-| Postman check | Expected result |
-| --- | --- |
-| API health | `200`, `status: "ok"` |
-| Demo Advising Student sign-in | `200`, correct email/role and session cookie |
-| Own profile | `200`, correct owner and no password hash |
-| Own academic history | `200`, `academicHistory` object |
-| Own wallet | `200`, integer balance in EGP |
-| Wallet transaction page | `200`, array and cursor field |
-| Invalid page size | `400` for `limit=0` |
-| Logout and protected access | Successful logout followed by `401` on own-profile access |
-
-The collection contains actual `pm.test` assertions for these cases. On 11 October 2026 it was executed with **Newman**, the Postman collection runner: **9 requests and 18 assertions passed, with zero failures**. The [verification record](docs/TEST_RESULTS.md) includes the results. To repeat from PowerShell, set the demo password privately in the environment and run:
-
-```powershell
-$env:CLASSROYALE_DEMO_PASSWORD = "your-seeded-demo-password"
-npx.cmd --yes newman run docs/postman/ClassRoyale.postman_collection.json --env-var "password=$env:CLASSROYALE_DEMO_PASSWORD"
-Remove-Item Env:CLASSROYALE_DEMO_PASSWORD
-```
-
-This downloads/runs Newman from npm without adding it to the project's dependencies. Save the Postman Runner report if the assessor specifically requires execution evidence from the Postman desktop interface; the verified Newman run executes the same collection assertions. The Node suite is an additional, separate test run.
+The last recorded run (11 October 2026, Newman) passed 9 requests and 18 assertions with no failures; see [`docs/TEST_RESULTS.md`](docs/TEST_RESULTS.md). Since then, the seed renamed the demo account, and the collection's default email was updated to `mohamed.saleh@student.guc.edu.eg`. Re-run it before submission.
 
 ## How to Use?
 
-1. Complete [Installation](#installation), start the application and open `http://localhost:5173`.
-2. Sign in with a seeded account's GUC email and the password chosen during seeding. An inactive account cannot sign in. The accounts created by the test-data seed, with what each one tests, are listed in [`docs/TEST_ACCOUNTS.md`](docs/TEST_ACCOUNTS.md).
-3. Open the account menu in the upper-right corner. Choose **Profile** to inspect your identity and, for students, academic information. The notification bell opens recent notifications; its full-list action opens all notifications. Read/unread changes apply only to your own notifications.
-4. As an **Advising Student**, use **Academic history**, then **View transcripts** to choose an attended year and download its PDF. Open **Scheduling preferences**, choose a term, and rank supported preferences/add a note while its deadline is open. Saved preferences remain visible after closure. Open **My wallet** for your balance and history; use **Load more** when more entries exist.
-5. As a **Normal Student**, open **My schedule** to inspect the assigned timetable and the swap-destination page. Select an eligible group and submit one swap request; the request is stored in the database, changes the student's status to **Swap Request Open**, and can be withdrawn from the same page. A student without an assigned schedule sees the corresponding empty state.
-6. As an **Administrator**, open **Administration** to manage terms, catalogue courses/imports and course offerings. Create the course and term before creating an offering, supply every required meeting, then publish eligible offerings. Standard schedules can be created/published and student groups assigned through their administration page.
-7. As a **Coordinator**, open **Administration → Advisors** and add an eligible existing Advisor/TA by GUC email. In **Student directory**, open an Advising Student to assign/reassign an active roster Advisor. Review the history and reload details if another update causes a conflict. Failed membership email deliveries appear in the retry list.
-8. As an **Advisor** with active roster membership, open **Advising students**. Search by ID/name/email, combine filters, and open a student's details to inspect history, transcripts, preferences and schedules. Advisors/Coordinators can edit supported draft group assignments and mark complete drafts ready for student review; Administrators have read-only draft review access.
-9. Use **Refresh** where available to load changes made by another user. When finished, open the account menu and choose **Log out**.
+1. Follow [Installation](#installation), run `npm run dev` and open <http://localhost:5173>.
+2. Sign in with one of the model accounts below (password `DevTestPass123!`). [`docs/TEST_ACCOUNTS.md`](docs/TEST_ACCOUNTS.md) lists every account and what it demonstrates.
 
-### Test data
+   | Role | Account |
+   | --- | --- |
+   | Normal student | `ahmed.mostafa@student.guc.edu.eg` |
+   | Advising student | `mohamed.saleh@student.guc.edu.eg` |
+   | Advisor | `karim.adel@guc.edu.eg` |
+   | Coordinator | `nadia.sherif@guc.edu.eg` |
+   | Administrator | `mona.fawzy@guc.edu.eg` |
 
-`npm run seed:test-data --workspace=server` prints what the test-data seed would change. `npm run seed:test-data --workspace=server -- --apply` writes it, after backing up every collection to `server/seed-backups/<timestamp>/` (gitignored). The seed repairs the database in place and is safe to re-run; existing accounts keep their IDs and are renamed. It creates:
-
-- the CSEN and DMET catalogue;
-- past terms (Winter 2022 to Summer 2026) with generated transcripts, failures, makeups and standings;
-- Winter 2026 as the scheduling term, with distinct CSEN and DMET timetables, standard schedule templates and processed schedules;
-- advising drafts in every workflow state;
-- swap, slot-change, removal, exit-exam, graduation-plan and extra-hours requests;
-- wallets, financial records and activity history.
-
-Every account gets the password `DevTestPass123!` (or `SEED_PASSWORD`). The seed then checks the data through the application's own services and regenerates [`docs/TEST_ACCOUNTS.md`](docs/TEST_ACCOUNTS.md), which lists a model user per role and every account with the requirements it tests. The older per-requirement seed scripts still use the previous demo emails; prefer this seed.
-
-For a populated schedule-review demonstration, follow [`server/REQUIREMENT_31_REVIEW.md`](server/REQUIREMENT_31_REVIEW.md). The [detailed reference](#detailed-implementation-reference) explains further seed prerequisites, permissions, dates, data migrations and feature edge cases.
+3. **Normal student:**
+   - **My schedule** shows the weekly timetable, with download or print.
+   - **Swap requests** lets you pick eligible destination groups and submit, complete or withdraw a swap.
+4. **Advising student:**
+   - **Scheduling preferences:** rank preferences before the deadline.
+   - **My schedule:** see the draft once it's ready for review, or the processed schedule.
+   - **Slot-change requests:** request or withdraw a change.
+   - **Academic history:** grades, transcripts and PDF download.
+   - **Graduation plan** and **Exit-exam requests:** view decisions.
+   - **Extra-hours payments:** pay an approved request from the wallet or by card, or defer it.
+   - **My wallet:** balance and history.
+5. **Advisor:**
+   - **Student directory:** search or filter, then open a student.
+   - **Create open draft schedule:** starts a draft for the current scheduling term.
+   - **Schedule tools → Weekly schedule:** opens the draft builder. Confirm mandatory courses, add courses (or the semester plan in one click), assign groups, check issues, then mark ready for review or process.
+   - **Request extra hours:** request extra hours; the reason is shown if the student can't have any.
+   - **Graduation plans:** create and submit plans; mandatory-course removals and exit exams are requested from the student's page.
+6. **Coordinator:**
+   - **Pending work:** what is blocked and why.
+   - **Requests:** decide slot changes, removals, exit exams, graduation plans and extra hours (search and filters on each tab).
+   - **Advisors:** manage the Advisor roster.
+   - **Standard schedules:** templates and group assignment for normal students.
+   - **Records:** financial records, refunds and activity history.
+7. **Administrator:**
+   - **Academic terms**, **Course catalogue** (including CSV import) and **Course offerings** (create, edit, publish, duplicate).
+   - **Student directory:** activate or deactivate accounts.
+   - **Financial records** and **Activity history.**
+8. Log out from the account menu in the top-right corner.
 
 ## Contribute
 
-Contributions are welcome, especially for the authorization gap, odd-credit offering policy, missing wallet/removal/swap integrations and browser test coverage listed above.
+Contributions are welcome. Good places to start are the items under [Build Status](#build-status): the Stripe webhook, the extra-hours counting rule, code-splitting the client bundle, and adding a linter.
 
-1. Read this guide and inspect the relevant client component, route, service, model and existing tests.
-2. Open an issue describing the bug or proposed behavior, including the role, steps to reproduce and expected/actual result. Use fake data and remove credentials from logs/screenshots.
-3. Create a focused branch, such as `codex/fix-offering-authorization`, and follow the surrounding code style. Keep server authorization and session ownership checks alongside UI changes.
-4. Run `npm run build` and the tests appropriate to the changed feature. For database changes, use isolated test databases and review migration impact; do not reseed shared data casually.
-5. Submit a pull request with the problem, resulting behavior, linked requirement/issue, test commands/results and screenshots for visible UI changes. Update this README when setup or API behavior changes.
+1. Open an issue describing the bug or idea: the role, steps to reproduce, and expected and actual behaviour. Use test data only.
+2. Create a branch per feature (not per person) from `main`, for example `feature/stripe-webhook`.
+3. Follow the [Code Style](#code-style): keep authorization and validation on the server, and name the requirement in comments.
+4. Add or update tests in `server/test/`, then run `npm run build` and the relevant tests.
+5. Open a pull request (merge, do not rebase or force-push), describing the change, the requirement and the test results, with screenshots for UI changes.
 
-Do not commit `server/.env`, real credentials, personal student records or generated dependency/build directories. The repository has no project license declaration yet; clarify contribution/distribution terms with its maintainers before reusing the project elsewhere.
+Never commit `server/.env`, real credentials, or personal student data.
 
 ## Credits
 
-The project is maintained by the **ClassRoyale team** in the [Advanced Computer Lab 2026 repository](https://github.com/Advanced-Computer-Lab-2026/Batates). Git history records individual contributors. GUC and the course's scheduling/advising requirements provide the academic context. The README structure follows the template supplied with the coursework guidelines.
-
-The following official references document technologies used in this repository and were consulted while checking this guide:
-
-- [React Quick Start](https://react.dev/learn): component and hook concepts.
-- [Express documentation](https://expressjs.com/): API routing and middleware.
-- [Mongoose documentation](https://mongoosejs.com/docs/): schemas and MongoDB data access; use documentation for the project's installed major version when implementing changes.
-- [Node.js test runner documentation](https://nodejs.org/api/test.html): the native testing tools used here.
-
-Additional dependency maintainers are credited through the technology/license tables and their installed package notices. The repository does not currently contain a verified list of tutorials, copied examples or YouTube videos used during original development. **Before submission, team members should add the exact titles/URLs and what they used from every such source, including YouTube videos.** These documentation links do not substitute for undisclosed development sources, and no unverified tutorial attribution is claimed here.
+- The **Batates** team, Advanced Computer Lab 2026, German University in Cairo. Individual contributions are recorded in the Git history.
+- The course staff of CSEN 704 / DMET 706 for the requirements, the UI/UX workshop slides and the README template.
+- Documentation used during development:
+  - [React](https://react.dev/learn)
+  - [Express](https://expressjs.com/)
+  - [Mongoose](https://mongoosejs.com/docs/)
+  - [MongoDB transactions](https://www.mongodb.com/docs/manual/core/transactions/)
+  - [Node.js test runner](https://nodejs.org/api/test.html)
+  - [Vite](https://vite.dev/guide/)
+  - [Stripe Checkout](https://docs.stripe.com/payments/checkout) and [Stripe testing cards](https://docs.stripe.com/testing)
+  - [Google Calendar API](https://developers.google.com/calendar/api/guides/overview)
+  - [Nodemailer](https://nodemailer.com/)
+  - [Great Learning: README file guide](https://www.mygreatlearning.com/blog/readme-file/)
+- AI assistants were used for parts of the development; the chat logs are submitted separately, as the course requires.
+- **To do before submission:** each team member should add any other tutorials, articles or YouTube videos they used, with links. The course requires every online source to be credited.
 
 ## License
 
-**Project license: not yet declared.** There is no project `LICENSE` file or license field in the workspace package manifests. This README does not assign a license on behalf of the authors. The maintainers must select and include the actual project license before claiming MIT/Apache terms or granting reuse rights; public visibility alone does not provide a declared open-source license.
+**ClassRoyale's own code has no license declared yet.** There is no `LICENSE` file, and the team must choose one (for example MIT or Apache-2.0) before the code is reused elsewhere.
 
-Direct dependency licenses were checked from installed package metadata during this review:
+Third-party packages keep their own licenses:
 
-| Dependency | Declared license |
+| Package | License |
 | --- | --- |
-| React, React DOM, Vite, React plugin, Express, Mongoose | MIT |
-| `connect-mongo`, `express-session`, `cors`, `express-rate-limit`, ExcelJS, PDFKit, `concurrently` | MIT |
-| `dotenv` | BSD-2-Clause |
-| `bcryptjs` | BSD-3-Clause |
+| **Stripe** (`stripe` Node library 23.1.0), used for card payments | MIT, as declared in the installed package. The course guidelines name Apache 2.0 for Stripe; Stripe's [terms](https://stripe.com/legal) apply to use of the Stripe service itself. |
+| `@hello-pangea/dnd` | Apache-2.0 |
+| React, React DOM, Vite, `@vitejs/plugin-react`, Express, Mongoose, `express-session`, `connect-mongo`, `cors`, `express-rate-limit`, ExcelJS, PDFKit, `concurrently`, `mongodb-memory-server` | MIT |
 | Nodemailer | MIT-0 |
-| Lucide React | ISC, with MIT notices for icons derived from Feather |
+| `bcryptjs` | BSD-3-Clause |
+| `dotenv` | BSD-2-Clause |
+| Lucide React | ISC |
 
-Keep the applicable license/copyright notices when distributing third-party code. Transitive packages can carry additional terms; review the lockfile and bundled license files for the versions you distribute. These dependency licenses do not license ClassRoyale's own code. No Stripe package/integration is present, so the rubric's Stripe example is not claimed as a project dependency.
+The Apache License 2.0 applies to `@hello-pangea/dnd`, whose license and notice files are kept in `node_modules/@hello-pangea/dnd`. The full license text is at <https://www.apache.org/licenses/LICENSE-2.0>. Google Calendar sync is subject to the [Google APIs Terms of Service](https://developers.google.com/terms).
 
 ## Detailed implementation reference
 
 The following notes preserve the existing feature contracts, development fixtures and migration guidance. The sections above provide the template-aligned overview; these notes provide deeper operational detail.
+
+> **Note:** these notes were written requirement by requirement as each feature was built. The per-requirement seed scripts they mention (`seed:academic-history`, `seed:wallet`, …) still use the earlier demo accounts such as `advising.student@student.guc.edu.eg`. For current data, use `npm run seed:test-data --workspace=server -- --apply` and the accounts in [`docs/TEST_ACCOUNTS.md`](docs/TEST_ACCOUNTS.md).
 
 ### Local test accounts
 

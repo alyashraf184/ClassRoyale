@@ -9,7 +9,6 @@ import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
 import { sendError } from '../utils/userFacingError.js';
 import { readStudentDirectoryFilters } from '../utils/studentDirectoryFilters.js';
 import { createCheckoutSession, retrieveCheckoutSession } from '../services/paymentGateway.js';
-import { P6_COLLECTIONS } from '../services/financialRecordSources.js';
 
 const router = Router();
 const staffAccess = [requireAuth, requireRole('advisor', 'coordinator')];
@@ -168,15 +167,8 @@ router.get('/me', requireAuth, requireRole('advising_student'), async (req, res)
   }
 });
 
-// Requirement 98's financial records read these collections (financialRecordSources.js).
-async function recordPayment(request, reference, session) {
-  await mongoose.connection.db.collection(P6_COLLECTIONS.payments).insertOne({
-    student: request.student, request: request._id, amountMinor: request.totalCostMinor,
-    transactionReference: reference, settlementOption: request.settlementOption,
-    paidAt: new Date(), status: 'paid', createdAt: new Date(), updatedAt: new Date(),
-  }, { session });
-}
-
+// Requirement 98's financial records read the request itself (status, settlementOption and
+// paymentReference; see financialRecordSources.js), so settling needs no separate record.
 const clientOrigin = () => (process.env.CLIENT_ORIGIN?.trim() || 'http://localhost:5173').replace(/\/+$/, '');
 
 // Req 90, 91, 92, 93, 94: Student pays via Wallet, Gateway, or Installment
@@ -221,19 +213,10 @@ router.patch('/:id/settle', requireAuth, requireRole('advising_student'), async 
         request.paymentReference = `INST-${request._id.toString().slice(-8).toUpperCase()}`;
       }
 
+      // Requirement 92: Deferred is the outstanding charge on the next installment.
       request.status = settlementOption === 'Installment' ? 'Deferred' : 'Paid';
       request.settlementOption = settlementOption;
       await request.save({ session });
-      if (settlementOption === 'Wallet') {
-        await recordPayment(request, request.paymentReference, session);
-      } else {
-        // Requirement 92: an outstanding charge linked to the next installment.
-        await mongoose.connection.db.collection(P6_COLLECTIONS.deferredCharges).insertOne({
-          student: request.student, request: request._id, amountMinor: request.totalCostMinor,
-          chargeReference: request.paymentReference, installment: 'Next university installment',
-          deferredAt: new Date(), status: 'pending', createdAt: new Date(), updatedAt: new Date(),
-        }, { session });
-      }
       return { request, payment };
     });
 
@@ -268,16 +251,11 @@ router.post('/:id/gateway/confirm', requireAuth, requireRole('advising_student')
     }
 
     const reference = typeof checkout.payment_intent === 'string' ? checkout.payment_intent : checkout.payment_intent?.id ?? checkout.id;
-    const paid = await mongoose.connection.transaction(async (session) => {
-      const updated = await ExtraHoursRequest.findOneAndUpdate(
-        { _id: request._id, status: 'Awaiting Payment Choice', gatewaySessionId: sessionId },
-        { $set: { status: 'Paid', settlementOption: 'Gateway', paymentReference: reference } },
-        { new: true, session },
-      );
-      if (!updated) return null;
-      await recordPayment(updated, reference, session);
-      return updated;
-    });
+    const paid = await ExtraHoursRequest.findOneAndUpdate(
+      { _id: request._id, status: 'Awaiting Payment Choice', gatewaySessionId: sessionId },
+      { $set: { status: 'Paid', settlementOption: 'Gateway', paymentReference: reference } },
+      { new: true },
+    );
     if (!paid) {
       const current = await ExtraHoursRequest.findById(request._id);
       if (current?.status === 'Paid') return res.json({ message: 'Payment already confirmed.', request: current });

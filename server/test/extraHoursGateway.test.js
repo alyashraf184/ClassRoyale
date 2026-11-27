@@ -21,7 +21,6 @@ test('requirement 91: paying an approved extra-hours request by wallet, gateway 
   try {
     await connectToTestDatabase(database);
     await Promise.all([ExtraHoursRequest.init(), Term.init(), User.init(), WalletTransaction.init()]);
-    const db = mongoose.connection.db;
     const term = await Term.create({ name: 'Winter 2098', season: 'Winter', year: 2098,
       termStart: new Date('2098-10-01'), termEnd: new Date('2099-01-31'), teachingStart: new Date('2098-10-01'),
       teachingEnd: new Date('2099-01-20'), advisingDeadline: new Date('2098-10-10'), swapDeadline: new Date('2098-10-20') });
@@ -52,7 +51,8 @@ test('requirement 91: paying an approved extra-hours request by wallet, gateway 
       const response = await fetch(`${base}${path}`, { method, headers: { 'Content-Type': 'application/json', 'x-user': String(actor._id) }, body: JSON.stringify(body) });
       return { status: response.status, body: await response.json() };
     };
-    const payments = (request) => db.collection('extra_hours_payments').find({ request: request._id }).toArray();
+    // Requirement 98's financial records read the request itself (financialRecordSources.js).
+    const reference = async (request) => (await ExtraHoursRequest.findById(request._id).lean()).paymentReference ?? null;
 
     // A stub with Stripe's two Checkout calls; each test sets what the session reports.
     const sessions = new Map();
@@ -111,7 +111,7 @@ test('requirement 91: paying an approved extra-hours request by wallet, gateway 
       const stored = await ExtraHoursRequest.findById(request._id).lean();
       assert.equal(stored.status, 'Awaiting Payment Choice');
       assert.equal(stored.gatewaySessionId, 'cs_test_' + created.length);
-      assert.equal((await payments(request)).length, 0);
+      assert.equal(await reference(request), null);
       // Nothing about the card is stored on the request.
       assert.equal(Object.keys(stored).some((key) => /card|cvv|cvc|pan/i.test(key)), false);
     });
@@ -130,7 +130,7 @@ test('requirement 91: paying an approved extra-hours request by wallet, gateway 
       sessions.get(sessionId).amount_total = 1;
       assert.equal((await call(user, `/${request._id}/gateway/confirm`, 'POST', { sessionId })).status, 400);
       assert.equal((await ExtraHoursRequest.findById(request._id)).status, 'Awaiting Payment Choice');
-      assert.equal((await payments(request)).length, 0);
+      assert.equal(await reference(request), null);
     });
 
     await t.test('a successful gateway payment marks the request Paid once and records the payment', async () => {
@@ -146,11 +146,8 @@ test('requirement 91: paying an approved extra-hours request by wallet, gateway 
       assert.equal(confirmed.body.request.paymentReference, 'pi_test_123');
       const again = await call(user, `/${request._id}/gateway/confirm`, 'POST', { sessionId });
       assert.equal(again.status, 200);
-      const recorded = await payments(request);
-      assert.equal(recorded.length, 1);
-      assert.equal(recorded[0].amountMinor, 520000);
-      assert.equal(recorded[0].transactionReference, 'pi_test_123');
-      assert.equal(recorded[0].status, 'paid');
+      assert.equal(again.body.request.paymentReference, 'pi_test_123');
+      assert.equal(await ExtraHoursRequest.countDocuments({ student: user._id, status: 'Paid', settlementOption: 'Gateway', totalCostMinor: 520000 }), 1);
       // A paid request cannot be paid again by another method.
       assert.equal((await call(user, `/${request._id}/settle`, 'PATCH', { settlementOption: 'Wallet' })).status, 409);
     });
@@ -166,20 +163,18 @@ test('requirement 91: paying an approved extra-hours request by wallet, gateway 
       const paid = await call(user, `/${request._id}/settle`, 'PATCH', { settlementOption: 'Wallet' });
       assert.equal(paid.status, 200);
       assert.equal(paid.body.request.status, 'Paid');
-      assert.equal((await payments(request)).length, 1);
+      assert.equal(paid.body.request.settlementOption, 'Wallet');
+      assert.match(await reference(request), /^WALLET-/);
     });
 
-    await t.test('deferring to the next installment creates an outstanding charge and no payment', async () => {
+    await t.test('deferring to the next installment leaves an outstanding Deferred charge', async () => {
       const user = await student();
       const request = await approved(user);
       const deferred = await call(user, `/${request._id}/settle`, 'PATCH', { settlementOption: 'Installment' });
       assert.equal(deferred.status, 200);
       assert.equal(deferred.body.request.status, 'Deferred');
-      const charges = await db.collection('extra_hours_deferred_charges').find({ request: request._id }).toArray();
-      assert.equal(charges.length, 1);
-      assert.equal(charges[0].status, 'pending');
-      assert.equal(charges[0].amountMinor, 520000);
-      assert.equal((await payments(request)).length, 0);
+      assert.equal(deferred.body.request.settlementOption, 'Installment');
+      assert.match(await reference(request), /^INST-/);
     });
   } finally {
     setPaymentGatewayForTests(null);

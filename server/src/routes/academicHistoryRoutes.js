@@ -64,7 +64,7 @@ async function sendTranscript(studentId, academicYear, response) {
 async function sendTranscriptPdf(studentId, request, response) {
   const transcript = await loadTranscript(studentId, request.params.academicYear, response);
   if (!transcript) return undefined;
-  const seasonName = request.query.season;
+  const seasonName = request.query?.season;
   let semester;
   if (seasonName !== undefined) {
     if (!TRANSCRIPT_SEASONS.includes(seasonName)) return response.status(400).json({ error: 'Select a valid semester.' });

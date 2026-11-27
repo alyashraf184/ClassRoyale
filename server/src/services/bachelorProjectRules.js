@@ -6,7 +6,7 @@ export const MAX_BACHELOR_PROJECT_COURSES = 4;
 export const MAX_BACHELOR_PROJECT_CORE_COURSES = 2;
 export const MAX_BACHELOR_PROJECT_HUMANITIES_COURSES = 2;
 
-function isListedHumanities(course) {
+export function isListedHumanities(course) {
   const code = String(course.code ?? '').trim();
   const name = String(course.name ?? '').trim();
   return /^DE(?:\s|$)/i.test(code)
