@@ -5,6 +5,8 @@ import { CalendarClock, CreditCard, Wallet } from 'lucide-react';
 import LoadingState from '../components/LoadingState.jsx';
 import { useEffect, useState } from 'react';
 
+const egp = (minor) => `EGP ${(minor / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
 export default function StudentExtraHoursPaymentPanel({ onBack, onSessionExpired }) {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -36,9 +38,12 @@ export default function StudentExtraHoursPaymentPanel({ onBack, onSessionExpired
       },
       Gateway: {
         icon: CreditCard, title: `Pay ${money(amount)} by card?`,
-        details: [...base, ['Method', 'Card payment gateway']],
-        effects: [['note', `${money(amount)} is charged to your card through the payment gateway.`]],
-        confirmLabel: 'Pay by card',
+        details: [...base, ['Method', 'Card, on the payment gateway (Stripe test mode)']],
+        effects: [
+          ['note', 'You go to the payment gateway’s secure page to enter your card. The university never sees or stores your card details.'],
+          ['note', 'Your request is marked Paid only after the gateway confirms the payment.'],
+        ],
+        confirmLabel: 'Continue to payment',
       },
       Installment: {
         icon: CalendarClock, title: `Add ${money(amount)} to your next installment?`,
@@ -68,7 +73,39 @@ export default function StudentExtraHoursPaymentPanel({ onBack, onSessionExpired
     }
   }
 
-  useEffect(() => { loadRequests(); }, []);
+  useEffect(() => {
+    // Returning from the payment gateway: confirm the outcome with the server, then tidy the URL.
+    const params = new URLSearchParams(window.location.search);
+    const outcome = params.get('gateway');
+    const requestId = params.get('request');
+    const sessionId = params.get('session_id');
+    const tidyUrl = () => window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+    async function confirmGateway() {
+      if (outcome === 'cancelled') {
+        tidyUrl();
+        setError('The card payment was cancelled on the gateway. Nothing was charged; you can choose a payment method again.');
+        return;
+      }
+      if (outcome !== 'success' || !requestId || !sessionId) return;
+      setProcessingId(requestId);
+      try {
+        const response = await fetch(`/api/extra-hours/${encodeURIComponent(requestId)}/gateway/confirm`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+          body: JSON.stringify({ sessionId }),
+        });
+        if (response.status === 401) return onSessionExpired();
+        const result = await response.json();
+        if (!response.ok) throw new Error(responseErrorMessage(response, result));
+        setSuccessMessage('Payment confirmed by the gateway. Your extra hours are now paid.');
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        tidyUrl();
+        setProcessingId(null);
+      }
+    }
+    confirmGateway().finally(loadRequests);
+  }, []);
 
   const handleSettle = async (requestId, option) => {
     setProcessingId(requestId); setError(''); setSuccessMessage('');
@@ -79,6 +116,8 @@ export default function StudentExtraHoursPaymentPanel({ onBack, onSessionExpired
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Payment failed.');
+      // Card payments continue on the gateway's own checkout page.
+      if (result.checkoutUrl) { window.location.assign(result.checkoutUrl); return; }
       setSuccessMessage(result.message); await loadRequests();
     } catch (err) {
       setError(err.message);
@@ -123,16 +162,41 @@ export default function StudentExtraHoursPaymentPanel({ onBack, onSessionExpired
                 <span className={`status-badge ${req.status.toLowerCase().replaceAll(' ', '-')}`}>Status: {req.status}</span>
               </div>
               
-              <p><strong>Total Cost:</strong> {req.totalCostMinor / 100} EGP</p>
-              
-              <div>
-                <strong>Courses:</strong>
-                <ul>
-                  {req.courses.map(c => (
-                    <li key={c._id}>{c.courseCode} - {c.courseName} ({c.isRepeat ? 'Repeat' : 'New'}) - {c.costMinor / 100} EGP</li>
-                  ))}
-                </ul>
+              {/* Requirement 88: courses, credit hours, price per hour, subtotals and total cost. */}
+              <div className="schedule-table-wrap">
+                <table className="schedule-table extra-hours-breakdown">
+                  <caption className="visually-hidden">Cost breakdown for the {req.term?.name || ''} extra-hours request</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Course</th>
+                      <th scope="col">Type</th>
+                      <th scope="col" className="numeric">Credit hours</th>
+                      <th scope="col" className="numeric">Price per hour</th>
+                      <th scope="col" className="numeric">Subtotal</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {req.courses.map((c) => (
+                      <tr key={c._id}>
+                        <td>{c.courseCode} - {c.courseName}</td>
+                        <td>{c.isRepeat ? 'Repeat' : 'New'}</td>
+                        <td className="numeric">{c.creditHours}</td>
+                        <td className="numeric">{egp(c.creditHours ? c.costMinor / c.creditHours : 0)}</td>
+                        <td className="numeric">{egp(c.costMinor)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <th scope="row" colSpan={2}>Total</th>
+                      <td className="numeric">{req.totalCreditHours ?? req.courses.reduce((sum, c) => sum + c.creditHours, 0)}</td>
+                      <td />
+                      <td className="numeric"><strong>{egp(req.totalCostMinor)}</strong></td>
+                    </tr>
+                  </tfoot>
+                </table>
               </div>
+              <p className="record-meta">EGP 800 per credit hour for new courses, EGP 1,000 per credit hour for repeated courses.</p>
 
               {req.coordinatorNote && <p><strong>Coordinator Note:</strong> {req.coordinatorNote}</p>}
 
@@ -141,7 +205,7 @@ export default function StudentExtraHoursPaymentPanel({ onBack, onSessionExpired
                   <h4>Choose Payment Method</h4>
                   <div className="record-actions" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <Button variant="primary" onClick={() => requestSettle(req, 'Wallet')} disabled={processingId === req._id}>Pay from Wallet</Button>
-                    <Button variant="secondary" onClick={() => requestSettle(req, 'Gateway')} disabled={processingId === req._id}>Pay via Card Gateway</Button>
+                    <Button variant="secondary" onClick={() => requestSettle(req, 'Gateway')} disabled={processingId === req._id}>Pay by card (gateway)</Button>
                     <Button onClick={() => requestSettle(req, 'Installment')} disabled={processingId === req._id}>Add to Next Installment</Button>
                   </div>
                 </div>
@@ -153,7 +217,7 @@ export default function StudentExtraHoursPaymentPanel({ onBack, onSessionExpired
                   <h4>{req.status === 'Deferred' ? 'Deferred-Payment Confirmation' : 'Payment Receipt'}</h4>
                   <p><strong>Status:</strong> {req.status === 'Paid' ? 'Paid in Full' : 'Deferred to Next Installment'}</p>
                   <p><strong>Payment Method:</strong> {req.settlementOption}</p>
-                  <p><strong>Amount:</strong> {req.totalCostMinor / 100} EGP</p>
+                  <p><strong>Amount:</strong> {egp(req.totalCostMinor)}</p>
                   <p><strong>Reference:</strong> {req.paymentReference || 'N/A'}</p>
                   <p><strong>Date:</strong> {new Date(req.updatedAt).toLocaleString()}</p>
                   <Button onClick={() => window.print()}>Print / Download Receipt</Button>

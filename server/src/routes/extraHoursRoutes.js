@@ -8,6 +8,8 @@ import User from '../models/User.js';
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
 import { sendError } from '../utils/userFacingError.js';
 import { readStudentDirectoryFilters } from '../utils/studentDirectoryFilters.js';
+import { createCheckoutSession, retrieveCheckoutSession } from '../services/paymentGateway.js';
+import { P6_COLLECTIONS } from '../services/financialRecordSources.js';
 
 const router = Router();
 const staffAccess = [requireAuth, requireRole('advisor', 'coordinator')];
@@ -166,6 +168,17 @@ router.get('/me', requireAuth, requireRole('advising_student'), async (req, res)
   }
 });
 
+// Requirement 98's financial records read these collections (financialRecordSources.js).
+async function recordPayment(request, reference, session) {
+  await mongoose.connection.db.collection(P6_COLLECTIONS.payments).insertOne({
+    student: request.student, request: request._id, amountMinor: request.totalCostMinor,
+    transactionReference: reference, settlementOption: request.settlementOption,
+    paidAt: new Date(), status: 'paid', createdAt: new Date(), updatedAt: new Date(),
+  }, { session });
+}
+
+const clientOrigin = () => (process.env.CLIENT_ORIGIN?.trim() || 'http://localhost:5173').replace(/\/+$/, '');
+
 // Req 90, 91, 92, 93, 94: Student pays via Wallet, Gateway, or Installment
 router.patch('/:id/settle', requireAuth, requireRole('advising_student'), async (req, res) => {
   try {
@@ -173,34 +186,57 @@ router.patch('/:id/settle', requireAuth, requireRole('advising_student'), async 
     if (!['Wallet', 'Gateway', 'Installment'].includes(settlementOption)) {
       return res.status(400).json({ error: 'Invalid settlement option.' });
     }
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Request not found.' });
+
+    // Requirement 91: a card payment happens on the gateway's own (sandbox) checkout page. This
+    // only opens it; the request is marked Paid by /gateway/confirm once Stripe reports success.
+    if (settlementOption === 'Gateway') {
+      const request = await ExtraHoursRequest.findOne({ _id: req.params.id, student: req.authenticatedUserId });
+      if (!request) return res.status(404).json({ error: 'Request not found.' });
+      if (request.status !== 'Awaiting Payment Choice') return res.status(409).json({ error: 'Request not awaiting payment.' });
+      const student = await User.findById(req.authenticatedUserId).select('email').lean();
+      const returnTo = (outcome) => `${clientOrigin()}/?gateway=${outcome}&request=${request._id}${outcome === 'success' ? '&session_id={CHECKOUT_SESSION_ID}' : ''}#/student-extra-hours`;
+      const checkout = await createCheckoutSession({ request, email: student?.email, successUrl: returnTo('success'), cancelUrl: returnTo('cancelled') });
+      const saved = await ExtraHoursRequest.updateOne({ _id: request._id, status: 'Awaiting Payment Choice' }, { $set: { gatewaySessionId: checkout.id } });
+      if (!saved.matchedCount) return res.status(409).json({ error: 'Request not awaiting payment.' });
+      return res.json({ message: 'Continue to the payment gateway.', checkoutUrl: checkout.url });
+    }
 
     const result = await mongoose.connection.transaction(async (session) => {
       const request = await ExtraHoursRequest.findOne({ _id: req.params.id, student: req.authenticatedUserId }).session(session);
       if (!request) throw Object.assign(new Error('Request not found.'), { status: 404 });
       if (['Paid', 'Deferred'].includes(request.status) && request.settlementOption === settlementOption) return { request };
       if (request.status !== 'Awaiting Payment Choice') throw Object.assign(new Error('Request not awaiting payment.'), { status: 409 });
-      
+
       let payment;
       if (settlementOption === 'Wallet') {
-        payment = await postWalletTransaction({ 
+        // Requirement 91: the wallet must cover the whole amount (no split payments).
+        payment = await postWalletTransaction({
           studentId: request.student, direction: 'debit', kind: 'payment', amountMinor: request.totalCostMinor,
           related: { type: 'payment', sourceModel: 'ExtraHoursRequest', sourceId: request._id, requestType: 'extra_credit_hours',
             label: `Extra hours payment for ${request.totalCreditHours} credits`, reference: `EXTRA-${request._id}` }
         }, session);
         request.paymentReference = `WALLET-${payment.transaction._id}`;
-      } else if (settlementOption === 'Gateway') {
-        // MOCK GATEWAY: Sandbox payment (no card details stored)
-        request.paymentReference = `GW-${request._id.toString().slice(-8).toUpperCase()}`;
-      } else if (settlementOption === 'Installment') {
+      } else {
         request.paymentReference = `INST-${request._id.toString().slice(-8).toUpperCase()}`;
       }
-      
-      request.status = (settlementOption === 'Installment') ? 'Deferred' : 'Paid';
+
+      request.status = settlementOption === 'Installment' ? 'Deferred' : 'Paid';
       request.settlementOption = settlementOption;
       await request.save({ session });
+      if (settlementOption === 'Wallet') {
+        await recordPayment(request, request.paymentReference, session);
+      } else {
+        // Requirement 92: an outstanding charge linked to the next installment.
+        await mongoose.connection.db.collection(P6_COLLECTIONS.deferredCharges).insertOne({
+          student: request.student, request: request._id, amountMinor: request.totalCostMinor,
+          chargeReference: request.paymentReference, installment: 'Next university installment',
+          deferredAt: new Date(), status: 'pending', createdAt: new Date(), updatedAt: new Date(),
+        }, { session });
+      }
       return { request, payment };
     });
-    
+
     if (result.payment?.created) {
       try { await notifyWalletTransaction(result.request.student, result.payment.transaction); } catch (e) {}
     }
@@ -208,6 +244,49 @@ router.patch('/:id/settle', requireAuth, requireRole('advising_student'), async 
   } catch (error) {
     if (error.status || error instanceof WalletError) return res.status(error.status ?? 400).json({ error: error.message });
     return sendError(res, error, 'processing payment', 500);
+  }
+});
+
+// Requirement 91: after Stripe's checkout returns, confirm the payment with Stripe itself
+// (never trusting the browser) and only then mark the request Paid. Safe to call repeatedly.
+router.post('/:id/gateway/confirm', requireAuth, requireRole('advising_student'), async (req, res) => {
+  try {
+    const sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId.trim() : '';
+    if (!mongoose.isValidObjectId(req.params.id) || !sessionId) return res.status(400).json({ error: 'A request and checkout session are required.' });
+    const request = await ExtraHoursRequest.findOne({ _id: req.params.id, student: req.authenticatedUserId });
+    if (!request) return res.status(404).json({ error: 'Request not found.' });
+    if (request.gatewaySessionId !== sessionId) return res.status(400).json({ error: 'This checkout session does not belong to the request.' });
+    if (request.status === 'Paid' && request.settlementOption === 'Gateway') return res.json({ message: 'Payment already confirmed.', request });
+    if (request.status !== 'Awaiting Payment Choice') return res.status(409).json({ error: 'Request not awaiting payment.' });
+
+    const checkout = await retrieveCheckoutSession(sessionId);
+    const matches = checkout.metadata?.requestId === String(request._id)
+      && checkout.amount_total === request.totalCostMinor && checkout.currency === 'egp';
+    if (!matches) return res.status(400).json({ error: 'The gateway payment does not match this request, so it was not applied.' });
+    if (checkout.payment_status !== 'paid') {
+      return res.status(402).json({ error: 'The payment was not completed on the gateway, so nothing was charged. You can try again.' });
+    }
+
+    const reference = typeof checkout.payment_intent === 'string' ? checkout.payment_intent : checkout.payment_intent?.id ?? checkout.id;
+    const paid = await mongoose.connection.transaction(async (session) => {
+      const updated = await ExtraHoursRequest.findOneAndUpdate(
+        { _id: request._id, status: 'Awaiting Payment Choice', gatewaySessionId: sessionId },
+        { $set: { status: 'Paid', settlementOption: 'Gateway', paymentReference: reference } },
+        { new: true, session },
+      );
+      if (!updated) return null;
+      await recordPayment(updated, reference, session);
+      return updated;
+    });
+    if (!paid) {
+      const current = await ExtraHoursRequest.findById(request._id);
+      if (current?.status === 'Paid') return res.json({ message: 'Payment already confirmed.', request: current });
+      return res.status(409).json({ error: 'Request not awaiting payment.' });
+    }
+    return res.json({ message: 'Payment confirmed by the gateway.', request: paid });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    return sendError(res, error, 'confirming the gateway payment', 500);
   }
 });
 

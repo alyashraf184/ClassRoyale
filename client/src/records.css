@@ -290,3 +290,7 @@
 .extra-hours-limits dd { margin: 0; font-weight: 600; }
 .course-checkbox-list label.is-unavailable { color: var(--muted); }
 .extra-hours-total { margin: 0; font-weight: 600; }
+
+/* Requirement 88: itemised extra-hours cost (hours, price per hour, subtotals, total). */
+.extra-hours-breakdown .numeric { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.extra-hours-breakdown tfoot td { background: var(--surface-soft); border-top: 1px solid var(--line); }

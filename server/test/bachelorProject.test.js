@@ -199,7 +199,7 @@ test('requirement 60: staff select eligible bachelor-project season and enforce 
       const created = await call(advisor, '/api/extra-hours', 'POST', {
         studentId: student._id, termId: winter._id, courses: courses.map((course) => ({ courseId: course._id })),
       });
-      assert.equal(created.status, 201);
+      assert.equal(created.status, 201, JSON.stringify(created.body));
       const request = created.body.request;
       const requestPath = '/api/extra-hours/' + request._id;
       assert.equal((await call(coordinator, requestPath + '/decision', 'PATCH', { decision: 'Approved' })).status, 200);

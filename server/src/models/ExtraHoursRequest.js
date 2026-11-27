@@ -29,7 +29,10 @@ const extraHoursRequestSchema = new mongoose.Schema(
     coordinatorDecisionAt: { type: Date },
     
     settlementOption: { type: String, enum: ['Wallet', 'Gateway', 'Installment', null], default: null },
-    paymentReference: { type: String, trim: true }, 
+    paymentReference: { type: String, trim: true },
+    // Requirement 91: the Stripe (test-mode) Checkout session for a card payment. Only the
+    // session id is kept: card numbers, CVVs and gateway credentials never reach the platform.
+    gatewaySessionId: { type: String, trim: true, default: null },
   },
   { timestamps: true, collection: 'extra_hours_requests' }
 );
