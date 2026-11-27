@@ -1,5 +1,3 @@
-import Stripe from 'stripe';
-
 // Requirement 91: the third-party payment gateway is Stripe in TEST mode (its sandbox).
 // Students enter card details on Stripe's hosted Checkout page, so card numbers, CVVs and
 // gateway passwords never reach this server; only the Checkout session and payment ids do.
@@ -12,21 +10,31 @@ export function setPaymentGatewayForTests(gateway) {
   client = null;
 }
 
-function gateway() {
+async function gateway() {
   if (override) return override;
   const key = process.env.STRIPE_SECRET_KEY?.trim();
   if (!key) throw Object.assign(new Error('Card payments are not configured. Add a Stripe test key (STRIPE_SECRET_KEY) to the server settings.'), { status: 503 });
   // Sandbox only: a live key would charge real cards.
   if (!key.startsWith('sk_test_')) throw Object.assign(new Error('Card payments accept only a Stripe test-mode key (sk_test_…).'), { status: 503 });
-  client ??= new Stripe(key);
+  if (!client) {
+    // Load the SDK when card checkout is used so other API routes can start independently.
+    try {
+      const { default: Stripe } = await import('stripe');
+      client ??= new Stripe(key);
+    } catch (error) {
+      if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+      throw Object.assign(new Error('Card payments are temporarily unavailable because the Stripe SDK is missing.', { cause: error }), { status: 503 });
+    }
+  }
   return client;
 }
 
 const egp = (minor) => `EGP ${(minor / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 // One line per course, priced exactly as the approved request itemises it (requirement 88).
-export function createCheckoutSession({ request, email, successUrl, cancelUrl }) {
-  return gateway().checkout.sessions.create({
+export async function createCheckoutSession({ request, email, successUrl, cancelUrl }) {
+  const stripe = await gateway();
+  return stripe.checkout.sessions.create({
     mode: 'payment',
     client_reference_id: String(request._id),
     metadata: { requestId: String(request._id), studentId: String(request.student) },
@@ -47,6 +55,7 @@ export function createCheckoutSession({ request, email, successUrl, cancelUrl })
   });
 }
 
-export function retrieveCheckoutSession(sessionId) {
-  return gateway().checkout.sessions.retrieve(sessionId);
+export async function retrieveCheckoutSession(sessionId) {
+  const stripe = await gateway();
+  return stripe.checkout.sessions.retrieve(sessionId);
 }
