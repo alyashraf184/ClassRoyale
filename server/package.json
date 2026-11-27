@@ -28,6 +28,7 @@
     "seed:notifications": "node src/scripts/seedNotifications.js",
     "seed:academic-history": "node src/scripts/seedAcademicHistory.js",
     "test:academic-history": "node --test test/academicHistory.test.js",
+    "test:graduation-plan": "node --test test/graduationPlan.test.js",
     "test:advising-revision": "node --test --test-concurrency=2 test/transcriptSeed.test.js test/transcriptAccess.test.js test/transcripts.test.js test/transcriptDownload.test.js test/transcriptPdf.test.js test/advisingStudents.test.js test/advisingStudentOverview.test.js test/workflowStatus.test.js test/eligibleCourseRows.test.js test/eligibleOtherCourses.test.js test/draftCreditHours.test.js test/mandatoryCourseSelection.test.js test/bachelorCompanions.test.js test/companionSettlement.test.js test/bachelorProject.test.js test/removalReasons.test.js test/mandatoryCourseRemovalRequests.test.js test/removalDirectory.test.js test/mandatoryCourseRemovalRequestList.test.js test/removalDecisionRules.test.js test/mandatoryCourseRemovalDecision.test.js test/eligibleDraftCourse.test.js",
     "test:transcripts": "node --test test/transcripts.test.js",
     "seed:requirement55": "node src/scripts/seedRequirement55.js",
