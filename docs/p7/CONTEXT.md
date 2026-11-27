@@ -1,6 +1,6 @@
 # Person 7 — Codebase context (reqs 98–102, 125–127)
 
-## Status and handoff (15 Nov 2026)
+## Status and handoff (27 Nov 2026)
 
 | Req | Status | Where |
 | --- | --- | --- |
@@ -8,19 +8,28 @@
 | 99 Search | Done | `q` + `field` (student ID, request ID, transaction or deferred-charge reference) |
 | 100 Filter | Done | `dateFrom`, `dateTo` (inclusive, Cairo time), `settlementOption`, `status`; state in the page URL (`fr_*`) |
 | 101 Details | Done | `GET /api/extra-hours-financial-records/:recordId` |
-| **102 Refund / cancel** | **Not started (on hold)** | Blocked on Person 6: no installment, extra-hours grant or request→course link exists yet. The plan (reversal collection, lock, transaction, wallet credit last) is in the P7 review notes. |
+| 102 Refund / cancel | Done | `POST /api/extra-hours-financial-records/:recordId/reversal` `{ reason }`, from the record's details view. History in `extra_hours_reversals`. See below. |
 | 125 Search activity history | Done | `GET /api/activity-history-search`, admin tab "Activity history search" |
 | 126 Export activity history | Done | `GET /api/activity-history-search/export` |
 | 127 Export financial records | Done | `GET /api/extra-hours-financial-records/export` (streamed CSV) |
 
-All P7 endpoints are Coordinator/Administrator only, read-only, and exports are limited to 10 per minute per user.
+All P7 endpoints are Coordinator/Administrator only and exports are limited to 10 per minute per user. Everything is read-only except requirement 102's reversal.
+
+**Data source (since 27 Nov 2026):** Person 6 shipped reqs 83–97 on `main`. Each charge lives on its request in `extra_hours_requests` (model `ExtraHoursRequest`): `status` `Paid` (settled by `Wallet` or `Gateway`) or `Deferred` (`Installment`), `totalCostMinor`, `paymentReference`. The record ID *is* the request ID. P7 reads it through `server/src/services/financialRecordSources.js` only; see `P6_CONTRACT.md`.
+
+**Requirement 102** (`server/src/services/extraHoursReversalService.js`, model `server/src/models/ExtraHoursReversal.js`). One transaction:
+1. The request must be `Paid` (Wallet/Gateway) → becomes `Refunded`, or `Deferred` (Installment) → becomes `Cancelled`. A conditional update plus the unique `request` index on `extra_hours_reversals` make a second reversal impossible (409), even when two run at once.
+2. Refunds credit the wallet with `postWalletTransaction` (kind `refund`, source `ExtraHoursRequest`/request id), which is itself idempotent. Cancellations never touch the wallet.
+3. Extra hours are revoked because Person 6 counts only `Paid`/`Deferred` requests (`draftCreditHours.js`, `workflowStatus.js`). A `Cancelled` request is no longer `Deferred`, so it drops out of the next installment.
+4. The request's courses are removed from the student's open (not finalized) draft for that term, and their group seats are released. A course is kept (and the reason recorded) when it is a required course of the draft, still granted by another active request, or already on a finalized schedule (applied). The open draft's validation and review state are always cleared, because its credit allowance shrank.
+5. A history entry records who, when, why, the amount, the wallet credit and the removed/kept courses. The student gets a notification after commit.
 
 **Assumptions the next person must confirm** (all names live in one file each, so a change is small):
-- Person 6 collections and fields: `docs/p7/P6_CONTRACT.md` → `server/src/services/financialRecordSources.js` (`P6_COLLECTIONS`, `FINANCIAL_RECORD_STATUSES`). If a collection is missing, the page shows "Extra-hours data isn't available yet" instead of an empty list.
+- Person 6 fields: `docs/p7/P6_CONTRACT.md` → `server/src/services/financialRecordSources.js`. Person 6 stores no settlement date, so a record's date is the request's `updatedAt` (it moves to the reversal time after 102). If the collection is missing, the page shows "Extra-hours data isn't available yet" instead of an empty list.
 - Schedule activity history comes from omar's unmerged `person-4-requirements` branch: `docs/p7/ACTIVITY_HISTORY_CONTRACT.md` → `server/src/services/activityHistorySources.js`. It stays empty until `recordScheduleActivity` is called.
 
 **Tests** (no shared database needed; an in-memory MongoDB replica set starts automatically):
-`npm run test:financial-records --workspace=server`, `npm run test:activity-history-search --workspace=server`, `npm run test:csv-export --workspace=server`. The P7 test setup (`server/test/p7TestDatabase.js`) never reads `MONGODB_URI` and refuses any database not named `p7_<id>_test`.
+`npm run test:financial-records --workspace=server`, `npm run test:extra-hours-reversal --workspace=server`, `npm run test:activity-history-search --workspace=server`, `npm run test:csv-export --workspace=server`. The P7 test setup (`server/test/p7TestDatabase.js`) never reads `MONGODB_URI` and refuses any database not named `p7_<id>_test`.
 
 **Known failures not caused by P7:** on `main` @ `4119180`, 15 checks in the requirement 48 (slot-change routes), 57/58 (scheduling preferences) and "atomic assignments" tests already fail against an in-memory MongoDB; the P7 merge leaves exactly the same 15.
 

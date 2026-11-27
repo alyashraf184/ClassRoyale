@@ -8,9 +8,9 @@ import { FINANCIAL_RECORD_REQUEST_SOURCE, FINANCIAL_RECORD_SOURCES } from './fin
 
 export const SOURCE_CHECK_TTL_MS = 60_000;
 
-// List and export read the payment and deferred-charge sources; details also reads requests.
-export const LIST_SOURCE_COLLECTIONS = FINANCIAL_RECORD_SOURCES.map((source) => source.collection);
-export const DETAIL_SOURCE_COLLECTIONS = [...LIST_SOURCE_COLLECTIONS, FINANCIAL_RECORD_REQUEST_SOURCE.collection];
+// List, export and details all read Person 6's extra-hours requests.
+export const LIST_SOURCE_COLLECTIONS = [...new Set(FINANCIAL_RECORD_SOURCES.map((source) => source.collection))];
+export const DETAIL_SOURCE_COLLECTIONS = [...new Set([...LIST_SOURCE_COLLECTIONS, FINANCIAL_RECORD_REQUEST_SOURCE.collection])];
 
 let cache = null; // { names: Set<string>, checkedAt: number }
 const warned = new Set();

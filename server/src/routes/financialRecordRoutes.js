@@ -9,10 +9,12 @@ import {
 } from '../services/financialRecordService.js';
 import { csvFilename, csvHeader, csvRow } from '../utils/csvExport.js';
 import { sendError } from '../utils/userFacingError.js';
+import { ExtraHoursReversalError, reverseExtraHoursCharge } from '../services/extraHoursReversalService.js';
 
 const router = Router();
-// Requirements 98–101, 127 (Person 7): read-only. Coordinators and Administrators only,
-// set explicitly here for P7 (not inherited from any other module).
+// Requirements 98–102, 127 (Person 7). Read-only except requirement 102's reversal.
+// Coordinators and Administrators only, set explicitly here for P7 (not inherited from any
+// other module).
 router.use(requireAuth, requireRole('coordinator', 'administrator'));
 
 // Requirement 127: exports are heavy (up to 10,000 rows), so each user may start at most
@@ -115,6 +117,33 @@ router.get('/:recordId', async (request, response) => {
     }
     console.error('Unable to load an extra-hours financial record:', error.message);
     return sendError(response, error, 'loading this financial record', 500);
+  }
+});
+
+// Requirement 102: POST /api/extra-hours-financial-records/:recordId/reversal  { reason }
+// Cancels the request: refunds a paid charge to the wallet, or cancels an unpaid deferred
+// charge (no wallet credit), revokes its extra hours and unapplied schedule additions, and
+// keeps the reversal in the history. A second reversal of the same charge answers 409.
+const REVERSAL_STATUS = { INVALID_INPUT: 400, NOT_FOUND: 404, NOT_ELIGIBLE: 409 };
+router.post('/:recordId/reversal', async (request, response) => {
+  try {
+    const recordId = readFinancialRecordId(request.params.recordId);
+    const reversal = await reverseExtraHoursCharge(recordId, {
+      reason: request.body?.reason,
+      actor: { id: request.authenticatedUserId, role: request.authenticatedUserRole },
+    });
+    const { record } = await getFinancialRecord(recordId);
+    return response.status(201).json({
+      message: reversal.kind === 'refund'
+        ? 'The charge was refunded to the student\'s wallet.'
+        : 'The deferred charge was cancelled and removed from the next installment.',
+      record,
+    });
+  } catch (error) {
+    if (error instanceof FinancialRecordError) return response.status(400).json({ error: error.message });
+    if (error instanceof ExtraHoursReversalError) return response.status(REVERSAL_STATUS[error.code] ?? 400).json({ error: error.message });
+    console.error('Unable to reverse an extra-hours charge:', error.message);
+    return response.status(500).json({ error: 'Unable to cancel this charge.' });
   }
 });
 

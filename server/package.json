@@ -48,6 +48,7 @@
     "check:open-drafts": "node src/scripts/checkOpenDrafts.js",
     "test:wallet": "node --test test/wallet.test.js",
     "test:financial-records": "node --test test/financialRecords.test.js",
+    "test:extra-hours-reversal": "node --test test/extraHoursReversal.test.js",
     "test:activity-history-search": "node --test test/activityHistorySearch.test.js",
     "test:csv-export": "node --test test/csvExport.test.js"
   },
