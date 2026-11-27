@@ -1,5 +1,6 @@
 /* Academic history (requirement 54). Tables, headings and sections reuse the advising styles. */
 .student-directory .academic-history-page { padding: 0; }
+.academic-history-page > .workspace-tabs { margin-top: 16px; }
 .academic-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin: 0; }
 .academic-summary > div { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
 .academic-summary dt { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
@@ -50,4 +51,25 @@
 .graduation-plan-submit-hint { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
 .mandatory-totals { margin: 0; font-size: 16px; font-weight: 700; }
 .mandatory-badges { display: flex; flex-wrap: wrap; gap: 6px; }
-.advising-directory-table td.mandatory-reason { white-space: normal; min-width: 220px; }
+.mandatory-course-list {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start; gap: 12px; padding: 0; margin: 0; list-style: none;
+}
+.mandatory-course-card {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; padding: 16px;
+  border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface);
+  font-size: 14px; white-space: normal; overflow-wrap: anywhere;
+}
+.mandatory-course-card h3 { margin: 0; font-size: 16px; line-height: 1.35; }
+.mandatory-course-code { display: block; margin-bottom: 3px; color: var(--muted); font-size: 12px; }
+.mandatory-course-facts {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 10px 16px; margin: 0;
+}
+.mandatory-course-facts dt { color: var(--muted); font-size: 12px; font-weight: 600; }
+.mandatory-course-facts dd { margin: 3px 0 0; }
+.mandatory-removal-reason { grid-column: 1 / -1; }
+.mandatory-removal-actions { padding-top: 12px; border-top: 1px solid var(--line); }
+.mandatory-removal-actions form, .mandatory-removal-actions label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.mandatory-removal-actions form { gap: 12px; }
+.mandatory-removal-actions textarea { width: 100%; min-width: 0; resize: vertical; }
+.mandatory-removal-buttons { display: flex; flex-wrap: wrap; gap: 8px; }

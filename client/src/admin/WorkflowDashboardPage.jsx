@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { withReason } from '../utils/apiErrors.js';
 import LoadingState from '../components/LoadingState.jsx';
-import { displayBlockingStep, displayWorkflowStatus, statusTone } from '../utils/workflowDisplay.js';
+import { displayBlockingStep } from '../utils/workflowDisplay.js';
+import { StatusBadge } from '../components/StatusBadge.jsx';
 
 function formatDate(value) {
   if (!value) return '-';
@@ -100,7 +101,7 @@ export default function WorkflowDashboardPage({ onSessionExpired }) {
                       <tbody>{entries.map((entry) => (
                         <tr key={`${entry.id}-${entry.request.type}-${entry.request.updatedAt}`}>
                           <th scope="row">{entry.fullName}<span className="student-directory-subtext">{entry.studentId || entry.email}</span></th>
-                          <td><span className={`staff-status staff-status-${statusTone(entry.workflowStatus)}`}>{displayWorkflowStatus(entry.workflowStatus)}</span></td>
+                          <td><StatusBadge status={entry.workflowStatus} /></td>
                           <td><span className={entry.blockingStep && !['Processed', 'Done', 'Not Started'].includes(entry.workflowStatus) ? 'staff-blocker' : 'staff-status staff-status-positive'}>{displayBlockingStep(entry.blockingStep, entry.workflowStatus)}</span></td>
                           <td><span className={entry.request.awaitingAction ? 'workflow-request-pending' : ''}>{entry.request.status}</span></td>
                           <td>{formatDate(entry.lastUpdated)}</td>

@@ -574,16 +574,16 @@ button.action.forgot-password:hover:enabled {
 .schedule-page-actions { display:flex; gap:.65rem; align-items:center; flex-wrap:wrap; }
 .schedule-slot-editor { margin: 1rem 0; padding: 1rem; border: 1px solid #ddd; border-radius: 8px; }
 .schedule-slot-editor > p { font-size: .9rem; margin: .6rem 0; }
-.student-schedule-page .schedule-assignment-error {
+.student-schedule-page .schedule-assignment-error, .draft-builder .draft-issues {
   margin: 1rem 0;
-  padding: 1rem;
-  border: 1px solid #e5a4a4;
-  border-left: 4px solid #b42318;
-  border-radius: 8px;
-  background: #fff1f0;
-  color: #b42318;
-  font-size: 1rem;
-  font-weight: 700;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-inline-start: 2px solid color-mix(in srgb, var(--negative) 45%, var(--line));
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 400;
   line-height: 1.5;
 }
 .schedule-summary { display:grid; grid-template-columns:repeat(4,1fr); gap:1rem; margin:1.5rem 0 2rem; }
@@ -607,11 +607,23 @@ button.action.forgot-password:hover:enabled {
 }
 @media print {
   .no-print, .topbar, .footer { display:none !important; }
-  .student-schedule-page { width:100%; margin:0; }
-  .print-header { display:block; margin-bottom:1rem; }
-  .schedule-summary { grid-template-columns:repeat(4,1fr); }
-  .course-detail-card, .timetable tr, .schedule-summary > div, .schedule-table-wrap { break-inside:avoid; }
+  body:has(.printable-schedule) {
+    page: schedule-landscape;
+    min-height: 0;
+    padding: 10mm;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  /* Keep the timetable in its styling context, including when opened inside a staff view. */
+  body :has(.printable-schedule) { display: contents !important; }
+  :is(body, body *):has(.printable-schedule) > :not(.printable-schedule, :has(.printable-schedule)) {
+    display: none !important;
+  }
+  .student-schedule-page .weekly-schedule-primary.printable-schedule { margin: 0; zoom: .86; }
+  .printable-schedule .timetable-outside p { break-after: avoid; }
+  .printable-schedule :is(tr, .timetable-outside-row) { break-inside: avoid; }
 }
+@page schedule-landscape { size: landscape; margin: 0; }
 
 .course-picker { display:grid; gap:.4rem; font-weight:600; min-width:260px; }
 .course-picker select { min-height:40px; padding:.55rem .7rem; border:1px solid #ccc; border-radius:9px; background:#fff; }

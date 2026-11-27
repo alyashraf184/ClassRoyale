@@ -2,10 +2,8 @@ import mongoose from 'mongoose';
 import Course from '../models/Course.js';
 import AcademicRecord from '../models/AcademicRecord.js';
 import {
-  buildAcademicHistory, isProgramCourse, PASSING_GRADE_MAX, programCourseFilter, programForMajor,
+  buildAcademicHistory, isProgramCourse, PASSING_GRADE_MAX, PROBATION_GPA_MIN, programCourseFilter, programForMajor,
 } from './academicHistoryService.js';
-
-const PROBATION_GPA_MIN = 3.7;
 
 function semesterNumber(value) {
   const match = /^(?:semester\s*)?(\d+)$/i.exec(String(value ?? '').trim());

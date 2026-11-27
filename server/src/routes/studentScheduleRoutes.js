@@ -20,6 +20,7 @@ import { getBachelorProjectSelection, saveBachelorProjectSelection } from '../se
 // Requirement 62
 import Term from '../models/Term.js';
 import AdvisorMembership from '../models/AdvisorMembership.js';
+import { findSchedulingTerm } from '../services/enrolledTerm.js';
 
 // Requirement 123
 import { recordScheduleActivity } from '../services/scheduleActivityHistoryService.js';
@@ -72,6 +73,7 @@ async function currentSchedule(req, res, staff = false) {
       ...(staff && draft && schedule.status !== 'processed' ? { review: { draftId: draft._id, revision: draft.updatedAt,
         mandatoryCourseSelectionCompleted: draft.mandatoryCourseSelectionCompleted === true,
         removableCourseCodes: assessment.removableCourseCodes,
+        deferredMandatory: assessment.deferredMandatory ?? [],
         ...(['advisor', 'coordinator'].includes(req.authenticatedUserRole) ? { creditHours: assessment.creditHours } : {}),
         complete: assessment.complete, issues: assessment.issues,
         pendingSlotChanges: await SlotChangeRequest.countDocuments({ student: student._id, status: 'pending' }),
@@ -132,14 +134,8 @@ router.post(
         });
       }
 
-      // Advisors may create drafts only for their assigned students. Coordinators
-      // are not individually assigned to students in the current data model.
-      if (req.authenticatedUserRole === 'advisor'
-        && String(student.studentProfile?.assignedAdvisor ?? '') !== String(req.authenticatedUserId)) {
-        return res.status(403).json({
-          error: 'You may create a draft schedule only for your assigned advising students.'
-        });
-      }
+      // Requirement 62 allows any Advisor or Coordinator, not just the assigned Advisor,
+      // like every other draft-building step (requirements 63-82).
 
       // Verify that the academic term exists.
       const term = await Term.findById(termId);
@@ -147,6 +143,17 @@ router.post(
       if (!term) {
         return res.status(404).json({
           error: 'Term not found.'
+        });
+      }
+
+      // Only the term being scheduled now: later terms have no offerings or groups to build
+      // or process a schedule from yet, and ended terms are over.
+      const schedulingTerm = await findSchedulingTerm();
+      if (String(term._id) !== String(schedulingTerm?._id)) {
+        return res.status(400).json({
+          error: schedulingTerm
+            ? `Drafts can only be created for ${schedulingTerm.name}, the term being scheduled now.`
+            : 'No term is being scheduled now.',
         });
       }
 
@@ -160,6 +167,16 @@ router.post(
         return res.status(409).json({
           error: 'An open draft schedule already exists for this student.',
           draftId: existingDraft._id
+        });
+      }
+
+      // A processed term changes only through Reopen (which keeps the reason in the activity
+      // history); a second draft for it would hide the processed schedule and later overwrite it.
+      const processed = student.studentProfile?.processedSchedule;
+      if (processed?.processedAt && String(processed.term) === String(term._id)) {
+        return res.status(409).json({
+          error: `${student.fullName}'s ${term.name} schedule is already processed. Reopen it to make changes.`,
+          processedTerm: term.name,
         });
       }
 
@@ -191,6 +208,10 @@ router.post(
       });
 
     } catch (error) {
+      // A simultaneous request created the open draft after the check above.
+      if (error.code === 11000) {
+        return res.status(409).json({ error: 'An open draft schedule already exists for this student.' });
+      }
       console.error('Unable to create draft schedule:', error.message);
 
       return res.status(500).json({
@@ -303,6 +324,8 @@ for (const action of ['process', 'reopen']) {
         return { at, draftId: draft._id, revision: draft.updatedAt.toISOString() };
       });
     } catch (error) {
+      // A simultaneous create or reopen left the student with an open draft first.
+      if (error.code === 11000) return res.status(409).json({ error: 'An open draft already exists.' });
       const unavailable = error.code === 20 || error.codeName === 'IllegalOperation';
       return res.status(unavailable ? 503 : error.status || 500).json({ error: unavailable
         ? 'Schedule processing requires MongoDB configured as a replica set. No changes were saved.'

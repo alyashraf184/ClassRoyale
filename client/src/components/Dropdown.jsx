@@ -162,8 +162,10 @@ export default function Dropdown({ children, value = '', onChange, multiple = fa
         return <div id={`${menuId}-${index}`} key={option.value} data-index={index} role="option" aria-selected={checked} aria-disabled={option.disabled || undefined}
           className={`ui-dropdown-option ${checked ? 'is-selected' : ''} ${index === active ? 'is-active' : ''} ${option.disabled ? 'is-disabled' : ''}`}
           onMouseMove={() => setActive(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(option)}>
-          {multiple ? (checked ? <SquareCheck size={16} aria-hidden="true" /> : <Square size={16} aria-hidden="true" />)
-            : <span className="ui-dropdown-check" aria-hidden="true">{checked && <Check size={15} />}</span>}
+          {multiple && option.value !== '' && (
+            checked ? <SquareCheck size={16} aria-hidden="true" /> : <Square size={16} aria-hidden="true" />
+          )}
+          {!multiple && <span className="ui-dropdown-check" aria-hidden="true">{checked && <Check size={15} />}</span>}
           <span>{option.label}</span>
         </div>;
       });

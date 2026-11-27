@@ -30,7 +30,7 @@ export function Change({ from, to }) {
 
 export default function ConfirmDialog({
   tone = 'danger', icon, eyebrow, title, description, details = [], effects = [], irreversible = false,
-  confirmLabel, cancelLabel = 'Cancel', noteLabel, onConfirm, onDismiss,
+  confirmLabel, cancelLabel = 'Cancel', noteLabel, subdued = false, onConfirm, onDismiss,
 }) {
   const ref = useRef(null);
   const id = useId();
@@ -45,7 +45,7 @@ export default function ConfirmDialog({
 
   // Rendered into <body> so it can be opened from inside another form; its events stop here.
   return createPortal(
-    <dialog className={`confirm-dialog tone-${tone}`} ref={ref}
+    <dialog className={`confirm-dialog tone-${tone}`} data-subdued={subdued || undefined} ref={ref}
       aria-labelledby={id} aria-describedby={description ? `${id}-description` : undefined}
       onCancel={(event) => { event.preventDefault(); onDismiss(); }}
       onClick={(event) => { if (event.target === ref.current) onDismiss(); }}>

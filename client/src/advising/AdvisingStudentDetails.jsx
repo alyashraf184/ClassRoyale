@@ -8,13 +8,16 @@ import { useEffect, useRef, useState } from 'react';
 import AcademicHistoryView from '../academic/AcademicHistoryView.jsx';
 import StudentPreferencesPanel from '../preferences/StudentPreferencesPanel.jsx';
 import RankedPreferences from '../preferences/RankedPreferences.jsx';
-import Dropdown from '../components/Dropdown.jsx';
+import cairoTime from '../preferences/cairoTime.js';
 import MandatoryCandidatesPanel from '../academic/MandatoryCandidatesPanel.jsx';
 import EligibleOtherCoursesPanel from '../academic/EligibleOtherCoursesPanel.jsx';
 import ExitExamRequestPanel from '../academic/ExitExamRequestPanel.jsx';
 import GraduationPlanPanel from '../academic/GraduationPlanPanel.jsx';
 import SlotChangeReviewPanel from './SlotChangeReviewPanel.jsx';
 import MajorBadge from '../components/MajorBadge.jsx';
+import { StandingBadge, StatusBadge } from '../components/StatusBadge.jsx';
+import CreditHourAllowance from '../components/CreditHourAllowance.jsx';
+import BachelorProjectEligibility from '../components/BachelorProjectEligibility.jsx';
 
 function dateLabel(value) {
   return value ? new Date(value).toLocaleString() : 'Not available';
@@ -23,19 +26,6 @@ function dateLabel(value) {
 function slotLabel(slot) {
   if (!slot || !Object.values(slot).some(Boolean)) return 'Not recorded';
   return `Group ${slot.groupNumber} · ${(slot.meetings?.length ? slot.meetings : [slot]).map((m) => `${m.day} ${m.startTime}–${m.endTime} · ${m.room}`).join('; ')}`;
-}
-
-function allowanceLabel(allowance) {
-  if (!allowance || allowance.standardHours == null) return 'Not available for this semester';
-  if (allowance.allowedHours == null) return `Standard ${allowance.standardHours} hours; GPA unavailable`;
-  return `${allowance.allowedHours} hours${allowance.isProbation
-    ? ` (standard ${allowance.standardHours}; probation, no increase permitted)`
-    : ` (standard ${allowance.standardHours})`}`;
-}
-
-function eligibilityLabel(eligibility) {
-  if (!eligibility || eligibility.eligible == null) return eligibility?.reason || 'Not available';
-  return `${eligibility.eligible ? 'Eligible' : 'Not eligible'}: ${eligibility.reason}`;
 }
 
 // Requirement 62: Create an open draft schedule.
@@ -73,7 +63,10 @@ export function CreateDraftSchedulePanel({ studentId, onBack, onSessionExpired, 
         }
 
         if (!controller.signal.aborted) {
-          setTerms(data.terms || []);
+          // Drafts can only be created for the term being scheduled now.
+          const available = (data.terms || []).filter((term) => term.schedulingTerm);
+          setTerms(available);
+          if (available[0] && !available[0].processed) setSelectedTerm(String(available[0].id));
         }
       } catch (failure) {
         if (!controller.signal.aborted) {
@@ -184,7 +177,7 @@ export function CreateDraftSchedulePanel({ studentId, onBack, onSessionExpired, 
       <div className="advising-directory-heading">
         <div>
           <h1>Create Open Draft Schedule</h1>
-          <p className="advising-directory-intro">Select a term to review the student’s preferences before creating a draft.</p>
+          <p className="advising-directory-intro">Drafts are created for the term being scheduled now. Review the student’s preferences before creating one.</p>
         </div>
         <Button type="button" variant="quiet" onClick={onBack}>
           Back to advising details
@@ -195,34 +188,30 @@ export function CreateDraftSchedulePanel({ studentId, onBack, onSessionExpired, 
         <LoadingState label="Loading available terms" />
       ) : (
         <div className="advising-detail-section draft-setup">
-          <div className="advising-search-field draft-term-field">
-            <label htmlFor="draft-term">Academic term</label>
-            <Dropdown
-              id="draft-term"
-              value={selectedTerm}
-              disabled={saving || terms.length === 0}
-              onChange={(event) => {
-                setSelectedTerm(event.target.value);
-                setMessage('');
-                setError('');
-              }}
-            >
-              <option value="">Select a term</option>
-              {terms.map((term) => (
-                <option key={term.id} value={term.id}>
-                  {term.name}{term.hasPreferences ? ' — Preferences submitted' : ' — No preferences'}
-                </option>
-              ))}
-            </Dropdown>
-          </div>
-
-          {!terms.length && (
-            <p>No available academic terms were found.</p>
+          {/* Drafts are only created for the term being scheduled now, so there is nothing to choose. */}
+          {terms[0] ? (
+            <dl className="draft-term-field">
+              <dt>Academic term</dt>
+              <dd>
+                <strong className="draft-term-name">{terms[0].name}</strong>
+                <span className={`draft-term-status${terms[0].processed ? ' is-processed' : ''}`}>
+                  {terms[0].processed ? 'Already processed. Reopen the schedule to make changes.'
+                    : terms[0].hasPreferences ? 'Preferences submitted' : 'No preferences submitted'}
+                </span>
+              </dd>
+            </dl>
+          ) : (
+            <p>No term is being scheduled now, so no draft can be created.</p>
           )}
 
           {selectedTerm && (
             <section>
               <h2>Student Scheduling Preferences</h2>
+              {!loadingPreferences && preferences?.updatedAt && (
+                <p className="preferences-updated">
+                  Last updated {cairoTime(preferences.updatedAt, { dateStyle: 'long', timeStyle: 'short' })} (Cairo time)
+                </p>
+              )}
 
               {loadingPreferences ? (
                 <LoadingState label="Loading student preferences" />
@@ -277,7 +266,7 @@ export function CreateDraftSchedulePanel({ studentId, onBack, onSessionExpired, 
   );
 }
 
-export default function AdvisingStudentDetails({ studentId, userId, onBack, onSessionExpired }) {
+export default function AdvisingStudentDetails({ studentId, onBack, onSessionExpired }) {
   const [student, setStudent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -363,7 +352,7 @@ export default function AdvisingStudentDetails({ studentId, userId, onBack, onSe
         </div>
 
         <div className="advising-directory-actions">
-          {student?.assignedAdvisor?.id === userId && (
+          {student && (
             <Button variant="primary" type="button" onClick={() => setShowCreateDraft(true)}>
               Create open draft schedule
             </Button>
@@ -380,11 +369,6 @@ export default function AdvisingStudentDetails({ studentId, userId, onBack, onSe
         </div>
       ) : student && (
         <>
-          {student.assignedAdvisor?.id !== userId && (
-            <p className="advising-directory-intro">
-              Only this student’s assigned Advisor or a Coordinator can create an open draft schedule.
-            </p>
-          )}
           <RecordTools groups={[
             ['Schedule tools', [
               ['Weekly schedule', () => setShowSchedule(true)],
@@ -404,7 +388,7 @@ export default function AdvisingStudentDetails({ studentId, userId, onBack, onSe
             <dl className="profile-grid">
               {[
                 ['Full name', student.fullName], ['GUC email', student.email], ['Student ID', student.studentId],
-                ['Major', student.major && <MajorBadge major={student.major} />], ['Current semester', student.currentSemester], ['Academic standing', student.academicStanding],
+                ['Major', student.major && <MajorBadge major={student.major} />], ['Current semester', student.currentSemester], ['Academic standing', student.academicStanding && <StandingBadge standing={student.academicStanding} />],
               ].map(([label, value]) => (
                 <div key={label}><dt>{label}</dt><dd>{value || 'Not provided'}</dd></div>
               ))}
@@ -417,9 +401,9 @@ export default function AdvisingStudentDetails({ studentId, userId, onBack, onSe
               <div><dt>Assigned advisor</dt><dd>{student.assignedAdvisor?.fullName || 'Not assigned'}</dd></div>
               <div><dt>Advisor GUC email</dt><dd>{student.assignedAdvisor?.email || 'Not assigned'}</dd></div>
               <div><dt>Advising reason</dt><dd>{student.advisingReasons?.length ? student.advisingReasons.map((reason) => reason.label).join('; ') : 'Not recorded'}</dd></div>
-              <div><dt>Credit-hour allowance</dt><dd>{allowanceLabel(student.creditHourAllowance)}</dd></div>
-              <div><dt>Schedule status</dt><dd>{student.workflowStatus || 'Not available'}</dd></div>
-              <div><dt>Bachelor project eligibility</dt><dd>{eligibilityLabel(student.bachelorProjectEligibility)}</dd></div>
+              <div><dt>Credit-hour allowance</dt><dd><CreditHourAllowance allowance={student.creditHourAllowance} /></dd></div>
+              <div><dt>Schedule status</dt><dd><StatusBadge status={student.workflowStatus} fallback="Not available" /></dd></div>
+              <div><dt>Bachelor project eligibility</dt><dd><BachelorProjectEligibility eligibility={student.bachelorProjectEligibility} /></dd></div>
               <div><dt>Blocking step</dt><dd>{student.blockingStep || 'None recorded'}</dd></div>
               <div><dt>Last updated</dt><dd>{dateLabel(student.lastUpdated)}</dd></div>
             </dl>

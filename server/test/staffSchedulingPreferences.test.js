@@ -128,9 +128,9 @@ test('requirement 58: Advisors and Coordinators view an advising student\'s sche
       const stored = await SchedulingPreference.findOne({ student: own._id, term: winter._id }).lean();
       const past = await SchedulingPreference.findOne({ student: own._id, term: ended._id }).lean();
       assert.deepEqual((await terms(own)).body.terms, [
-        { id: String(spring._id), name: 'Spring 2027', advisingDeadline: '2027-03-01T00:00:00.000Z', isOpen: true, hasPreferences: false, updatedAt: null },
-        { id: String(winter._id), name: 'Winter 2026', advisingDeadline: '2026-10-20T00:00:00.000Z', isOpen: true, hasPreferences: true, updatedAt: stored.updatedAt.toISOString() },
-        { id: String(ended._id), name: 'Spring 2026', advisingDeadline: '2026-03-01T00:00:00.000Z', isOpen: false, hasPreferences: true, updatedAt: past.updatedAt.toISOString() },
+        { id: String(spring._id), name: 'Spring 2027', advisingDeadline: '2027-03-01T00:00:00.000Z', isOpen: true, hasPreferences: false, processed: false, schedulingTerm: false, updatedAt: null },
+        { id: String(winter._id), name: 'Winter 2026', advisingDeadline: '2026-10-20T00:00:00.000Z', isOpen: true, hasPreferences: true, processed: false, schedulingTerm: true, updatedAt: stored.updatedAt.toISOString() },
+        { id: String(ended._id), name: 'Spring 2026', advisingDeadline: '2026-03-01T00:00:00.000Z', isOpen: false, hasPreferences: true, processed: false, schedulingTerm: false, updatedAt: past.updatedAt.toISOString() },
       ]);
       // A student who submitted nothing still has the current and upcoming terms listed.
       assert.deepEqual((await terms(silent)).body.terms.map((row) => [row.name, row.hasPreferences, row.updatedAt]), [['Spring 2027', false, null], ['Winter 2026', false, null]]);

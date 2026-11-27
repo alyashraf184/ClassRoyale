@@ -16,15 +16,12 @@ function lastAttempt(attempt) {
   return `${attempt.termName || 'Term not recorded'} · ${result}`;
 }
 
-function Table({ label, columns, children }) {
+function CourseCard({ course, children }) {
   return (
-    <div className="advising-directory-table-wrap" role="region" aria-label={label} tabIndex={0}>
-      <table className="advising-directory-table">
-        <caption className="advising-directory-caption">{label}</caption>
-        <thead><tr>{columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
+    <li className="mandatory-course-card">
+      <h3><span className="mandatory-course-code">{course.courseCode}</span>{course.courseName}</h3>
+      {children}
+    </li>
   );
 }
 
@@ -106,7 +103,7 @@ export default function MandatoryCandidatesPanel({
         body: JSON.stringify({
           courseId: requestCourseId,
           reasonType: requestReasonType,
-          reason: requestReason,
+          ...(requestReasonType === 'other' && { reason: requestReason.trim() }),
         }),
       });
       if (response.status === 401) { onSessionExpired(); return; }
@@ -149,72 +146,68 @@ export default function MandatoryCandidatesPanel({
         <p className="mandatory-totals" role="status">{totals.mandatoryCount} mandatory {totals.mandatoryCount === 1 ? 'course' : 'courses'} · {totals.mandatoryCreditHours} credit hours</p>
         <section className="advising-detail-section" aria-labelledby="mandatory-courses-heading">
           <h2 id="mandatory-courses-heading">Mandatory courses</h2>
-          {data.mandatory.length ? <Table label="Mandatory courses: failed or unattended, without an approved removal"
-            columns={['Course code', 'Course name', 'Credit hours', 'Reason', 'Last attempt', 'Attempts', 'Prerequisites', 'Offering seasons', ...(canRequestRemoval ? ['Removal request'] : [])]}>
+          {data.mandatory.length ? <ul className="mandatory-course-list" aria-labelledby="mandatory-courses-heading">
             {data.mandatory.map((course) => {
               const requestCourse = requestOptions?.courses.find((item) => item.courseCode === course.courseCode);
-              const availableReasons = requestCourse?.reasons.filter((item) => item.available) ?? [];
-              return <tr key={course.courseCode}>
-              <th scope="row">{course.courseCode}</th>
-              <td>{course.courseName}{!course.inCatalogue && <span className="academic-prerequisite">No longer in the catalogue</span>}</td>
-              <td>{course.creditHours}</td>
-              <td>
-                <span className="mandatory-badges">
+              return <CourseCard key={course.courseCode} course={course}>
+                {!course.inCatalogue && <span className="academic-prerequisite">No longer in the catalogue</span>}
+                <div className="mandatory-badges">
                   {course.reasons.map((reason) => <span key={reason} className="status-badge is-failed">{REASON_LABELS[reason] || reason}</span>)}
                   {course.currentlyEnrolled && <span className="status-badge is-passed">In progress</span>}
-                </span>
-              </td>
-              <td>{lastAttempt(course.lastAttempt)}</td>
-              <td>{course.attemptsCount}</td>
-              <td>{course.prerequisites.length ? course.prerequisites.map((prerequisite) => <span key={prerequisite.code}
-                className={`academic-prerequisite ${prerequisite.passed ? 'is-passed' : ''}`}>{prerequisite.code} ({prerequisite.passed ? 'met' : 'not met'})</span>) : 'None'}</td>
-              <td>{course.offeringSeasons.length ? course.offeringSeasons.join(', ') : 'Not recorded'}</td>
-              {canRequestRemoval && <td>
+                </div>
+                <dl className="mandatory-course-facts">
+                  <div><dt>Credit hours</dt><dd>{course.creditHours}</dd></div>
+                  <div><dt>Offering seasons</dt><dd>{course.offeringSeasons.length ? course.offeringSeasons.join(', ') : 'Not recorded'}</dd></div>
+                  <div><dt>Last attempt</dt><dd>{lastAttempt(course.lastAttempt)}</dd></div>
+                  <div><dt>Attempts</dt><dd>{course.attemptsCount}</dd></div>
+                  <div><dt>Prerequisites</dt><dd>{course.prerequisites.length ? course.prerequisites.map((prerequisite) => <span key={prerequisite.code}
+                    className={`academic-prerequisite ${prerequisite.passed ? 'is-passed' : ''}`}>{prerequisite.code} ({prerequisite.passed ? 'met' : 'not met'})</span>) : 'None'}</dd></div>
+                </dl>
+              {canRequestRemoval && <div className="mandatory-removal-actions" aria-label="Removal request" role="group">
                 {!requestOptions && !requestOptionsError ? 'Loading reasons…' : !requestCourse?.courseId ? 'Unavailable' : requestCourseId !== requestCourse.courseId
-                  ? requestCourse.pendingRequest ? 'Pending Coordinator review' : availableReasons.length === 0
-                    ? <details><summary>No eligible reason</summary><ul>{requestCourse.reasons.map((item) => (
-                      <li key={item.type}>{item.label}: {item.unavailableReason}</li>
-                    ))}</ul></details>
+                  ? requestCourse.pendingRequest ? 'Pending Coordinator review'
                     : <Button variant="quiet" type="button" onClick={() => {
                     setRequestError('');
                     setRequestCourseId(requestCourse.courseId);
-                    setRequestReasonType(availableReasons[0]?.type ?? '');
+                    setRequestReasonType('');
                     setRequestReason('');
                   }}>Request removal</Button>
                   : <form onSubmit={(event) => submitRemovalRequest(event, course.courseCode)}>
                     <label>Reason category
                       <Dropdown value={requestReasonType} onChange={(event) => setRequestReasonType(event.target.value)} required>
-                        <option value="">Select an eligible reason</option>
-                        {requestCourse.reasons.map((item) => <option key={item.type} value={item.type} disabled={!item.available}>
-                          {item.label}{item.available ? '' : ` — ${item.unavailableReason}`}
+                        <option value="" hidden>Select a reason</option>
+                        {requestCourse.reasons.filter((item) => item.available).map((item) => <option key={item.type} value={item.type}>
+                          {item.label}
+                        </option>)}
+                        {requestCourse.reasons.filter((item) => !item.available).map((item) => <option key={item.type} value={item.type} disabled>
+                          {item.label} — {item.unavailableReason}
                         </option>)}
                       </Dropdown>
                     </label>
-                    <label>Reason details
+                    {requestReasonType === 'other' && <label>Custom reason (5–500 characters)
                       <textarea value={requestReason} onChange={(event) => setRequestReason(event.target.value)} minLength={5} maxLength={500} required />
-                    </label>
-                    <Button variant="primary" type="submit" disabled={requestSaving || !requestReasonType || requestReason.trim().length < 5}>
+                    </label>}
+                    <div className="mandatory-removal-buttons"><Button variant="primary" type="submit" disabled={requestSaving || !requestReasonType || (requestReasonType === 'other' && requestReason.trim().length < 5)}>
                       {requestSaving ? 'Submitting…' : 'Submit request'}
                     </Button>
-                    <Button variant="quiet" type="button" disabled={requestSaving} onClick={() => setRequestCourseId('')}>Cancel</Button>
+                    <Button variant="quiet" type="button" disabled={requestSaving} onClick={() => setRequestCourseId('')}>Cancel</Button></div>
                   </form>}
-              </td>}
-            </tr>;
+              </div>}
+            </CourseCard>;
             })}
-          </Table> : <p>{data.removalApproved.length ? 'No mandatory courses remain: every failed or unattended course has an approved removal.' : 'No failed or unattended courses — no mandatory-course candidates.'}</p>}
+          </ul> : <p>{data.removalApproved.length ? 'No mandatory courses remain: every failed or unattended course has an approved removal.' : 'No failed or unattended courses — no mandatory-course candidates.'}</p>}
         </section>
         <section className="advising-detail-section" aria-labelledby="mandatory-removed-heading">
           <h2 id="mandatory-removed-heading">Removal approved (not mandatory)</h2>
-          {data.removalApproved.length ? <Table label="Failed or unattended courses with an approved removal"
-            columns={['Course code', 'Course name', 'Approved on', 'Approved by', 'Reason']}>
-            {data.removalApproved.map((course) => <tr key={course.courseCode}>
-              <th scope="row">{course.courseCode}</th>
-              <td>{course.courseName}</td>
-              <td>{course.removal.approvedAt ? new Date(course.removal.approvedAt).toLocaleDateString() : 'Not recorded'}</td>
-              <td>{course.removal.approvedBy.fullName || 'Not recorded'}{course.removal.approvedBy.role ? ` (${roleLabel(course.removal.approvedBy.role)})` : ''}</td>
-              <td className="mandatory-reason">{course.removal.reason || 'No reason recorded'}</td>
-            </tr>)}
-          </Table> : <p>No approved removals.</p>}
+          {data.removalApproved.length ? <ul className="mandatory-course-list" aria-labelledby="mandatory-removed-heading">
+            {data.removalApproved.map((course) => <CourseCard key={course.courseCode} course={course}>
+              <dl className="mandatory-course-facts">
+                <div><dt>Approved on</dt><dd>{course.removal.approvedAt ? new Date(course.removal.approvedAt).toLocaleDateString() : 'Not recorded'}</dd></div>
+                <div><dt>Approved by</dt><dd>{course.removal.approvedBy.fullName || 'Not recorded'}{course.removal.approvedBy.role ? ` (${roleLabel(course.removal.approvedBy.role)})` : ''}</dd></div>
+                <div className="mandatory-removal-reason"><dt>Reason</dt><dd>{course.removal.reason || 'No reason recorded'}</dd></div>
+              </dl>
+            </CourseCard>)}
+          </ul> : <p>No approved removals.</p>}
         </section>
       </>}
     </section>

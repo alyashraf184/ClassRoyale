@@ -1,5 +1,6 @@
 import { ArrowUpRight } from 'lucide-react';
-import { displayBlockingStep, displayWorkflowStatus, statusTone } from '../utils/workflowDisplay.js';
+import { displayBlockingStep } from '../utils/workflowDisplay.js';
+import { StandingBadge, StatusBadge } from './StatusBadge.jsx';
 import { semesterLabel } from '../utils/semester.js';
 import MajorBadge from './MajorBadge.jsx';
 import AccountStatus from './AccountStatus.jsx';
@@ -19,7 +20,7 @@ export default function StudentRegister({ students, onOpen, openingStudentId }) 
     <ul className="directory-register" aria-label="Student directory" role="list">
       {students.map((student) => {
         const recordId = `student-record-${student.id}`;
-        const programme = [student.studentType, student.academicStanding, semesterLabel(student.currentSemester)].filter(Boolean).join(' · ');
+        const programme = [student.studentType, semesterLabel(student.currentSemester)].filter(Boolean).join(' · ');
         const isAdvisingStudent = student.studentType === 'Advising Student' || student.role === 'advising_student';
 
         return (
@@ -41,6 +42,7 @@ export default function StudentRegister({ students, onOpen, openingStudentId }) 
                 <span>
                   <span className="student-record-label">Programme</span>
                   <MajorBadge major={student.major} fallback="Undeclared" />
+                  {student.academicStanding && <StandingBadge standing={student.academicStanding} />}
                   {programme && <span className="student-directory-subtext">{programme}</span>}
                 </span>
                 <span>
@@ -50,7 +52,7 @@ export default function StudentRegister({ students, onOpen, openingStudentId }) 
                 </span>
                 <span>
                   <span className="student-record-label">Workflow</span>
-                  <span className={`staff-status staff-status-${statusTone(student.workflowStatus)}`}>{displayWorkflowStatus(student.workflowStatus)}</span>
+                  <StatusBadge status={student.workflowStatus} />
                   <span className="student-directory-subtext">Blocking step: {displayBlockingStep(student.blockingStep, student.workflowStatus)}</span>
                   <span className="student-directory-subtext">Updated {formatLastUpdated(student.lastUpdated)}</span>
                 </span>

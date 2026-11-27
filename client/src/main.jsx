@@ -5,6 +5,7 @@ import { installApiErrorMessages } from './utils/apiErrors.js';
 import './style.css';
 import './theme.css';
 import './components/controls.css';
+import './components/badges.css';
 import './workspace.css';
 import './records.css';
 import './motion.css';

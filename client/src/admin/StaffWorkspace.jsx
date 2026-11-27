@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import Button from '../components/Button.jsx';
+import WorkspaceTabs from '../components/WorkspaceTabs.jsx';
 import { transitionNavigation } from '../hooks/useNavigationState.js';
 import StudentsPage from './StudentsPage.jsx';
 import TermsPage from './TermsPage.jsx';
@@ -46,8 +47,8 @@ const WORKSPACES = {
         section('removals', 'Removals', MandatoryCourseRemovalRequestsPage),
         section('exit-exams', 'Exit exams', ExitExamRequestsPage),
         section('graduation-plans', 'Graduation plans', GraduationPlansPage),
-        section('extra-hours', 'Extra hours', ExtraHoursApprovalsPage,
-          { label: 'New extra-hours request', path: 'request-extra-hours' }),
+        // Coordinators approve or reject (requirement 87); only Advisors submit requests (83).
+        section('extra-hours', 'Extra hours', ExtraHoursApprovalsPage),
       ],
     },
     // Separate pages: advisors serve advising students; standard schedules serve normal students.
@@ -108,7 +109,6 @@ export default function StaffWorkspace({ role, view, onNavigate, onSessionExpire
   const { tabs } = workspace;
   const valid = (id) => tabs.some((tab) => tab.id === id);
   const [tabId, setTabId] = useState(() => [tabFromHash(view), rememberedTab(view)].find(valid) ?? tabs[0].id);
-  const tabRefs = useRef(new Map());
   const active = tabs.find((tab) => tab.id === tabId) ?? tabs[0];
   const hasTabs = tabs.length > 1;
 
@@ -125,7 +125,7 @@ export default function StaffWorkspace({ role, view, onNavigate, onSessionExpire
     return () => window.removeEventListener('hashchange', fromHistory);
   });
   useEffect(() => {
-    tabRefs.current.get(active.id)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    document.getElementById(`workspace-tab-${active.id}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [active.id]);
 
   function open(id) {
@@ -133,17 +133,6 @@ export default function StaffWorkspace({ role, view, onNavigate, onSessionExpire
     try { window.sessionStorage.setItem(storageKey(view), id); } catch { /* remembering is optional */ }
     window.history.pushState(null, '', `#/${view}/${id}`);
     transitionNavigation(() => setTabId(id));
-  }
-
-  function onTabKey(event) {
-    const index = tabs.findIndex((tab) => tab.id === active.id);
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-    const target = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs.at(-1)
-      : step ? tabs[(index + step + tabs.length) % tabs.length] : null;
-    if (!target) return;
-    event.preventDefault();
-    open(target.id);
-    tabRefs.current.get(target.id)?.focus();
   }
 
   const { Component, action } = active;
@@ -154,17 +143,7 @@ export default function StaffWorkspace({ role, view, onNavigate, onSessionExpire
         <h1 id="staff-workspace-title" className={hasTabs ? undefined : 'visually-hidden'}>{workspace.title}</h1>
       </div>
       {hasTabs && (
-        <div className="workspace-tabs no-print" role="tablist" aria-label={workspace.title} onKeyDown={onTabKey}>
-          {tabs.map((tab) => (
-            <button key={tab.id} type="button" role="tab" className="workspace-tab"
-              id={`workspace-tab-${tab.id}`} aria-controls="workspace-tab-panel"
-              aria-selected={tab.id === active.id} tabIndex={tab.id === active.id ? 0 : -1}
-              ref={(element) => { if (element) tabRefs.current.set(tab.id, element); }}
-              onClick={() => open(tab.id)}>
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <WorkspaceTabs tabs={tabs} activeId={active.id} onChange={open} label={workspace.title} idPrefix="workspace" />
       )}
       <div className="admin-section" key={active.id} id="workspace-tab-panel"
         role={hasTabs ? 'tabpanel' : undefined} aria-labelledby={hasTabs ? `workspace-tab-${active.id}` : undefined}>

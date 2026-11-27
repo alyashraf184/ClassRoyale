@@ -9,6 +9,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { cairoToday, isAdvisingOpen } from '../services/advisingDeadlineService.js';
 import { hasSubmittedPreferences, preferenceItemSummary, rankedItems } from '../services/schedulingPreferenceSerializer.js';
 import { sendError } from '../utils/userFacingError.js';
+import { findSchedulingTerm } from '../services/enrolledTerm.js';
 
 // Requirement 58: Advisors and Coordinators READ an advising student's preferences while
 // preparing a schedule. Mounted at /api/scheduling-preferences/students. There are no
@@ -28,7 +29,7 @@ router.use(async (request, response, next) => {
 async function findAdvisingStudent(id) {
   if (!mongoose.isValidObjectId(id)) return null;
   return User.findOne({ _id: id, role: 'advising_student' })
-    .select('fullName studentProfile.studentId studentProfile.major').lean();
+    .select('fullName studentProfile.studentId studentProfile.major studentProfile.processedSchedule.term studentProfile.processedSchedule.processedAt').lean();
 }
 
 router.get('/:id/terms', async (request, response) => {
@@ -40,7 +41,14 @@ router.get('/:id/terms', async (request, response) => {
   // Terms with submitted preferences, plus current and upcoming terms so "none submitted" is visible.
   const terms = await Term.find({ $or: [{ _id: { $in: saved.map((preference) => preference.term) } }, { termEnd: { $gte: cairoToday(now()) } }] })
     .select('name advisingDeadline termStart').sort({ termStart: -1, _id: 1 }).lean();
+  const processed = student.studentProfile?.processedSchedule;
+  const processedTerm = processed?.processedAt && processed.term ? String(processed.term) : null;
+  const schedulingTerm = await findSchedulingTerm(now());
   return response.json({ terms: terms.map((term) => ({
+    // Drafts are created only for the term being scheduled now, never for later ones.
+    schedulingTerm: String(term._id) === String(schedulingTerm?._id),
+    // A processed term is changed through Reopen, so no new draft can be created for it.
+    processed: String(term._id) === processedTerm,
     id: term._id,
     name: term.name,
     advisingDeadline: term.advisingDeadline,

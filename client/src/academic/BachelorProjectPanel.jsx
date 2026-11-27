@@ -76,7 +76,12 @@ export default function BachelorProjectPanel({ studentId, revision, onSessionExp
           ? `Eligibility cannot be determined: ${data.eligibility.reason}`
           : `${eligible ? 'Eligible' : 'Not eligible'}: ${data.eligibility.reason}`}</p>
         <p>With the project, the draft may include up to {data.courseLimits.maximumCourses} other courses, including at most {data.courseLimits.maximumCoreCourses} core courses and {data.courseLimits.maximumHumanitiesCourses} humanities courses. Each companion course needs approved extra hours and wallet payment or an installment arrangement.</p>
-        {data.courseLimits.issues.map((issue) => <p className="schedule-assignment-error" role="alert" key={issue}>{issue}</p>)}
+        {data.courseLimits.issues.length > 0 && (
+          <div className="schedule-assignment-error draft-issue-list" role="alert">
+            <p>Resolve these before adding the project:</p>
+            <ul>{data.courseLimits.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
+          </div>
+        )}
         <form onSubmit={save}>
           <label>
             Project season

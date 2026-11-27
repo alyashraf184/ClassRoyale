@@ -188,13 +188,14 @@ test('requirement 55: transcripts per attended academic year', async (t) => {
       const result = (await transcript(own, '2025-2026')).body.transcript;
       const [winter, spring, summer] = result.seasons.map((season) => season.totals);
       // MATH 103 is examined three times but attempted and earned once: 4 + 2 hours.
-      // GPA counts every result: (5.0×4 + 4.3×4 + 3.0×4 + 1.0×2) / 14 = 3.657…
-      assert.deepEqual(winter, { attemptedHours: 6, earnedHours: 6, gpa: 3.66 });
+      // A makeup replaces the exam it makes up for: the second makeup 3.0×4 and PHYS 1.0×2 / 6 = 2.333…
+      assert.deepEqual(winter, { attemptedHours: 6, earnedHours: 6, gpa: 2.33 });
       assert.deepEqual(spring, { attemptedHours: 6, earnedHours: 6, gpa: 2 });
       assert.deepEqual(summer, { attemptedHours: 2, earnedHours: 2, gpa: 0.7 });
       // PHYS 101 is attempted in two terms (2 + 2) but earned once: 4 + 2 + 6 hours.
-      // (51.2 + 2.0×6 + 0.7×2) / 22 = 2.936…
-      assert.deepEqual(result.totals, { attemptedHours: 14, earnedHours: 12, gpa: 2.94 });
+      // Latest result per course in the year: MATH 3.0×4, PHYS (Summer retake) 0.7×2, CSEN 202 2.0×6.
+      // 25.4 / 12 = 2.116…
+      assert.deepEqual(result.totals, { attemptedHours: 14, earnedHours: 12, gpa: 2.12 });
       const failedOnly = await AcademicRecord.create(record(empty, maths, 'completed', { termName: 'Winter 2030', grade: 4.7 }));
       assert.deepEqual((await transcript(empty, '2030-2031')).body.transcript.totals, { attemptedHours: 4, earnedHours: 0, gpa: 4.7 });
       await AcademicRecord.deleteOne({ _id: failedOnly._id });
@@ -243,13 +244,15 @@ test('requirement 55: transcripts per attended academic year', async (t) => {
       assert.equal(await AcademicRecord.countDocuments(), recordsBefore);
     });
 
-    await t.test('requirement 54 history keeps its shape and counts makeups as attempts', async () => {
+    await t.test('requirement 54 history keeps its shape and uses the latest result of each course', async () => {
       const history = (await get('/me', ownCookie)).body.academicHistory;
       assert.deepEqual(Object.keys(history).sort(), ['completed', 'current', 'programMajor', 'remaining', 'student', 'summary']);
-      assert.deepEqual(Object.keys(history.completed[0]).sort(), ['courseCode', 'courseName', 'creditHours', 'grade', 'passed', 'termName']);
+      assert.deepEqual(Object.keys(history.completed[0]).sort(), ['courseCode', 'courseName', 'creditHours', 'examPeriod', 'grade', 'passed', 'termName', 'transferCredit']);
       assert.equal(history.completed.length, 8);
-      // Every completed attempt: 64.6 (2025-2026) + 2.0×6 + 1.3×6 over 22 + 12 hours = 2.482…
-      assert.deepEqual(history.summary, { gpa: 2.48, completedHours: 18 });
+      // Every attempt is still listed, but the GPA uses each course's latest result: MATH second
+      // makeup 3.0×4, PHYS Summer 2026 0.7×2, CSEN 202 2.0×6 and CSEN 102 Spring 2025 2.0×6 (the
+      // undated record sorts first). 37.4 / 18 = 2.077…
+      assert.deepEqual(history.summary, { gpa: 2.08, completedHours: 18 });
     });
 
     await t.test('exam periods are validated and default to regular', async () => {

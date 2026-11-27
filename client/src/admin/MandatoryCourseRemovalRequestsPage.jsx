@@ -1,7 +1,8 @@
-import Dropdown from '../components/Dropdown.jsx';
+import { DirectoryChoiceFilter } from '../components/StudentDirectoryFilters.jsx';
 import Button from '../components/Button.jsx';
 import useNavigationState from '../hooks/useNavigationState.js';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Filter, X } from 'lucide-react';
 import LoadingState from '../components/LoadingState.jsx';
 
 function formatDate(value) {
@@ -16,6 +17,7 @@ function reasonLabel(reasonType) {
     second_makeup: 'Second makeup exam',
     completed_hours: 'More than 157 completed hours',
     restricted_course_pair: 'Restricted course pair',
+    other: 'Other',
   })[reasonType] || reasonType;
 }
 
@@ -30,7 +32,8 @@ function statusClass(status) {
   return 'staff-status';
 }
 
-const EMPTY_FILTERS = { advisorId: '', status: '', from: '', to: '' };
+const EMPTY_DATES = { from: '', to: '' };
+const EMPTY_FILTERS = { advisorId: [], status: [], ...EMPTY_DATES };
 const REQUEST_STATUSES = ['pending', 'approved', 'rejected', 'withdrawn'];
 
 export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired }) {
@@ -41,7 +44,9 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
   const [refresh, setRefresh] = useState(0);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
-  const [filterInputs, setFilterInputs] = useState(EMPTY_FILTERS);
+  const searchBox = useRef(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [dateInputs, setDateInputs] = useState(EMPTY_DATES);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [selectedRequestId, setSelectedRequestId] = useNavigationState('');
   const [requestDetails, setRequestDetails] = useState(null);
@@ -54,35 +59,50 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
   const [decisionSaving, setDecisionSaving] = useState(false);
 
   useEffect(() => {
-    let active = true;
+    const query = searchInput.trim();
+    if (!query || query === search) return;
+    const timer = setTimeout(() => setSearch(query), 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, search]);
+
+  function changeSearch(value) {
+    setSearchInput(value);
+    if (!value.trim()) setSearch('');
+  }
+
+  useEffect(() => {
+    const controller = new AbortController();
     async function loadRequests() {
       setLoading(true);
       setError('');
       try {
         const params = new URLSearchParams();
         if (search) params.set('search', search);
-        for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+        for (const id of filters.advisorId) params.append('advisorId', id);
+        for (const status of filters.status) params.append('status', status);
+        if (filters.from) params.set('from', filters.from);
+        if (filters.to) params.set('to', filters.to);
         const queryString = params.toString();
         const query = queryString ? `?${queryString}` : '';
-        const response = await fetch(`/api/mandatory-course-removal-requests${query}`, { credentials: 'include' });
+        const response = await fetch(`/api/mandatory-course-removal-requests${query}`, { credentials: 'include', signal: controller.signal });
         const result = await response.json();
         if (response.status === 401) {
           onSessionExpired();
           return;
         }
         if (!response.ok) throw new Error(result.error || 'Unable to load removal requests.');
-        if (active) {
+        if (!controller.signal.aborted) {
           setRequests(result.requests);
           setAdvisors(result.advisors);
         }
       } catch (failure) {
-        if (active) setError(failure.message || 'Unable to load mandatory-course removal requests.');
+        if (!controller.signal.aborted) setError(failure.message || 'Unable to load mandatory-course removal requests.');
       } finally {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
     loadRequests();
-    return () => { active = false; };
+    return () => controller.abort();
   }, [refresh, search, filters, onSessionExpired]);
 
   useEffect(() => {
@@ -151,7 +171,8 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
     }
   }
 
-  const hasActiveFilters = Boolean(search || Object.values(filters).some(Boolean));
+  const activeFilterCount = Object.values(filters).filter((value) => value.length > 0).length;
+  const hasActiveFilters = Boolean(search || activeFilterCount);
 
   if (selectedRequestId) {
     return (
@@ -219,43 +240,43 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
         <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
       </div>
       <p className="workflow-dashboard-intro">Search by student ID, course code, Advisor name or Advisor GUC email. Filter by Advisor, status or inclusive submission-date range. Pending requests have not changed the student's mandatory courses.</p>
-      <form className="mandatory-removal-search" onSubmit={(event) => {
+      <form className="student-directory-filters mandatory-removal-toolbar" role="search" onSubmit={(event) => {
         event.preventDefault();
         setSearch(searchInput.trim());
-        setFilters(filterInputs);
       }}>
-        <label htmlFor="mandatory-removal-search">Search requests
-          <input
-            id="mandatory-removal-search"
-            type="search"
-            maxLength={254}
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-          />
-        </label>
-        <label htmlFor="mandatory-removal-advisor">Advisor
-          <Dropdown id="mandatory-removal-advisor" value={filterInputs.advisorId} onChange={(event) => setFilterInputs((current) => ({ ...current, advisorId: event.target.value }))}>
-            <option value="">All Advisors</option>
-            {advisors.map((advisor) => <option key={advisor.id} value={advisor.id}>{advisor.fullName}</option>)}
-          </Dropdown>
-        </label>
-        <label htmlFor="mandatory-removal-status">Status
-          <Dropdown id="mandatory-removal-status" value={filterInputs.status} onChange={(event) => setFilterInputs((current) => ({ ...current, status: event.target.value }))}>
-            <option value="">All statuses</option>
-            {REQUEST_STATUSES.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}
-          </Dropdown>
-        </label>
+        <div className="mandatory-removal-query">
+          <input ref={searchBox} aria-label="Search removal requests" type="search" maxLength={254}
+            placeholder="Search by student ID, course code, Advisor name or email"
+            value={searchInput} onChange={(event) => changeSearch(event.target.value)} />
+          {searchInput && <button type="button" className="mandatory-removal-query-clear" aria-label="Clear search"
+            onClick={() => { changeSearch(''); searchBox.current?.focus(); }}><X size={16} aria-hidden="true" /></button>}
+        </div>
+        <Button type="button" aria-expanded={filtersOpen} aria-controls="mandatory-removal-filters"
+          onClick={() => setFiltersOpen((open) => !open)}>
+          <Filter size={17} aria-hidden="true" /> Filters{activeFilterCount > 0 && ` (${activeFilterCount})`}
+        </Button>
+      </form>
+      <form id="mandatory-removal-filters" className="student-directory-filter-menu" aria-label="Filter removal requests" hidden={!filtersOpen} onSubmit={(event) => {
+        event.preventDefault();
+        setFilters((current) => ({ ...current, ...dateInputs }));
+      }}>
+        <DirectoryChoiceFilter id="mandatory-removal-advisor" label="Advisor" allLabel="All Advisors"
+          items={advisors.map((advisor) => ({ value: advisor.id, label: advisor.fullName }))} selected={filters.advisorId}
+          onChange={(advisorId) => setFilters((current) => ({ ...current, advisorId }))} />
+        <DirectoryChoiceFilter id="mandatory-removal-status" label="Status" allLabel="All statuses"
+          items={REQUEST_STATUSES.map((status) => ({ value: status, label: statusLabel(status) }))} selected={filters.status}
+          onChange={(status) => setFilters((current) => ({ ...current, status }))} />
         <label htmlFor="mandatory-removal-from">Submitted from (UTC)
-          <input id="mandatory-removal-from" type="date" value={filterInputs.from} onChange={(event) => setFilterInputs((current) => ({ ...current, from: event.target.value }))} />
+          <input id="mandatory-removal-from" type="date" value={dateInputs.from} onChange={(event) => setDateInputs((current) => ({ ...current, from: event.target.value }))} />
         </label>
         <label htmlFor="mandatory-removal-to">Submitted through (UTC)
-          <input id="mandatory-removal-to" type="date" value={filterInputs.to} onChange={(event) => setFilterInputs((current) => ({ ...current, to: event.target.value }))} />
+          <input id="mandatory-removal-to" type="date" value={dateInputs.to} onChange={(event) => setDateInputs((current) => ({ ...current, to: event.target.value }))} />
         </label>
-        <Button variant="primary" type="submit" disabled={loading}>Apply</Button>
+        <Button variant="primary" type="submit" disabled={loading}>Apply dates</Button>
         {hasActiveFilters && <Button variant="quiet" type="button" disabled={loading} onClick={() => {
           setSearchInput('');
           setSearch('');
-          setFilterInputs(EMPTY_FILTERS);
+          setDateInputs(EMPTY_DATES);
           setFilters(EMPTY_FILTERS);
         }}>Clear filters</Button>}
       </form>
@@ -267,25 +288,25 @@ export default function MandatoryCourseRemovalRequestsPage({ onSessionExpired })
       {!loading && !error && !requests.length && <p className="admin-empty">{hasActiveFilters ? 'No requests match your search and filters.' : 'No mandatory-course removal requests have been submitted.'}</p>}
       {!loading && !error && requests.length > 0 && <>
         <p className="mandatory-totals" role="status">{requests.length} {requests.length === 1 ? 'request' : 'requests'} found{search ? ` for “${search}”` : ''}</p>
-        <div className="admin-table-wrap">
-          <table className="admin-table workflow-dashboard-table">
+        <div className="removal-request-results">
+          <table className="admin-table removal-request-table">
             <caption className="visually-hidden">Mandatory-course removal requests, newest first</caption>
             <thead><tr>
-              <th scope="col">Student</th>
-              <th scope="col">Course</th>
               <th scope="col">Requested by</th>
+              <th scope="col">Course</th>
+              <th scope="col">Student</th>
               <th scope="col">Reason category</th>
               <th scope="col">Submitted</th>
               <th scope="col">Status</th>
               <th scope="col">Details</th>
             </tr></thead>
             <tbody>{requests.map((request) => <tr key={request.id}>
-              <th scope="row">{request.studentName}<span className="student-directory-subtext">{request.studentId || 'Student ID not provided'}</span></th>
-              <td>{request.courseCode}<span className="student-directory-subtext">{request.courseName}</span></td>
-              <td>{request.requestedBy.fullName}</td>
-              <td>{reasonLabel(request.reasonType)}</td>
-              <td>{formatDate(request.submittedAt)}</td>
-              <td><span className={statusClass(request.status)}>{statusLabel(request.status)}</span></td>
+              <th scope="row"><span className="removal-field-label" aria-hidden="true">Requested by</span>{request.requestedBy.fullName}</th>
+              <td><span className="removal-field-label" aria-hidden="true">Course</span>{request.courseCode}<span className="student-directory-subtext">{request.courseName}</span></td>
+              <td><span className="removal-field-label" aria-hidden="true">Student</span>{request.studentName}<span className="student-directory-subtext">{request.studentId || 'Student ID not provided'}</span></td>
+              <td><span className="removal-field-label" aria-hidden="true">Reason category</span>{reasonLabel(request.reasonType)}</td>
+              <td><span className="removal-field-label" aria-hidden="true">Submitted</span>{formatDate(request.submittedAt)}</td>
+              <td><span className="removal-field-label" aria-hidden="true">Status</span><span className={statusClass(request.status)}>{statusLabel(request.status)}</span></td>
               <td><Button variant="quiet" type="button" aria-label={`Open ${request.courseCode} request for ${request.studentName}`} onClick={() => {
                 setRequestDetails(null);
                 setDetailsLoading(true);

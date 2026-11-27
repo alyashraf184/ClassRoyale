@@ -6,6 +6,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { getWorkflowStateMap } from '../services/workflowStatus.js';
 import { blockingStepsForRole, STUDENT_WORKFLOW_STATUSES } from '../utils/workflowStatus.js';
 import { STUDENT_MAJORS } from '../utils/majors.js';
+import { readStudentDirectoryFilters } from '../utils/studentDirectoryFilters.js';
 import { notifyAdvisor } from '../services/advisorNotificationService.js';
 import { ADVISING_REASONS } from '../models/advisingReasons.js';
 import { buildAdvisingStudentOverview } from '../services/advisingStudentOverview.js';
@@ -25,17 +26,11 @@ router.get(
   requireRole('coordinator', 'administrator'),
   async (request, response) => {
     try {
-      const {
-        search,
-        studentType,
-        advisor,
-        major,
-        semester,
-        academicStanding,
-        workflowStatus,
-        blockingStep,
-        accountStatus,
-      } = request.query;
+      const { search } = request.query;
+      const { filters, error } = readStudentDirectoryFilters(request.query, [
+        'studentType', 'advisor', 'major', 'semester', 'academicStanding', 'workflowStatus', 'blockingStep', 'accountStatus',
+      ]);
+      if (error) return response.status(400).json({ error });
 
       const query = {
         role: { $in: STUDENT_ROLES },
@@ -54,47 +49,29 @@ router.get(
         ];
       }
 
-      if (typeof studentType === 'string' && studentType.trim()) {
-        query['studentProfile.studentType'] = studentType.trim();
+      for (const [key, field] of [
+        ['studentType', 'studentType'], ['major', 'major'], ['semester', 'currentSemester'], ['academicStanding', 'academicStanding'],
+      ]) {
+        if (filters[key].length) query[`studentProfile.${field}`] = { $in: filters[key] };
       }
 
-      if (typeof major === 'string' && major.trim()) {
-        query['studentProfile.major'] = major.trim();
-      }
-
-      if (typeof semester === 'string' && semester.trim()) {
-        query['studentProfile.currentSemester'] = semester.trim();
-      }
-
-      if (
-        typeof academicStanding === 'string' &&
-        academicStanding.trim()
-      ) {
-        query['studentProfile.academicStanding'] =
-          academicStanding.trim();
-      }
-
-      const requestedWorkflowStatus = typeof workflowStatus === 'string'
-        ? workflowStatus.trim()
-        : '';
-      if (requestedWorkflowStatus && !STUDENT_WORKFLOW_STATUSES.includes(requestedWorkflowStatus)) {
+      if (filters.workflowStatus.some((status) => !STUDENT_WORKFLOW_STATUSES.includes(status))) {
         return response.status(400).json({ error: 'Select a valid workflow status.' });
       }
 
-      if (typeof advisor === 'string' && advisor.trim()) {
-        if (!mongoose.isValidObjectId(advisor.trim())) {
+      if (filters.advisor.length) {
+        if (filters.advisor.some((id) => !mongoose.isValidObjectId(id))) {
           return response.status(400).json({ error: 'Select a valid advisor.' });
         }
         query.role = 'advising_student';
-        query['studentProfile.assignedAdvisor'] = new mongoose.Types.ObjectId(advisor.trim());
+        query['studentProfile.assignedAdvisor'] = { $in: filters.advisor };
       }
 
-      if (accountStatus === 'active') {
-        query.isActive = true;
+      if (filters.accountStatus.some((status) => !['active', 'inactive'].includes(status))) {
+        return response.status(400).json({ error: 'Select a valid account status.' });
       }
-
-      if (accountStatus === 'inactive') {
-        query.isActive = false;
+      if (filters.accountStatus.length) {
+        query.isActive = { $in: filters.accountStatus.map((status) => status === 'active') };
       }
 
       const students = await User.find(query)
@@ -136,10 +113,9 @@ router.get(
         };
       });
 
-      const requestedBlockingStep = typeof blockingStep === 'string' ? blockingStep.trim() : '';
       const filteredStudents = result.filter((student) => (
-        (!requestedWorkflowStatus || student.workflowStatus === requestedWorkflowStatus)
-        && (!requestedBlockingStep || student.blockingStep === requestedBlockingStep)
+        (!filters.workflowStatus.length || filters.workflowStatus.includes(student.workflowStatus))
+        && (!filters.blockingStep.length || filters.blockingStep.includes(student.blockingStep))
       ));
 
       return response.json({

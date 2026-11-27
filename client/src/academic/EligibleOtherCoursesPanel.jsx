@@ -284,7 +284,7 @@ export default function EligibleOtherCoursesPanel({
       className="advising-students-page academic-history-page"
       aria-labelledby="eligible-other-courses-title"
     >
-      {removalTarget && <ConfirmDialog tone="caution" eyebrow="Remove from draft"
+      {removalTarget && <ConfirmDialog tone="caution" subdued eyebrow="Remove from draft"
         title={`Remove ${removalTarget} from this draft?`}
         details={[['Course', removalTarget], ['Draft', draft.schedule.term.name]]}
         effects={[

@@ -60,6 +60,13 @@
 .confirm-dialog-effects .is-kept svg { color: var(--positive); }
 .confirm-dialog-effects .is-note svg { color: var(--muted); }
 
+.confirm-dialog[data-subdued] { --tone: var(--muted); --tone-tint: var(--surface-soft); box-shadow: var(--shadow-menu); }
+.confirm-dialog[data-subdued] .confirm-dialog-header { border-top: 0; border-bottom-color: var(--line); }
+.confirm-dialog[data-subdued] .confirm-dialog-icon { box-shadow: inset 0 0 0 1px var(--line); }
+.confirm-dialog[data-subdued] .confirm-dialog-eyebrow { font-weight: 500; }
+.confirm-dialog[data-subdued] h2 { font-size: 1.1rem; font-weight: 600; }
+.confirm-dialog[data-subdued] .confirm-dialog-effects svg { color: var(--muted); }
+
 .confirm-dialog-note { display: grid; gap: 7px; font-size: .875rem; font-weight: 600; }
 .confirm-dialog-note textarea { width: 100%; }
 

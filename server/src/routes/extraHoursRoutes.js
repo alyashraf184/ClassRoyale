@@ -3,50 +3,31 @@ import { postWalletTransaction, WalletError } from '../services/walletService.js
 import { notifyWalletTransaction } from '../services/studentNotificationService.js';
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { createExtraHoursRequest } from '../services/extraHoursService.js';
-import ScheduleDraft from '../models/ScheduleDraft.js';
-import CourseOffering from '../models/CourseOffering.js';
+import { createExtraHoursRequest, getExtraHoursOptions } from '../services/extraHoursService.js';
 import User from '../models/User.js';
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
 import { sendError } from '../utils/userFacingError.js';
-import Term from '../models/Term.js';
+import { readStudentDirectoryFilters } from '../utils/studentDirectoryFilters.js';
 
 const router = Router();
 const staffAccess = [requireAuth, requireRole('advisor', 'coordinator')];
 
 // Req 84: Advisor loads student options
 router.get('/staff/options', requireAuth, requireRole('advisor'), async (_req, res) => {
-  const students = await User.find({ role: 'advising_student' })
+  // Inactive students can never receive extra hours, so they are not offered.
+  const students = await User.find({ role: 'advising_student', isActive: true })
     .select('fullName studentProfile.studentId').sort({ fullName: 1 }).lean();
   return res.json({ students: students.map((s) => ({ id: s._id, fullName: s.fullName, studentId: s.studentProfile?.studentId })) });
 });
 
-// Req 84: Advisor loads draft courses
+// Req 83/84: the courses an Advisor can request extra hours for, or the rule that stops it.
 router.get('/staff/options/:student', requireAuth, requireRole('advisor'), async (req, res) => {
-  if (!mongoose.Types.ObjectId.isValid(req.params.student)) return res.status(400).json({ error: 'Invalid student ID.' });
-  
-  const draft = await ScheduleDraft.findOne({ student: req.params.student, finalizedAt: null })
-    .sort({ updatedAt: -1, _id: -1 }).populate('term', 'name').lean();
-
-  let termId;
-  let termName;
-  let coursesList = [];
-
-  if (!draft?.term) {
-    const fallbackTerm = await Term.findOne({ name: 'Winter 2026' }).lean();
-    termId = fallbackTerm?._id || new mongoose.Types.ObjectId();
-    termName = fallbackTerm?.name || 'Winter 2026';
-    coursesList = []; // Empty list for students with no draft
-  } else {
-    termId = draft.term._id;
-    termName = draft.term.name;
-    const offerings = await CourseOffering.find({ term: termId, isPublished: true }).select('course')
-      .populate('course', 'code name creditHours').lean();
-    const courses = new Map(offerings.filter((o) => o.course).map((o) => [String(o.course._id), o.course]));
-    coursesList = [...courses.values()].sort((a, b) => a.code.localeCompare(b.code));
+  try {
+    return res.json(await getExtraHoursOptions(req.params.student));
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    return sendError(res, error, 'loading extra-hours options', 500);
   }
-  
-  return res.json({ term: { _id: termId, name: termName }, courses: coursesList });
 });
 
 // Req 96 & 97: Advisor views their requests
@@ -76,44 +57,76 @@ router.post('/', requireAuth, requireRole('advisor'), async (req, res) => {
     if (error.code === 11000) {
       return res.status(409).json({ error: 'This student already has a pending extra-hours request for this term.' });
     }
-    if (error.name === 'CastError') {
-      return res.status(400).json({ error: 'Invalid ID format provided.' });
-    }
-    if (
-      error.message.includes('Probation students') ||
-      error.message.includes('not found or is inactive') ||
-      error.message.includes('No open draft schedule') ||
-      error.message.includes('Cannot exceed') ||
-      error.message.includes('Select each course once')
-    ) {
-      return res.status(400).json({ error: error.message });
-    }
+    if (error.status) return res.status(error.status).json({ error: error.message });
     return sendError(res, error, 'creating the extra-hours request', 500);
   }
 });
 
 // Req 85, 86, 87: Coordinator views, searches, and filters requests
+// Requirement 86's filters, each derived from the request status. Values inside one filter are
+// alternatives (OR); different filters must all match (AND), as on the site's other lists.
+export const EXTRA_HOURS_DECISIONS = {
+  Pending: ['Pending'],
+  Approved: ['Approved', 'Awaiting Payment Choice', 'Paid', 'Deferred', 'Cancelled', 'Refunded'],
+  Rejected: ['Rejected'],
+  Withdrawn: ['Withdrawn'],
+};
+export const EXTRA_HOURS_SETTLEMENT_OPTIONS = ['Wallet', 'Gateway', 'Installment', 'None'];
+export const EXTRA_HOURS_SETTLEMENT_STATUSES = {
+  'Awaiting Payment Choice': ['Approved', 'Awaiting Payment Choice'],
+  Paid: ['Paid'],
+  Deferred: ['Deferred'],
+  Cancelled: ['Cancelled'],
+  Refunded: ['Refunded'],
+};
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 router.get('/', requireAuth, requireRole('coordinator'), async (req, res) => {
   try {
-    const { search, status } = req.query;
-    let query = {};
-    if (status && status !== 'All') query.status = status;
+    const { search = '' } = req.query;
+    if (typeof search !== 'string') return res.status(400).json({ error: 'Search must be a single text value.' });
+    if (search.length > 254) return res.status(400).json({ error: 'Search must be 254 characters or fewer.' });
+    const { filters, error } = readStudentDirectoryFilters(req.query, ['advisorId', 'decision', 'settlementOption', 'settlementStatus']);
+    if (error) return res.status(400).json({ error });
+    if (filters.advisorId.some((value) => !mongoose.isValidObjectId(value))) return res.status(400).json({ error: 'Select a valid Advisor.' });
+    if (filters.decision.some((value) => !EXTRA_HOURS_DECISIONS[value])) return res.status(400).json({ error: 'Select a valid Coordinator decision.' });
+    if (filters.settlementOption.some((value) => !EXTRA_HOURS_SETTLEMENT_OPTIONS.includes(value))) return res.status(400).json({ error: 'Select a valid settlement option.' });
+    if (filters.settlementStatus.some((value) => !EXTRA_HOURS_SETTLEMENT_STATUSES[value])) return res.status(400).json({ error: 'Select a valid settlement status.' });
 
-    let requests = await ExtraHoursRequest.find(query)
-      .populate('student', 'fullName email studentProfile.studentId')
-      .populate('advisor', 'fullName email')
-      .populate('courses.course', 'code name')
-      .sort({ createdAt: -1 })
-      .lean();
-
-    if (search) {
-      const s = search.toLowerCase();
-      requests = requests.filter(r => 
-        r.student?.studentProfile?.studentId?.toLowerCase().includes(s) ||
-        r.student?.fullName?.toLowerCase().includes(s)
-      );
+    const conditions = [];
+    const query = search.trim();
+    if (query) {
+      // Requirement 85: search by student ID (and, as elsewhere on the site, by name).
+      const pattern = new RegExp(escapeRegExp(query), 'i');
+      const students = await User.find({ role: 'advising_student', $or: [{ 'studentProfile.studentId': pattern }, { fullName: pattern }] })
+        .select('_id').lean();
+      conditions.push({ student: { $in: students.map((student) => student._id) } });
     }
-    return res.json({ requests });
+    if (filters.advisorId.length) conditions.push({ advisor: { $in: filters.advisorId } });
+    if (filters.decision.length) conditions.push({ status: { $in: filters.decision.flatMap((value) => EXTRA_HOURS_DECISIONS[value]) } });
+    if (filters.settlementStatus.length) conditions.push({ status: { $in: filters.settlementStatus.flatMap((value) => EXTRA_HOURS_SETTLEMENT_STATUSES[value]) } });
+    if (filters.settlementOption.length) {
+      const options = filters.settlementOption.filter((value) => value !== 'None');
+      conditions.push({ $or: [
+        ...(options.length ? [{ settlementOption: { $in: options } }] : []),
+        ...(filters.settlementOption.includes('None') ? [{ settlementOption: null }] : []),
+      ] });
+    }
+    const filter = conditions.length > 1 ? { $and: conditions } : conditions[0] ?? {};
+
+    const [requests, advisorIds] = await Promise.all([
+      ExtraHoursRequest.find(filter)
+        .populate('student', 'fullName email studentProfile.studentId')
+        .populate('advisor', 'fullName email')
+        .populate('courses.course', 'code name')
+        .sort({ createdAt: -1, _id: -1 })
+        .lean(),
+      ExtraHoursRequest.distinct('advisor'),
+    ]);
+    // Only Advisors who have submitted a request are offered in the Advisor filter.
+    const advisors = (await User.find({ _id: { $in: advisorIds } }).select('fullName').sort({ fullName: 1, _id: 1 }).lean())
+      .map((advisor) => ({ id: String(advisor._id), fullName: advisor.fullName }));
+    return res.json({ requests, advisors });
   } catch (error) {
     return sendError(res, error, 'loading requests', 500);
   }

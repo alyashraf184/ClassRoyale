@@ -29,6 +29,7 @@ import MandatoryCourseRemovalRequest from '../models/MandatoryCourseRemovalReque
 import MandatoryCourseRemoval from '../models/MandatoryCourseRemoval.js';
 import AdvisingRequest from '../models/AdvisingRequest.js';
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
+import { FINAL_YEAR_FROM_SEMESTER, MAX_EXTRA_HOURS, MAX_TOTAL_HOURS } from '../services/extraHoursService.js';
 import Notification from '../models/Notification.js';
 import WalletTransaction from '../models/WalletTransaction.js';
 import { validateTermInput } from '../validation/termValidation.js';
@@ -46,7 +47,8 @@ import { P6_COLLECTIONS } from '../services/financialRecordSources.js';
 import { CURRICULUM, JUNK_COURSE_CODES, planSemester } from './testData/curriculum.js';
 import { TERMS, SCHEDULING_TERM, DISCARDED_TERM_IDS, REPOINTED_TERM_IDS, termByName } from './testData/terms.js';
 import { STAFF, NORMAL_STUDENTS, ADVISING_STUDENTS, ALL_PEOPLE, personByKey, studentIdFor } from './testData/people.js';
-import { generateHistory, currentRecords, isPassed } from './testData/history.js';
+import { generateHistory, currentRecords, isPassed, HISTORY } from './testData/history.js';
+import { combineReasons, deriveAcademicStatus } from '../services/advisingReasonsService.js';
 import { SCENARIOS, expectedStatus, REPEAT_RATE_MINOR, NEW_RATE_MINOR } from './testData/scenarios.js';
 import {
   buildOfferings, cohortSelections, distribute, fitCourses, scheduleCourse, groupOf, clashes, offeringGroupFor, COHORT_GROUPS,
@@ -233,12 +235,16 @@ async function seedUsers(passwordHash, histories, now) {
       })) : [];
       data.advisorAssignmentVersion = data.advisorAssignmentHistory.length;
       data.studentProfile = {
-        studentId: studentIdFor(person, studentIndex += 1),
+        studentId: studentIdFor(person, studentIndex += 1, HISTORY[person.scenario]?.transferCredits ?? 0),
         studentType: person.role === 'normal_student' ? 'Normal Student' : 'Advising Student',
         major: person.major,
         currentSemester: `Semester ${person.semester}`,
         academicStanding: latestStanding(history),
-        ...(person.role === 'advising_student' ? { advisingReasons: scenario.reasons, assignedAdvisor: advisor?._id } : {}),
+        // Recorded reasons (transfer, undeclared major) come from the scenario; the rest are
+        // recalculated from the generated history exactly as the application does.
+        ...(person.role === 'advising_student' ? {
+          advisingReasons: combineReasons(scenario.reasons, deriveAcademicStatus(history.records).reasons), assignedAdvisor: advisor?._id,
+        } : {}),
         standardScheduleGroup: null,
         // The enrolled term lets advising students submit preferences and slot changes.
         processedSchedule: { processedAt: null, templateId: null, term: person.role === 'advising_student' ? term._id : null, groupNumber: null, courses: [] },
@@ -406,6 +412,8 @@ async function seedNormalStudents(state) {
     for (const record of currentRecords(entry, processed.courses)) await putDocument(AcademicRecord, record, { now });
     state.expected.set(entry.key, 'Schedule Assigned');
   }
+  // Normal students without a study group have no schedule yet.
+  for (const entry of NORMAL_STUDENTS) if (!state.expected.has(entry.key)) state.expected.set(entry.key, 'Not Assigned');
   log(`Normal students: ${state.processed.size} processed schedules built from their templates.`);
 }
 
@@ -471,7 +479,12 @@ async function seedAdvisingStudents(state) {
     const composed = composeDraft(entry, state, scenario);
     // Approved and settled extra hours activate the extra course (requirements 91, 92).
     const extra = scenario.extraHours;
-    const extraCourse = extra && !extra.code ? composed.leftover[0] : null;
+    // Requirement 83 as enforced by extraHoursService: never above 34 hours in total, and at most
+    // 3 extra hours (the course's full hours) outside semesters 9 and 10.
+    const draftHours = composed.courses.reduce((sum, course) => sum + course.creditHours, 0);
+    const allowedExtra = (request) => draftHours + request.courseDoc.creditHours <= MAX_TOTAL_HOURS
+      && (entry.semester >= FINAL_YEAR_FROM_SEMESTER || request.courseDoc.creditHours <= MAX_EXTRA_HOURS);
+    const extraCourse = extra && !extra.code ? composed.leftover.find(allowedExtra) ?? null : null;
     if (extraCourse && ['Paid', 'Deferred'].includes(extra.status)) {
       const fitted = fitCourses([...composed.courses.map((course) => ({ offering: state.offerings.byCode.get(course.courseCode), courseDoc: state.courses.get(course.courseCode) })), extraCourse], { preferred: [cohortPreference(entry)] });
       if (!fitted.skipped.length) composed.courses = fitted.courses;
@@ -829,14 +842,12 @@ async function seedNotifications(state) {
     ['mohamedSaleh', 'Slot-change request approved', 'Your tutorial change request was approved.', false],
     ['mohamedSaleh', 'Graduation plan accepted', 'Your graduation plan was accepted by the coordinator.', false],
     ['mohamedSaleh', 'Exit-exam request approved', 'The exit exam for CSEN 702 was approved.', false],
-    ['nourMohamed', 'Extra-hours request approved', 'Your extra-hours request was approved. Choose how to pay it.', false],
     ['salmaEmad', 'Extra hours deferred', 'The extra-hours charge was added to your next installment.', true],
     ['karim', 'Student assigned', 'Ahmed Zaki was assigned to you as an advising student.', true],
     ['karim', 'Slot-change request submitted', 'Mariam Tarek submitted a slot-change request for a lab group.', false],
     ['nadia', 'Graduation plan submitted', 'Rana Magdy\'s graduation plan was submitted for your decision.', false],
     ['nadia', 'Exit-exam request awaiting decision', 'An exit-exam request for Tarek Sobhy (CSEN 704) needs your decision.', false],
     ['nadia', 'Mandatory-course removal request', 'Mostafa Kamal has a pending removal request for MATH 301.', false],
-    ['nadia', 'Extra-hours request awaiting decision', 'Youssef Adel has an extra-hours request awaiting your decision.', false],
     ['mona', 'Spring 2027 term created', 'Spring 2027 has no offerings yet. Duplicate them from a previous term.', true],
   ];
   for (const [index, [key, title, message, read]] of notes.entries()) {

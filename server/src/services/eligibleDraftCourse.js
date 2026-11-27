@@ -12,7 +12,8 @@ export function planEligibleAddition(draft, revision, course, offering, allowanc
   }
   const addition = { course: course._id, courseCode: course.code, courseName: course.name, creditHours: course.creditHours,
     requiredSlotTypes: SLOT_TYPES.filter(([, , count]) => offering[count] > 0).map(([type]) => type) };
-  const next = [...draft.courses.map((row) => row.toObject()), addition];
+  // Rows may be Mongoose subdocuments or plain objects (when several courses are added in one go).
+  const next = [...draft.courses.map((row) => (typeof row.toObject === 'function' ? row.toObject() : row)), addition];
   if (draftCreditHours(next, allowance, approvals).exceedsAllowance) {
     throw Object.assign(new Error('Adding this course would exceed the credit-hour allowance.'), { status: 400 });
   }

@@ -9,6 +9,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { getWorkflowStateMap } from '../services/workflowStatus.js';
 import { blockingStepsForRole, ADVISING_STUDENT_WORKFLOW_STATUSES } from '../utils/workflowStatus.js';
 import { STUDENT_MAJORS } from '../utils/majors.js';
+import { readStudentDirectoryFilters } from '../utils/studentDirectoryFilters.js';
 import { buildAdvisingStudentOverview } from '../services/advisingStudentOverview.js';
 import { sendError } from '../utils/userFacingError.js';
 
@@ -45,15 +46,10 @@ router.get('/', async (request, response) => {
     return response.status(400).json({ error: 'Enter a search term of at most 200 characters.' });
   }
   const query = { role: 'advising_student' };
-  const filters = {};
-  for (const key of ['advisor', 'major', 'semester', 'academicStanding', 'advisingReason', 'workflowStatus', 'blockingStep', 'accountStatus', 'pendingRequestType']) {
-    const value = request.query[key];
-    const values = value === undefined ? [] : Array.isArray(value) ? value : [value];
-    if (values.length > 100 || values.some((item) => typeof item !== 'string' || item.length > 200)) {
-      return response.status(400).json({ error: `Invalid ${key} filter.` });
-    }
-    filters[key] = [...new Set(values.map((item) => item.trim()).filter(Boolean))];
-  }
+  const { filters, error } = readStudentDirectoryFilters(request.query, [
+    'advisor', 'major', 'semester', 'academicStanding', 'advisingReason', 'workflowStatus', 'blockingStep', 'accountStatus', 'pendingRequestType',
+  ]);
+  if (error) return response.status(400).json({ error });
   // OR within each checkbox filter; AND between separate filter fields.
   if (filters.advisor.length) {
     const advisors = [];

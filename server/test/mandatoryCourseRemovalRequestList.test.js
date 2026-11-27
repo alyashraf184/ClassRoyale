@@ -72,7 +72,9 @@ test('requirements 65–66: Coordinator removal-request list and search', async 
     async function list(auth, search = '', filters = {}) {
       const params = new URLSearchParams();
       if (search) params.set('search', search);
-      for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+      for (const [key, values] of Object.entries(filters)) {
+        for (const value of [values].flat()) params.append(key, value);
+      }
       const queryString = params.toString();
       const query = queryString ? `?${queryString}` : '';
       const response = await fetch(`${base}/api/mandatory-course-removal-requests${query}`, {
@@ -131,6 +133,13 @@ test('requirements 65–66: Coordinator removal-request list and search', async 
       assert.deepEqual(advisorOnly.body.requests.map((request) => request.status), ['pending']);
       const statusOnly = await list(auth, '', { status: 'approved' });
       assert.deepEqual(statusOnly.body.requests.map((request) => request.status), ['approved']);
+      const bothAdvisors = [String(advisor._id), String(secondAdvisor._id)];
+      const bothStatuses = ['pending', 'approved'];
+      const multi = await list(auth, '', { advisorId: bothAdvisors, status: bothStatuses });
+      assert.deepEqual(multi.body.requests.map((request) => request.status), bothStatuses);
+      const narrowed = await list(auth, '', { advisorId: String(secondAdvisor._id), status: bothStatuses });
+      assert.deepEqual(narrowed.body.requests.map((request) => request.status), ['approved']);
+      assert.equal((await list(auth, '', { status: ['approved', 'unknown'] })).status, 400);
       const dateOnly = await list(auth, '', { from: '2026-01-15', to: '2026-01-15' });
       assert.deepEqual(dateOnly.body.requests.map((request) => request.status), ['pending']);
       const combined = await list(auth, 'second', {

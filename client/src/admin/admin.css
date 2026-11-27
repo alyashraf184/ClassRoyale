@@ -26,7 +26,8 @@
 .staff-metrics span { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .staff-metrics strong { color: var(--ink); font: 700 25px/1 var(--font-ui); }
 .staff-metrics .staff-metric-attention { border-color: #e7c98f; background: #fffaf0; }
-.staff-status, .staff-blocker {
+/* .staff-status pills live in components/badges.css. */
+.staff-blocker {
   display: inline-block;
   max-width: 100%;
   padding: 4px 9px;
@@ -41,12 +42,7 @@
   font-weight: 700;
   line-height: 1.2;
 }
-.staff-status-default { background: var(--surface-selected); border-color: var(--line-strong); color: var(--accent); }
-.staff-status-positive { background: var(--surface-selected); border-color: var(--line-strong); color: var(--positive); }
-.staff-status-attention, .staff-blocker { background: #fff3da; border-color: #e7c98f; color: #895b00; }
-.staff-status-info { background: #e9effb; border-color: #c8d5ef; color: #3e5d91; }
-.staff-status-neutral { background: #f0eef7; border-color: #d8d1e8; color: #655582; }
-.staff-blocker { width: min(100%, 140px); }
+.staff-blocker { width: min(100%, 140px); background: #fff3da; border-color: #e7c98f; color: #895b00; }
 .admin-table td:has(.staff-status), .admin-table td:has(.staff-blocker) {
   min-width: 128px;
   vertical-align: middle;
@@ -59,8 +55,36 @@
 .workflow-dashboard-advisor { display: grid; gap: 8px; }
 .workflow-dashboard-advisor h5 { margin: 0; color: var(--muted); font-size: 13px; font-weight: 700; }
 .workflow-dashboard-table th, .workflow-dashboard-table td { white-space: normal; vertical-align: top; }
+.removal-request-results { container: removal-results / inline-size; min-width: 0; }
+.removal-request-table { table-layout: fixed; }
+.removal-request-results .removal-request-table :is(th, td) {
+  min-width: 0; white-space: normal; overflow-wrap: anywhere; vertical-align: top;
+}
+.removal-field-label { display: none; }
+@container removal-results (max-width: 56rem) {
+  .removal-request-table { display: block; }
+  .removal-request-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .removal-request-table tbody { display: grid; gap: 12px; }
+  .removal-request-table tbody tr {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); align-items: start;
+    gap: 12px 16px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-card);
+  }
+  .removal-request-results .removal-request-table tbody :is(th, td) { padding: 0; border: 0; }
+  .removal-request-table tbody th { grid-column: 1 / -1; }
+  .removal-field-label { display: block; margin-bottom: 3px; color: var(--muted); font-size: 12px; font-weight: 600; }
+}
 .workflow-request-pending { color: #9a5d00; font-weight: 700; }
 .mandatory-removal-search { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 0 0 22px; }
+.student-directory-filters.mandatory-removal-toolbar { flex-wrap: nowrap; }
+.mandatory-removal-query { position: relative; flex: 1; min-width: 0; }
+.mandatory-removal-query input[type='search'] { width: 100%; min-width: 0; padding-inline-end: 2.75rem; }
+.mandatory-removal-query input::-webkit-search-cancel-button { display: none; }
+.mandatory-removal-query-clear {
+  position: absolute; inset-inline-end: 4px; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  background: transparent; border: 0; border-radius: var(--radius-control); color: var(--muted); cursor: pointer;
+}
+.mandatory-removal-query-clear:is(:hover, :focus-visible) { color: var(--ink); background: var(--surface-selected); }
 .mandatory-removal-search label { display: grid; gap: 6px; color: var(--ink-soft); font-size: 12px; font-weight: 700; }
 .mandatory-removal-search input, .mandatory-removal-search select { min-width: 150px; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); font: 500 14px var(--font-ui); }
 .mandatory-removal-search input[type='search'] { width: min(100%, 360px); }

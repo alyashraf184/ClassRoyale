@@ -197,12 +197,34 @@ test('requirement 64: Advisors submit eligible mandatory-course removal requests
         payload(firstMakeupFail._id, 'second_makeup', 'x'.repeat(501)));
       assert.equal(longReason.status, 400);
       const invalidReasonType = await call('POST', `/mandatory-course-removal-requests/students/${student._id}`, advisorCookie,
-        payload(firstMakeupFail._id, 'other'));
+        payload(firstMakeupFail._id, 'unknown'));
       assert.equal(invalidReasonType.status, 400);
       const duplicate = await call('POST', `/mandatory-course-removal-requests/students/${student._id}`, advisorCookie,
         payload(regularFail._id));
       assert.equal(duplicate.status, 409);
       assert.equal(await MandatoryCourseRemovalRequest.countDocuments({ student: student._id }), 1);
+    });
+
+    await t.test('the Coordinator receives the selected standard reason or the custom explanation', async () => {
+      const endpoint = `/mandatory-course-removal-requests/students/${studentThreeFailures._id}`;
+      const custom = { courseId: String(firstMakeupFail._id), reasonType: 'other' };
+      const courseOptions = (await options(studentThreeFailures)).body.courses.find((item) => item.courseId === custom.courseId);
+      assert.deepEqual(courseOptions.reasons.filter((item) => item.available).map((item) => item.type), ['other']);
+      for (const reason of [undefined, '    ', 'x'.repeat(501)]) {
+        assert.equal((await call('POST', endpoint, advisorCookie, { ...custom, reason })).status, 400);
+      }
+      const reviewer = await cookieFor(coordinator);
+      for (const [payload, expected] of [
+        [{ courseId: String(regularFail._id), reasonType: 'first_makeup' }, 'Eligible for the first makeup exam'],
+        [{ ...custom, reason: '  Course equivalency is under review.  ' }, 'Course equivalency is under review.'],
+      ]) {
+        const created = await call('POST', endpoint, advisorCookie, payload);
+        assert.equal(created.status, 201);
+        const details = await call('GET', `/mandatory-course-removal-requests/${created.body.request.id}`, reviewer);
+        assert.equal(details.body.request.reason, expected);
+        assert.equal(details.body.request.reasonType, payload.reasonType);
+        assert.equal(details.body.request.status, 'pending');
+      }
     });
 
     await t.test('Advisor membership, role, authentication and target checks are enforced', async () => {

@@ -1,15 +1,12 @@
 import Button from './components/Button.jsx';
 import { isOnCycle, seasonOf, semesterNumber } from './utils/semester.js';
 import { useConfirm } from './components/ConfirmDialog.jsx';
-import { ClipboardCheck } from 'lucide-react';
 
 import useNavigationState from './hooks/useNavigationState.js';
 import Dropdown from './components/Dropdown.jsx';
 import LoadingState from './components/LoadingState.jsx';
-import { useEffect, useRef, useState } from 'react';
-import MandatoryCourseSelectionPanel from './academic/MandatoryCourseSelectionPanel.jsx';
-import BachelorProjectPanel from './academic/BachelorProjectPanel.jsx';
-import DraftCreditSummary from './academic/DraftCreditSummary.jsx';
+import { useEffect, useState } from 'react';
+import DraftBuilder from './advising/DraftBuilder.jsx';
 
 import ScheduleGrid, { meetingsFor as meetingsOf } from './swaps/ScheduleGrid.jsx';
 
@@ -21,11 +18,8 @@ export default function StudentSchedulePage({
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const draftEditorRef = useRef(null);
   const [selectedCourseCode, setSelectedCourseCode] =
     useNavigationState('');
-  const [editing, setEditing] = useState(false);
-  const [assignments, setAssignments] = useState([]);
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
@@ -57,15 +51,6 @@ export default function StudentSchedulePage({
       }
 
       setData(result);
-
-      setAssignments(
-        result.schedule.courses.map((course) => ({
-          course: String(course.course),
-          lectureGroup: course.lecture?.groupNumber || '',
-          tutorialGroup: course.tutorial?.groupNumber || '',
-          labGroup: course.lab?.groupNumber || '',
-        }))
-      );
     } catch (err) {
       setError(err.message);
     } finally {
@@ -78,11 +63,6 @@ export default function StudentSchedulePage({
     void load();
   }, [studentId]);
 
-  useEffect(() => {
-    if (editing) {
-      draftEditorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, [editing, data]);
 
   const [confirmDialog, askConfirm] = useConfirm();
 
@@ -127,7 +107,6 @@ export default function StudentSchedulePage({
         throw new Error(message);
       }
 
-      setEditing(false);
       await load();
       setReopenReason('');
       setActionMessage(
@@ -140,9 +119,17 @@ export default function StudentSchedulePage({
     }
   }
 
-  const printSchedule = () => window.print();
+  function printSchedule() {
+    const previousTitle = document.title;
+    document.title = [data?.student?.fullName, data?.schedule?.term?.name, 'schedule'].filter(Boolean).join(' – ');
+    const restore = () => { document.title = previousTitle; window.removeEventListener('afterprint', restore); };
+    window.addEventListener('afterprint', restore);
+    window.print();
+  }
 
-  if (loading) {
+  // Only the first load replaces the page; later refreshes (after every draft change) update it
+  // in place, so the builder keeps its messages and the advisor keeps their scroll position.
+  if (loading && !data) {
     return (
       <section className="student-schedule-page">
         <LoadingState label="Loading weekly schedule" />
@@ -150,7 +137,7 @@ export default function StudentSchedulePage({
     );
   }
 
-  if (error) {
+  if (error && !data) {
     return (
       <section className="student-schedule-page">
         <div className="page-heading-row">
@@ -210,7 +197,7 @@ export default function StudentSchedulePage({
       aria-labelledby="schedule-title"
     >
       {confirmDialog}
-      <div className="page-heading-row no-print">
+      <div className="page-heading-row">
         <div>
           <h1 id="schedule-title">{statusLabel}</h1>
 
@@ -224,7 +211,7 @@ export default function StudentSchedulePage({
           </p>
         </div>
 
-        <div className="schedule-page-actions">
+        <div className="schedule-page-actions no-print">
           <Button
             type="button"
             onClick={printSchedule}
@@ -241,21 +228,6 @@ export default function StudentSchedulePage({
         </div>
       </div>
 
-      <div className="print-header">
-        <h1>
-          {data.student.fullName} — {statusLabel}
-        </h1>
-
-        <p>
-          {data.student.studentId || ''} ·{' '}
-          {data.student.major || ''}
-          {' · '}
-          {data.student.currentSemester || ''}
-          {schedule.bachelorProject
-            ? ` · Bachelor project: ${schedule.bachelorProject.season}`
-            : ''}
-        </p>
-      </div>
 
       {schedule.status !== 'processed' && <p className="schedule-status-note">This draft is provisional.</p>}
       {offCycle && (
@@ -323,412 +295,17 @@ export default function StudentSchedulePage({
       )}
 
       {data.review && (
-        <section
-          className="course-detail-card no-print"
-          aria-label="Draft review"
-        >
-          <h2>Draft review</h2>
-
-          {data.review.canEdit && data.review.creditHours && (
-            <DraftCreditSummary
-              selected={data.review.creditHours.selected}
-              allowed={data.review.creditHours.allowed}
-              extra={data.review.creditHours.extra}
-              remaining={data.review.creditHours.remaining}
-            />
-          )}
-
-          <section aria-labelledby="draft-validation-issues-heading">
-            <h3 id="draft-validation-issues-heading">Validation issues</h3>
-            {data.review.issues.length > 0 ? (
-              <ul>
-                {data.review.issues.map((issue) => (
-                  <li key={issue}>{issue}</li>
-                ))}
-              </ul>
-            ) : (
-              <p>No validation issues found.</p>
-            )}
-          </section>
-
-          {actionError && (
-            <p
-              className="schedule-assignment-error"
-              role="alert"
-            >
-              {actionError}
-            </p>
-          )}
-
-          {actionMessage && (
-            <p role="status">{actionMessage}</p>
-          )}
-
-          {/* Requirement 80: slot-change requests must be decided before processing. */}
-          {data.review.canEdit && data.review.pendingSlotChanges > 0 && (
-            <p className="schedule-status-note" role="status">
-              {data.review.pendingSlotChanges === 1 ? 'A slot-change request is' : `${data.review.pendingSlotChanges} slot-change requests are`} waiting for a decision.
-              {' '}Approve or reject {data.review.pendingSlotChanges === 1 ? 'it' : 'them'} from Slot-change requests before processing this schedule.
-            </p>
-          )}
-
-          {data.review.canEdit && (
-            <div className="schedule-page-actions">
-              {/* One primary action: marking ready until the student can review, then processing. */}
-              <Button
-                variant={schedule.status === 'ready_for_student_review' ? 'secondary' : 'primary'}
-                type="button"
-                disabled={
-                  saving ||
-                  !data.review.complete ||
-                  schedule.status ===
-                    'ready_for_student_review'
-                }
-                onClick={() =>
-                  saveAction('review-ready', 'POST', {})
-                }
-              >
-                Mark Ready for Student Review
-              </Button>
-
-              <Button
-                type="button"
-                disabled={saving}
-                aria-expanded={editing}
-                aria-controls="draft-assignment-editor"
-                onClick={() => setEditing(!editing)}
-              >
-                {editing ? 'Cancel editing' : 'Edit draft assignments'}
-              </Button>
-
-              <Button
-                variant={schedule.status === 'ready_for_student_review' ? 'primary' : 'secondary'}
-                type="button"
-                disabled={
-                  saving || !data.review.complete || data.review.pendingSlotChanges > 0
-                }
-                title={data.review.pendingSlotChanges > 0 ? 'Decide the pending slot-change requests first' : undefined}
-                onClick={() => askConfirm({
-                  tone: 'confirm', icon: ClipboardCheck, eyebrow: 'Process schedule',
-                  title: `Process ${data.student.fullName}'s schedule?`,
-                  details: [
-                    ['Student', `${data.student.fullName}${data.student.studentId ? ` · ${data.student.studentId}` : ''}`],
-                    ['Term', schedule.term?.name ?? '—'],
-                    ['Courses', `${schedule.courses.length} (${totalCredits} credit hours)`],
-                  ],
-                  effects: [
-                    ['note', 'It becomes the student’s processed schedule and they are notified.'],
-                    ['kept', 'You can reopen it later, with a reason, if it needs changes.'],
-                  ],
-                  confirmLabel: 'Process schedule',
-                }, () => saveAction('process', 'POST', {}))}
-              >
-                Process schedule
-              </Button>
-            </div>
-          )}
-
-          {data.review.canEdit && (
-            <MandatoryCourseSelectionPanel
-              studentId={studentId}
-              draftId={data.review.draftId}
-              revision={data.review.revision}
-              showCreditSummary={Boolean(data.review.creditHours)}
-              onSessionExpired={onSessionExpired}
-              onSaved={load}
-            />
-          )}
-
-          {data.review.canEdit && (
-            <BachelorProjectPanel
-              studentId={studentId}
-              revision={data.review.revision}
-              onSessionExpired={onSessionExpired}
-              onSaved={load}
-            />
-          )}
-
-          {editing && data.review.canEdit && (
-            <form
-              id="draft-assignment-editor"
-              ref={draftEditorRef}
-              onSubmit={(event) => {
-                event.preventDefault();
-                saveAction('draft-groups', 'PUT', {
-                  courses: assignments,
-                });
-              }}
-            >
-              <p>
-                You can save this draft before every course has its required groups.
-                It will remain open for you to continue editing later.
-              </p>
-
-              <div className="schedule-slot-editor">
-                {schedule.courses.length > 0 ? (
-                  <label>
-                    Choose a course
-                    <Dropdown
-                      value={
-                        selectedCourse?.courseCode || ''
-                      }
-                      onChange={(event) =>
-                        setSelectedCourseCode(
-                          event.target.value
-                        )
-                      }
-                    >
-                      {schedule.courses.map((course) => (
-                        <option
-                          key={course.courseCode}
-                          value={course.courseCode}
-                        >
-                          {course.courseCode} —{' '}
-                          {course.courseName}
-                        </option>
-                      ))}
-                    </Dropdown>
-                  </label>
-                ) : (
-                  <p>
-                    No courses are in this draft yet.
-                    Add a course before viewing
-                    its available slots.
-                  </p>
-                )}
-              </div>
-
-              {assignments.map(
-                (assignment, index) => {
-                  const course =
-                    schedule.courses.find(
-                      (item) =>
-                        String(item.course) ===
-                        assignment.course
-                    );
-
-                  if (
-                    !course ||
-                    course.courseCode !==
-                      selectedCourse?.courseCode
-                  ) {
-                    return null;
-                  }
-
-                  const offering =
-                    data.review.offerings.find(
-                      (item) =>
-                        String(item.course) ===
-                        assignment.course
-                    );
-
-                  return (
-                    <fieldset key={assignment.course}>
-                      <legend>
-                        {offering?.code ||
-                          course.courseCode}
-                      </legend>
-
-                      {[
-                        'Lecture',
-                        'Tutorial',
-                        'Lab',
-                      ].map((type) => {
-                        const groups =
-                          offering?.groups.filter(
-                            (group) =>
-                              group.type === type
-                          ) || [];
-
-                        const slotType =
-                          type.toLowerCase();
-
-                        const assigned =
-                          course[slotType];
-
-                        if (
-                          !groups.length &&
-                          !assigned
-                        ) {
-                          return null;
-                        }
-
-                        const key =
-                          `${slotType}Group`;
-
-                        const slotPath =
-                          `courses/${encodeURIComponent(
-                            assignment.course
-                          )}/slots/${slotType}`;
-
-                        return (
-                          <div
-                            className="schedule-slot-editor"
-                            key={type}
-                          >
-                            <label>
-                              {type} group
-
-                              <Dropdown
-                                disabled={saving}
-                                value={assignment[key]}
-                                onChange={(event) =>
-                                  setAssignments(
-                                    (current) =>
-                                      current.map(
-                                        (item, i) =>
-                                          i === index
-                                            ? {
-                                                ...item,
-                                                [key]:
-                                                  event
-                                                    .target
-                                                    .value,
-                                              }
-                                            : item
-                                      )
-                                  )
-                                }
-                              >
-                                <option value="">
-                                  Not assigned
-                                </option>
-
-                                {groups.map(
-                                  (group) => (
-                                    <option
-                                      key={
-                                        group.groupNumber
-                                      }
-                                      value={
-                                        group.groupNumber
-                                      }
-                                      disabled={
-                                        group.remainingCapacity ===
-                                          0 &&
-                                        assigned?.groupNumber !==
-                                          group.groupNumber
-                                      }
-                                    >
-                                      Group{' '}
-                                      {group.groupNumber}
-                                      {' — '}
-                                      {meetingsOf(
-                                        group
-                                      )
-                                        .map(
-                                          (meeting) =>
-                                            `${meeting.day} ${meeting.startTime}–${meeting.endTime}`
-                                        )
-                                        .join(', ')}
-                                      {' | '}
-                                      {
-                                        group.remainingCapacity
-                                      }{' '}
-                                      seats left
-                                    </option>
-                                  )
-                                )}
-                              </Dropdown>
-                            </label>
-
-                            <p>
-                              Currently assigned:{' '}
-                              {assigned
-                                ? `Group ${assigned.groupNumber}`
-                                : 'Not assigned'}
-                            </p>
-
-                            <div className="schedule-page-actions">
-                              <Button
-                                variant="primary"
-                                type="button"
-                                disabled={
-                                  saving ||
-                                  !assignment[key] ||
-                                  assignment[key] ===
-                                    assigned?.groupNumber
-                                }
-                                onClick={() =>
-                                  saveAction(
-                                    slotPath,
-                                    'PUT',
-                                    {
-                                      groupNumber:
-                                        assignment[key],
-                                    },
-                                    `${type} slot saved. Review approval was cleared.`
-                                  )
-                                }
-                              >
-                                {assigned
-                                  ? `Save ${slotType} change`
-                                  : `Assign ${slotType}`}
-                              </Button>
-
-                              {assigned && (
-                                <Button
-                                  variant="danger-outline"
-                                  type="button"
-                                  disabled={saving}
-                                  onClick={() =>
-                                    saveAction(
-                                      slotPath,
-                                      'DELETE',
-                                      {},
-                                      `${type} slot removed. Review approval was cleared.`
-                                    )
-                                  }
-                                >
-                                  Remove {slotType}
-                                </Button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-
-                      <Button
-                        type="button"
-                        disabled={saving}
-                        onClick={() =>
-                          saveAction(
-                            `courses/${encodeURIComponent(
-                              assignment.course
-                            )}/groups`,
-                            'PUT',
-                            assignment
-                          )
-                        }
-                      >
-                        Save slots for this course
-                      </Button>
-                    </fieldset>
-                  );
-                }
-              )}
-
-              <p>
-                Choose a course to view its available
-                lecture, tutorial and lab groups with
-                remaining capacities. Removing a
-                required slot makes the draft
-                incomplete. Changes clear the
-                current review approval.
-              </p>
-
-              <Button
-                variant="primary"
-                type="submit"
-                disabled={
-                  saving || !assignments.length
-                }
-              >
-                Save draft and continue later
-              </Button>
-            </form>
-          )}
-        </section>
+        <DraftBuilder
+          studentId={studentId}
+          data={data}
+          saving={saving}
+          actionError={actionError}
+          actionMessage={actionMessage}
+          onAction={saveAction}
+          onReload={load}
+          onSessionExpired={onSessionExpired}
+          askConfirm={askConfirm}
+        />
       )}
 
       <section className="schedule-summary">
@@ -770,7 +347,7 @@ export default function StudentSchedulePage({
       </section>
 
       <section
-        className="weekly-schedule-section weekly-schedule-primary"
+        className="weekly-schedule-section weekly-schedule-primary printable-schedule"
         aria-labelledby="weekly-title"
       >
         <div className="section-heading">

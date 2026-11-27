@@ -56,9 +56,12 @@ test('requirement 56: renderTranscriptPdf turns a requirement 55 transcript into
 
   await t.test('a long transcript continues on further pages', async () => {
     const regular = Array.from({ length: 90 }, (_, index) => row(`CSEN ${100 + index}`, 2, true));
-    const pdf = await renderTranscriptPdf({ ...withMakeups, seasons: [{ ...withMakeups.seasons[1], regular }] });
+    const [winter, spring] = withMakeups.seasons;
+    const transcript = { ...withMakeups, seasons: [winter, { ...spring, regular }] };
+    const pdf = await renderTranscriptPdf(transcript);
     assertPdf(pdf);
     assert.ok(pageCount(pdf) > 1);
+    assert.equal(pageCount(await renderTranscriptPdf(transcript, winter)), 1, 'a Winter download excludes the Spring pages');
   });
 
   await t.test('file names keep only letters, digits, hyphens and underscores', () => {
@@ -115,8 +118,8 @@ test('requirement 56: download the displayed transcript as a PDF', async (t) => 
       const response = await fetch(`${base}/test-session/${user._id}`, { method: 'POST' });
       return response.headers.get('set-cookie').split(';')[0];
     }
-    async function get(path, auth) {
-      const response = await fetch(`${base}/api/academic-history${path}`, { headers: auth ? { Cookie: auth } : {} });
+    async function get(path, auth, accept = '*/*') {
+      const response = await fetch(`${base}/api/academic-history${path}`, { headers: { Accept: accept, ...(auth && { Cookie: auth }) } });
       const type = response.headers.get('content-type') ?? '';
       const buffer = Buffer.from(await response.arrayBuffer());
       return { status: response.status, type, headers: response.headers, buffer, body: type.includes('application/json') ? JSON.parse(buffer.toString()) : null };
@@ -149,6 +152,21 @@ test('requirement 56: download the displayed transcript as a PDF', async (t) => 
     await t.test('only Advising Students may use the /me PDF route', async () => {
       for (const [user, expected] of [[null, 401], [normal, 403], [advisor, 403], [coordinator, 403], [admin, 403], [inactiveStudent, 401]]) {
         assertJsonError(await get('/me/transcripts/2025-2026/pdf', user ? await cookieFor(user) : null), expected);
+      }
+    });
+
+    await t.test('student and staff downloads support an attended semester and the browser PDF transport', async () => {
+      for (const [endpoint, auth] of [['/me', ownCookie], [`/students/${own._id}`, advisorCookie]]) {
+        const path = `${endpoint}/transcripts/2025-2026/pdf`;
+        const filename = 'transcript-64-12345-2025-2026-Winter.pdf';
+        assertDownload(await get(`${path}?season=Winter`, auth), filename);
+        const result = await get(`${path}?season=Winter`, auth, 'application/json');
+        assert.equal(result.status, 200);
+        assert.equal(result.body.filename, filename);
+        assert.equal(result.headers.get('cache-control'), 'no-store');
+        assertPdf(Buffer.from(result.body.data, 'base64'));
+        assertJsonError(await get(`${path}?season=Summer`, auth), 404);
+        assertJsonError(await get(`${path}?season=invalid`, auth), 400);
       }
     });
 

@@ -10,6 +10,25 @@ export const TERM_DATE_FIELDS = [
   ['swapDeadline', 'Whole-schedule swap deadline'],
 ];
 
+// When each season's term may start, as [month, yearOffset] bounds (inclusive, 1-based months)
+// relative to the term's named year. Winter 2026 starts in autumn 2026 (or as late as January
+// 2027); Spring and Summer start in their own year. Keeps names and dates consistent.
+const SEASON_START_WINDOWS = {
+  Winter: [[8, 0], [1, 1]],
+  Spring: [[2, 0], [6, 0]],
+  Summer: [[6, 0], [9, 0]],
+};
+
+export function seasonStartWindow(season, year) {
+  const [[fromMonth, fromOffset], [toMonth, toOffset]] = SEASON_START_WINDOWS[season];
+  return {
+    from: new Date(Date.UTC(year + fromOffset, fromMonth - 1, 1)),
+    to: new Date(Date.UTC(year + toOffset, toMonth, 0)), // day 0 = last day of toMonth
+  };
+}
+
+const dayLabel = (date) => date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
 function parseDay(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const date = new Date(`${value}T00:00:00.000Z`);
@@ -51,6 +70,13 @@ export function validateTermInput(body = {}) {
         const label = TERM_DATE_FIELDS.find(([name]) => name === field)[1];
         fieldErrors[field] = `${label} must fall within the term dates.`;
       }
+    }
+  }
+
+  if (value.season && value.year && value.termStart) {
+    const { from, to } = seasonStartWindow(value.season, value.year);
+    if (value.termStart < from || value.termStart > to) {
+      fieldErrors.termStart = `A ${value.season} ${value.year} term must start between ${dayLabel(from)} and ${dayLabel(to)}.`;
     }
   }
 

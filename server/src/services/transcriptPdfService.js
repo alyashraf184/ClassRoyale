@@ -19,15 +19,15 @@ function printable(value) {
   return value === null || value === undefined || value === '' ? '—' : String(value);
 }
 
-// transcript-<academic student ID or 'student'>-<academic year>.pdf, limited to letters, digits, '-' and '_'.
-export function transcriptPdfFilename(transcript) {
+export function transcriptPdfFilename(transcript, semester) {
   const safe = (value) => String(value ?? '').replace(/[^A-Za-z0-9_-]/g, '');
-  return `transcript-${safe(transcript.student?.studentId) || 'student'}-${safe(transcript.academicYear)}.pdf`;
+  const suffix = semester ? `-${safe(semester.season)}` : '';
+  return `transcript-${safe(transcript.student?.studentId) || 'student'}-${safe(transcript.academicYear)}${suffix}.pdf`;
 }
 
 // Takes exactly the object returned by buildTranscript and resolves with the whole PDF in
 // memory, so a rendering failure can still be answered with a normal JSON error.
-export function renderTranscriptPdf(transcript) {
+export function renderTranscriptPdf(transcript, semester) {
   return new Promise((resolve, reject) => {
     try {
       // The built-in Helvetica fonts cover Latin characters only.
@@ -124,7 +124,7 @@ export function renderTranscriptPdf(transcript) {
       doc.moveTo(MARGIN, y).lineTo(MARGIN + TABLE_WIDTH, y).lineWidth(1).strokeColor(COLORS.line).stroke();
       y += 16;
 
-      for (const season of transcript.seasons ?? []) {
+      for (const season of semester ? [semester] : transcript.seasons ?? []) {
         if (y + 90 > bottom()) newPage();
         line(printable(season.termName ?? season.season), { font: 'Helvetica-Bold', size: 13, gap: 8 });
         if (season.regular?.length) drawTable(null, season.regular);
@@ -135,10 +135,12 @@ export function renderTranscriptPdf(transcript) {
         drawTotals(`${printable(season.termName ?? season.season)} totals`, season.totals);
       }
 
-      if (y + 40 > bottom()) newPage();
-      doc.moveTo(MARGIN, y).lineTo(MARGIN + TABLE_WIDTH, y).lineWidth(1).strokeColor(COLORS.line).stroke();
-      y += 12;
-      drawTotals(`Academic year ${printable(transcript.academicYear)} totals`, transcript.totals);
+      if (!semester) {
+        if (y + 40 > bottom()) newPage();
+        doc.moveTo(MARGIN, y).lineTo(MARGIN + TABLE_WIDTH, y).lineWidth(1).strokeColor(COLORS.line).stroke();
+        y += 12;
+        drawTotals(`Academic year ${printable(transcript.academicYear)} totals`, transcript.totals);
+      }
 
       // Footers are written last, when the page count is known.
       const pages = doc.bufferedPageRange();

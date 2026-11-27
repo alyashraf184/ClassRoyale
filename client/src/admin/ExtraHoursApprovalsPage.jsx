@@ -1,13 +1,25 @@
 import Button from '../components/Button.jsx';
 import { responseErrorMessage } from '../utils/apiErrors.js';
-import Dropdown from '../components/Dropdown.jsx';
+import { DirectoryChoiceFilter } from '../components/StudentDirectoryFilters.jsx';
 import LoadingState from '../components/LoadingState.jsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Filter, X } from 'lucide-react';
+
+// Requirement 86's filters (the server derives each from the request status).
+const DECISIONS = ['Pending', 'Approved', 'Rejected', 'Withdrawn'];
+const SETTLEMENT_OPTIONS = [['Wallet', 'Wallet'], ['Gateway', 'Payment gateway'], ['Installment', 'Next installment'], ['None', 'Not settled']];
+const SETTLEMENT_STATUSES = ['Awaiting Payment Choice', 'Paid', 'Deferred', 'Cancelled', 'Refunded'];
+const EMPTY_FILTERS = { advisorId: [], decision: [], settlementOption: [], settlementStatus: [] };
 
 export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired, embedded = false }) {
   const [requests, setRequests] = useState([]);
+  const [advisors, setAdvisors] = useState([]);
+  const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('Pending');
+  const searchBox = useRef(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -15,35 +27,51 @@ export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired, embe
   const [decisionTarget, setDecisionTarget] = useState(null); // { id, decision, studentName }
   const [decisionNote, setDecisionNote] = useState('');
 
-  const fetchRequests = async () => {
-    setLoading(true);
-    try {
-      const query = new URLSearchParams();
-      if (search) query.append('search', search);
-      if (statusFilter) query.append('status', statusFilter);
+  // Search as you type, after a short pause; Enter searches at once (as on the other lists).
+  useEffect(() => {
+    const query = searchInput.trim();
+    if (!query || query === search) return undefined;
+    const timer = setTimeout(() => setSearch(query), 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, search]);
 
-      const res = await fetch(`/api/extra-hours?${query.toString()}`, { credentials: 'include' });
-      if (res.status === 401) return onSessionExpired();
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(responseErrorMessage(res, data));
-
-      setRequests(data.requests);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
+  function changeSearch(value) {
+    setSearchInput(value);
+    if (!value.trim()) setSearch('');
+  }
 
   useEffect(() => {
-    fetchRequests();
-  }, [statusFilter]);
+    const controller = new AbortController();
+    async function loadRequests() {
+      setLoading(true);
+      setError('');
+      try {
+        const params = new URLSearchParams();
+        if (search) params.set('search', search);
+        for (const [key, values] of Object.entries(filters)) for (const value of values) params.append(key, value);
+        const queryString = params.toString();
+        const res = await fetch(`/api/extra-hours${queryString ? `?${queryString}` : ''}`, { credentials: 'include', signal: controller.signal });
+        if (res.status === 401) return onSessionExpired();
+        const data = await res.json();
+        if (!res.ok) throw new Error(responseErrorMessage(res, data));
+        if (!controller.signal.aborted) {
+          setRequests(data.requests);
+          setAdvisors(data.advisors ?? []);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) setError(err.message || 'Unable to load extra-hours requests.');
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    loadRequests();
+    return () => controller.abort();
+  }, [refresh, search, filters, onSessionExpired]);
 
-  const handleSearch = (e) => {
-    e.preventDefault();
-    fetchRequests();
-  };
+  const fetchRequests = () => setRefresh((value) => value + 1);
+  const activeFilterCount = Object.values(filters).filter((value) => value.length > 0).length;
+  const hasActiveFilters = Boolean(search || activeFilterCount);
+  const setFilter = (key) => (values) => setFilters((current) => ({ ...current, [key]: values }));
 
   const handleDecision = async () => {
     if (!decisionTarget || decisionNote.trim().length < 5) return;
@@ -75,33 +103,56 @@ export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired, embe
         </div>
       )}
 
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && <div className="form-error" role="alert">
+        <p>{error}</p>
+        <Button type="button" onClick={fetchRequests}>Try again</Button>
+      </div>}
 
-      <div className="record-filters">
-        <form onSubmit={handleSearch}>
-          <input
-            type="search"
-            aria-label="Search students by ID or name"
-            placeholder="Student ID or name"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <Button type="submit">Search</Button>
-        </form>
-
-        <Dropdown aria-label="Request status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-          <option value="All">All Statuses</option>
-          <option value="Pending">Pending</option>
-          <option value="Awaiting Payment Choice">Awaiting Payment</option>
-          <option value="Rejected">Rejected</option>
-        </Dropdown>
-      </div>
+      <p className="workflow-dashboard-intro">Search by student ID or name. Filter by requesting Advisor, Coordinator decision, settlement option or settlement status.</p>
+      <form className="student-directory-filters mandatory-removal-toolbar" role="search" onSubmit={(event) => {
+        event.preventDefault();
+        setSearch(searchInput.trim());
+      }}>
+        <div className="mandatory-removal-query">
+          <input ref={searchBox} aria-label="Search extra-hours requests" type="search" maxLength={254}
+            placeholder="Search by student ID or name"
+            value={searchInput} onChange={(event) => changeSearch(event.target.value)} />
+          {searchInput && <button type="button" className="mandatory-removal-query-clear" aria-label="Clear search"
+            onClick={() => { changeSearch(''); searchBox.current?.focus(); }}><X size={16} aria-hidden="true" /></button>}
+        </div>
+        <Button type="button" aria-expanded={filtersOpen} aria-controls="extra-hours-filters"
+          onClick={() => setFiltersOpen((open) => !open)}>
+          <Filter size={17} aria-hidden="true" /> Filters{activeFilterCount > 0 && ` (${activeFilterCount})`}
+        </Button>
+      </form>
+      <form id="extra-hours-filters" className="student-directory-filter-menu" aria-label="Filter extra-hours requests" hidden={!filtersOpen}
+        onSubmit={(event) => event.preventDefault()}>
+        <DirectoryChoiceFilter id="extra-hours-advisor" label="Requesting Advisor" allLabel="All Advisors"
+          items={advisors.map((advisor) => ({ value: advisor.id, label: advisor.fullName }))} selected={filters.advisorId}
+          onChange={setFilter('advisorId')} />
+        <DirectoryChoiceFilter id="extra-hours-decision" label="Coordinator decision" allLabel="All decisions"
+          items={DECISIONS.map((value) => ({ value, label: value }))} selected={filters.decision}
+          onChange={setFilter('decision')} />
+        <DirectoryChoiceFilter id="extra-hours-option" label="Settlement option" allLabel="All options"
+          items={SETTLEMENT_OPTIONS.map(([value, label]) => ({ value, label }))} selected={filters.settlementOption}
+          onChange={setFilter('settlementOption')} />
+        <DirectoryChoiceFilter id="extra-hours-settlement" label="Settlement status" allLabel="All settlement statuses"
+          items={SETTLEMENT_STATUSES.map((value) => ({ value, label: value }))} selected={filters.settlementStatus}
+          onChange={setFilter('settlementStatus')} />
+        {hasActiveFilters && <Button variant="quiet" type="button" disabled={loading} onClick={() => {
+          setSearchInput('');
+          setSearch('');
+          setFilters(EMPTY_FILTERS);
+        }}>Clear filters</Button>}
+      </form>
 
       {loading ? (
         <LoadingState label="Loading requests" />
       ) : requests.length === 0 ? (
-        <p>No requests found.</p>
+        <p className="admin-empty">{hasActiveFilters ? 'No requests match your search and filters.' : 'No extra-hours requests have been submitted.'}</p>
       ) : (
+        <>
+        <p className="mandatory-totals" role="status">{requests.length} {requests.length === 1 ? 'request' : 'requests'} found{search ? ` for “${search}”` : ''}</p>
         <div className="record-list">
           {requests.map(req => (
             <div key={req._id} className="record-card">
@@ -136,6 +187,7 @@ export default function ExtraHoursApprovalsPage({ onBack, onSessionExpired, embe
             </div>
           ))}
         </div>
+        </>
       )}
 
       {/* Custom Decision Modal */}

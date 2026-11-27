@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { REMOVAL_REQUEST_STATUSES } from '../models/MandatoryCourseRemovalRequest.js';
 import { sendError } from '../utils/userFacingError.js';
+import { readStudentDirectoryFilters } from '../utils/studentDirectoryFilters.js';
 import {
   createMandatoryCourseRemovalRequest,
   decideMandatoryCourseRemovalRequest,
@@ -28,18 +29,20 @@ function parseDate(value, label) {
 
 router.get('/', requireRole('coordinator'), async (request, response) => {
   try {
-    const { search = '', advisorId = '', status = '', from = '', to = '' } = request.query;
-    if ([search, advisorId, status, from, to].some((value) => typeof value !== 'string')) {
-      return response.status(400).json({ error: 'Search and filter values must each be a single text value.' });
+    const { search = '', from = '', to = '' } = request.query;
+    if ([search, from, to].some((value) => typeof value !== 'string')) {
+      return response.status(400).json({ error: 'Search and dates must each be a single text value.' });
     }
+    const { filters, error } = readStudentDirectoryFilters(request.query, ['advisorId', 'status']);
+    if (error) return response.status(400).json({ error });
     if (search.length > 254) return response.status(400).json({ error: 'Search must be 254 characters or fewer.' });
-    if (advisorId && !mongoose.isValidObjectId(advisorId)) return response.status(400).json({ error: 'Select a valid Advisor.' });
-    if (status && !REMOVAL_REQUEST_STATUSES.includes(status)) return response.status(400).json({ error: 'Select a valid request status.' });
+    if (filters.advisorId.some((id) => !mongoose.isValidObjectId(id))) return response.status(400).json({ error: 'Select a valid Advisor.' });
+    if (filters.status.some((value) => !REMOVAL_REQUEST_STATUSES.includes(value))) return response.status(400).json({ error: 'Select a valid request status.' });
     const startDate = parseDate(from, 'From date');
     const endDate = parseDate(to, 'To date');
     if (from && to && from > to) return response.status(400).json({ error: 'From date must not be after the to date.' });
     return response.json(await listMandatoryCourseRemovalRequests({
-      search, advisorId, status, from: startDate, to: endDate,
+      search, advisorIds: filters.advisorId, statuses: filters.status, from: startDate, to: endDate,
     }));
   } catch (error) {
     if (error.status) return response.status(error.status).json({ error: error.message });

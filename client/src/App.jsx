@@ -3,7 +3,7 @@ import { withReason } from './utils/apiErrors.js';
 import StudentExtraHoursPaymentPanel from './advising/StudentExtraHoursPaymentPanel.jsx';
 import useNavigationState, { animatePress, transitionNavigation } from './hooks/useNavigationState.js';
 import ExtraHoursRequestPanel from './advising/ExtraHoursRequestPanel.jsx';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Bell, Check, Moon, Sun } from 'lucide-react';
 import MyGraduationPlansPage from './academic/MyGraduationPlansPage.jsx';
 import StudentGraduationPlanPage from './academic/StudentGraduationPlanPage.jsx';
@@ -15,7 +15,6 @@ import SwapRequestsPage from './swaps/SwapRequestsPage.jsx';
 import StudentSlotChangePage from './slotchange/StudentSlotChangePage.jsx';
 import StaffSlotChangePage from './slotchange/StaffSlotChangePage.jsx';
 import AcademicHistoryView from './academic/AcademicHistoryView.jsx';
-import SchedulingPreferencesPage from './preferences/SchedulingPreferencesPage.jsx';
 import WalletPage from './wallet/WalletPage.jsx';
 import PasswordInput from './components/PasswordInput.jsx';
 import CalendarConnectionPanel from './CalendarConnectionPanel.jsx';
@@ -27,7 +26,9 @@ import PlannerArtwork from './components/PlannerArtwork.jsx';
 import StudyBackground from './components/StudyBackground.jsx';
 import useLoadingReveal from './hooks/useLoadingReveal.js';
 import MajorBadge from './components/MajorBadge.jsx';
+import { StandingBadge, StatusBadge } from './components/StatusBadge.jsx';
 
+const SchedulingPreferencesPage = lazy(() => import('./preferences/SchedulingPreferencesPage.jsx'));
 const LOGIN_RETRY_LIMIT = 3;
 
 function wait(milliseconds) {
@@ -889,10 +890,11 @@ export default function App() {
           onSessionExpired={clearSession}
         />
       ) :currentView === 'advising-students' && user?.role === 'advisor' ? (
-        <AdvisingStudentsPage userId={user.id} onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
-      ) : currentView === 'request-extra-hours' && ['advisor', 'coordinator'].includes(user?.role) ? (
+        <AdvisingStudentsPage onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
+      ) : currentView === 'request-extra-hours' && user?.role === 'advisor' ? (
+        // Requirement 83: only Advisors request extra hours; Coordinators decide on them (87).
         <ExtraHoursRequestPanel
-          onBack={() => setCurrentView(user.role === 'coordinator' ? 'requests/extra-hours' : 'home')}
+          onBack={() => setCurrentView('home')}
           onSessionExpired={clearSession}
         />
       ) :currentView === 'student-extra-hours' && user?.role === 'advising_student' ? ( // <-- ADDED
@@ -921,15 +923,16 @@ export default function App() {
       ) : currentView === 'academic-history' && user?.role === 'advising_student' ? (
         <AcademicHistoryView
           endpoint="/api/academic-history/me"
+          activeTab={currentTab}
+          onTabChange={(tab) => setCurrentView(`academic-history/${tab}`)}
           backLabel="Back to overview"
           onBack={() => setCurrentView('home')}
           onSessionExpired={clearSession}
         />
       ) : currentView === 'scheduling-preferences' && user?.role === 'advising_student' ? (
-        <SchedulingPreferencesPage
-          onBack={() => setCurrentView('home')}
-          onSessionExpired={clearSession}
-        />
+        <Suspense fallback={<LoadingState label="Loading scheduling preferences" />}>
+          <SchedulingPreferencesPage onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
+        </Suspense>
       ) : currentView === 'wallet' && user?.role === 'advising_student' ? (
         <WalletPage
           onBack={() => setCurrentView('home')}
@@ -1098,8 +1101,7 @@ export default function App() {
                         Academic standing
                       </dt>
                       <dd>
-                        {profile.academicStanding ||
-                          'Not provided'}
+                        <StandingBadge standing={profile.academicStanding} fallback="Not provided" />
                       </dd>
                     </div>
 
@@ -1128,8 +1130,7 @@ export default function App() {
                       <dt>Schedule status</dt>
 
                       <dd>
-                        {profile.scheduleStatus ||
-                          'Not provided'}
+                        <StatusBadge status={profile.scheduleStatus} fallback="Not provided" />
                       </dd>
                     </div>
                   </dl>

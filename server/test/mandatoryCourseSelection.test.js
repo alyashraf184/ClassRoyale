@@ -118,7 +118,16 @@ test('requirement 63: staff select mandatory courses within the allowance before
     assert.equal(initial.body.selectedCreditHours, 6);
     assert.equal(initial.body.otherDraftCreditHours, 0);
     assert.deepEqual(initial.body.selectedCourseIds, [String(retired._id)]);
-    assert.equal((await assessDraft(draft.toObject())).issues.some((issue) => issue.includes('Required mandatory course')), true);
+    // Offered mandatory courses missing from the draft block it; ones that cannot be taken this
+    // term (no offering, unmet prerequisite) are carried over as non-blocking notes.
+    const initialAssessment = await assessDraft(draft.toObject());
+    for (const code of ['MAND 101', 'MAND 102', 'MAND 103']) {
+      assert.equal(initialAssessment.issues.includes(`Mandatory course ${code} is offered this term but is not in the draft.`), true);
+    }
+    assert.equal(initialAssessment.issues.some((issue) => issue.includes('MAND 104') || issue.includes('MAND 105')), false);
+    const carried = new Map(initialAssessment.deferredMandatory.map((course) => [course.courseCode, course.reason]));
+    assert.match(carried.get('MAND 104'), /no published Winter 2098 offering/);
+    assert.match(carried.get('MAND 105'), /prerequisite is not passed yet \(PRE 100\)/);
 
     for (const actor of [advisor, coordinator, otherAdvisor]) assert.equal((await call(actor, path)).status, 200);
     const unassignedSelection = (await call(otherAdvisor, path)).body;

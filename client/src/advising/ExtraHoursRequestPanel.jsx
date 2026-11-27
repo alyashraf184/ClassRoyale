@@ -17,6 +17,8 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [termName, setTermName] = useState('');
+  const [options, setOptions] = useState(null);
+  const [loadingOptions, setLoadingOptions] = useState(false);
   const [confirmDialog, askConfirm] = useConfirm();
 
   async function fetchRequests() {
@@ -40,10 +42,11 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    setSelectedCourses([]); setSelectedTerm(''); setTermName(''); setCourses([]); setError(''); 
+    setSelectedCourses([]); setSelectedTerm(''); setTermName(''); setCourses([]); setError(''); setOptions(null);
 
     if (selectedStudent) {
       async function loadOptions() {
+        setLoadingOptions(true);
         const response = await fetch('/api/extra-hours/staff/options/' + selectedStudent, {
           signal: controller.signal, credentials: 'include',
         });
@@ -53,11 +56,15 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
         if (!response.ok) throw new Error(data.error || 'Unable to load draft courses.');
         if (controller.signal.aborted) return;
         
-        setCourses(data.courses);
-        setTermName(data.term.name);
-        setSelectedTerm(data.term._id);
+        // The server says why nothing can be requested (blocked) instead of an empty list.
+        setOptions(data);
+        setCourses(data.blocked ? [] : data.courses);
+        setTermName(data.term?.name ?? '');
+        setSelectedTerm(data.blocked ? '' : data.term?._id ?? '');
       }
-      loadOptions().catch((e) => { if (!controller.signal.aborted) setError(e.message); });
+      loadOptions()
+        .catch((e) => { if (!controller.signal.aborted) setError(e.message); })
+        .finally(() => { if (!controller.signal.aborted) setLoadingOptions(false); });
     }
     return () => controller.abort();
   }, [selectedStudent]);
@@ -66,12 +73,19 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
     setSelectedCourses(prev => prev.includes(courseId) ? prev.filter(id => id !== courseId) : [...prev, courseId]);
   };
 
+  const chosen = courses.filter((course) => selectedCourses.includes(course._id));
+  const chosenHours = chosen.reduce((sum, course) => sum + Number(course.creditHours || 0), 0);
+  const chosenCost = chosen.reduce((sum, course) => sum + course.costPerHourMinor * course.creditHours, 0);
+  const overLimit = options && !options.blocked && chosenHours > options.availableHours;
+  const egp = (minor) => `EGP ${(minor / 100).toLocaleString()}`;
+
   const requestSubmit = (e) => {
     e.preventDefault();
     if (!selectedStudent || !selectedTerm) { setError('Please select a student and a term.'); return; }
+    if (!chosen.length) { setError('Select at least one course.'); return; }
+    if (overLimit) { setError(`The selected courses add ${chosenHours} hours, but only ${options.availableHours} fit.`); return; }
     const student = students.find((item) => item.id === selectedStudent);
-    const chosen = courses.filter((course) => selectedCourses.includes(course._id));
-    const hours = chosen.reduce((sum, course) => sum + Number(course.creditHours || 0), 0);
+    const hours = chosenHours;
     askConfirm({
       tone: 'confirm', icon: Send, eyebrow: 'Extra-hours request',
       title: `Request extra hours for ${student?.fullName ?? 'this student'}?`,
@@ -80,7 +94,7 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
         ['Term', termName || '—'],
         ['Courses', chosen.length ? chosen.map((course) => course.code).join(', ') : 'None selected'],
         ['Extra hours', hours],
-        ['Cost', 'EGP 800 per new course, EGP 1,000 per repeat (calculated on submission)'],
+        ['Cost', `${egp(chosenCost)} (EGP 800 per hour for new courses, EGP 1,000 per hour for repeats)`],
       ],
       effects: [
         ['note', 'The Coordinator reviews it; the student is charged only if it is approved.'],
@@ -100,11 +114,10 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
     try {
       const response = await fetch('/api/extra-hours', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-        // Send a dummy course ID if none are loaded so the backend catches Probation/Inactive constraints
-        body: JSON.stringify({ 
-          studentId: selectedStudent, 
-          termId: selectedTerm, 
-          courses: selectedCourses.length > 0 ? selectedCourses.map(id => ({ courseId: id })) : [{ courseId: '000000000000000000000000' }] 
+        body: JSON.stringify({
+          studentId: selectedStudent,
+          termId: selectedTerm,
+          courses: selectedCourses.map((id) => ({ courseId: id })),
         }),
       });
       const result = await response.json();
@@ -161,24 +174,47 @@ export default function ExtraHoursRequestPanel({ onBack, onSessionExpired }) {
           </Dropdown>
         </div>
 
-        <div className="form-group">
-          {termName && <p>Draft term: {termName}</p>}
-          <p id="extra-course-label">Courses · EGP 1,000 for repeats, EGP 800 for new courses</p>
-          <div className="course-checkbox-list" role="group" aria-labelledby="extra-course-label">
-            {/* Shows a message if no courses exist so the user knows it's empty */}
-            {courses.length === 0 && <p className="record-meta" style={{ color: '#999' }}>No courses loaded for this student.</p>}
-            
-            {courses.map(c => (
-              <label key={c._id}>
-                <input type="checkbox" checked={selectedCourses.includes(c._id)} onChange={() => handleCourseToggle(c._id)} />
-                {c.code} - {c.name} ({c.creditHours} credits)
-              </label>
-            ))}
-          </div>
-        </div>
+        {selectedStudent && loadingOptions && <p className="record-meta" role="status">Checking what this student can request…</p>}
 
-        {/* Submit button is enabled as long as a term is loaded */}
-        <Button type="submit" variant="primary" disabled={loading || !selectedTerm}>
+        {selectedStudent && !loadingOptions && options?.blocked && (
+          <div className="extra-hours-blocked" role="status">
+            <strong>Extra hours can’t be requested{termName ? ` for ${termName}` : ''}</strong>
+            <p>{options.blocked.message}</p>
+          </div>
+        )}
+
+        {selectedStudent && !loadingOptions && options && !options.blocked && (
+          <div className="form-group">
+            <dl className="extra-hours-limits">
+              <div><dt>Draft term</dt><dd>{termName}</dd></div>
+              <div><dt>Scheduled</dt><dd>{options.scheduledHours} hours</dd></div>
+              <div><dt>Allowance</dt><dd>{options.allowedHours} hours</dd></div>
+              <div><dt>Maximum total</dt><dd>{options.limit} hours</dd></div>
+              <div><dt>Extra hours available</dt><dd>{options.availableHours} hours</dd></div>
+            </dl>
+            <p className="record-meta">Why: {options.limitRule}. Only courses too long for the remaining allowance are listed; others can be added in the draft builder.</p>
+            <p id="extra-course-label">Courses · EGP 800 per hour for new courses, EGP 1,000 per hour for repeats</p>
+            <div className="course-checkbox-list" role="group" aria-labelledby="extra-course-label">
+              {courses.map((c) => {
+                const checked = selectedCourses.includes(c._id);
+                const wouldExceed = !checked && chosenHours + c.creditHours > options.availableHours;
+                return (
+                  <label key={c._id} className={!c.fits || wouldExceed ? 'is-unavailable' : ''}>
+                    <input type="checkbox" checked={checked} disabled={!c.fits || wouldExceed} onChange={() => handleCourseToggle(c._id)} />
+                    <span>
+                      {c.code} - {c.name} ({c.creditHours} hours{c.isRepeat ? ', repeat' : ''}) · {egp(c.costPerHourMinor * c.creditHours)}
+                      {!c.fits && <span className="record-meta"> · Needs {c.creditHours} extra hours, only {options.availableHours} available</span>}
+                      {c.fits && wouldExceed && <span className="record-meta"> · Doesn’t fit with the courses already selected</span>}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <p className="extra-hours-total" aria-live="polite">Selected: {chosenHours} of {options.availableHours} hours · {egp(chosenCost)}</p>
+          </div>
+        )}
+
+        <Button type="submit" variant="primary" disabled={loading || !selectedTerm || !chosen.length || overLimit}>
           {loading ? 'Submitting...' : 'Submit Request'}
         </Button>
       </form>

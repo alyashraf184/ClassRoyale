@@ -121,47 +121,47 @@ export const ADVISING_STUDENTS = [
   student('youssefSamer', 'Youssef Samer', 'youssef.osmanosman@student.guc.edu.eg', 'advising_student', 'CSEN', 5, 'probation2', { id: '6acfb91924cdc91551ec8c9c', was: 'youssef.osmanosman@student.guc.edu.eg', advisor: 'salmaNaguib',
     notes: 'Probation in Spring and Summer 2026 → probation warning email on server start. Allowance 23 hours, no extra hours. Not Started, preferences submitted.', reqs: '57–59, 62, 118' }),
   student('habibaMostafa', 'Habiba Mostafa', 'habiba.mostafa@student.guc.edu.eg', 'advising_student', 'DMET', 3, 'probation1', { id: '6af1ed65c169fd001ea473fd', was: 'probation.test.caa9c6@student.guc.edu.eg', advisor: 'ziadMaged',
-    notes: 'On probation only since Summer 2026, so no warning email. Allowance 26 hours.', reqs: '59, 118' }),
+    notes: 'Good standing until Summer 2026, when two courses first taken that summer were failed: on probation for one term only, so no warning email. Allowance 26 hours.', reqs: '59, 118' }),
   student('omarHossam', 'Omar Hossam', 'omar.hossam@student.guc.edu.eg', 'advising_student', 'CSEN', 3, 'rfrRejected', { id: '6acaa1f4bb0be4b3e89958b9', was: 'demo.advising.01@student.guc.edu.eg', advisor: 'karim',
-    notes: 'Ready for Student Review; one rejected slot-change request. Allowance 34 hours.', reqs: '31, 40–42' }),
+    notes: 'Ready for Student Review; one rejected slot-change request. Did not attend DE 202 (passed it the following Summer). Allowance 34 hours.', reqs: '31, 40–42' }),
   student('mariamTarek', 'Mariam Tarek', 'mariam.tarek@student.guc.edu.eg', 'advising_student', 'DMET', 5, 'changePending', { id: '6acaa1f4bb0be4b3e89958ba', was: 'demo.advising.02@student.guc.edu.eg', advisor: 'karim',
-    notes: 'Change Request Pending: one pending, one approved and one withdrawn slot-change request.', reqs: '40–48, 81, 119' }),
+    notes: 'Change Request Pending: one pending, one approved and one withdrawn slot-change request. Failed three semester 2 courses in one term and passed all of them the following Summer.', reqs: '40–48, 81, 119' }),
   student('youssefAdel', 'Youssef Adel', 'youssef.adel@student.guc.edu.eg', 'advising_student', 'CSEN', 7, 'pendingApproval', { id: '6acaa1f4bb0be4b3e89958bb', was: 'demo.advising.03@student.guc.edu.eg', advisor: 'karim',
-    notes: 'Pending Approval: an extra-hours request awaits the coordinator. Transfer student. Allowance 28 hours.', reqs: '6, 59, 83–87, 95, 96, 122' }),
+    notes: 'Ready for Student Review. Semester 7, so no extra hours are possible (at most 3 outside semesters 9–10, and every short course is passed). Transfer student: semesters 1–2 credited from another university. Allowance 28 hours.', reqs: '6, 59, 83' }),
   student('nourMohamed', 'Nour Mohamed', 'nour.mohamed@student.guc.edu.eg', 'advising_student', 'DMET', 7, 'awaitingPayment', { id: '6acaa1f4bb0be4b3e89958bc', was: 'demo.advising.04@student.guc.edu.eg', advisor: 'mariamElSayed',
-    notes: 'Awaiting Payment Choice: approved extra-hours request; wallet EGP 5,000 is enough to pay it.', reqs: '88–92, 94, 122' }),
+    notes: 'Ready for Student Review. Wallet EGP 5,000. Semester 7, so no extra hours are possible.', reqs: '83, 94' }),
   student('salmaEmad', 'Salma Emad', 'salma.emad@student.guc.edu.eg', 'advising_student', 'CSEN', 9, 'deferred', { id: '6acaa1f4bb0be4b3e89958bd', was: 'demo.advising.05@student.guc.edu.eg', advisor: 'omarKhalil',
     notes: 'Deferred to Next Installment: extra-hours charge added to the next installment; wallet EGP 300 (too little to pay by wallet). Allowance 24 hours.', reqs: '92, 94, 97–102, 122' }),
   student('aliShebl', 'Ali Shebl', 'ali.shebl@student.guc.edu.eg', 'advising_student', 'CSEN', 7, 'processed', { id: '6acbd937cef406c1704e021b', was: 'ali.shebl@student.guc.edu.eg', advisor: 'karim',
-    notes: 'Processed schedule (processed, reopened, processed again) with registered courses shown as current.', reqs: '31–33, 49, 81, 82, 116, 123–126' }),
+    notes: 'Processed schedule (processed, reopened, processed again) with registered courses shown as current. Transfer student: semesters 1–2 credited.', reqs: '31–33, 49, 81, 82, 116, 123–126' }),
   student('mohamedAnwar', 'Mohamed Anwar', 'mohamed.anwar@student.guc.edu.eg', 'advising_student', 'DMET', 5, 'reopened', { id: '6acbd937cef406c1704e022a', was: 'demo.req31.stale.review@student.guc.edu.eg', advisor: 'karim',
-    notes: 'Processed then reopened with a reason, so the schedule is back in Draft and hidden from the student.', reqs: '6, 82, 123–126' }),
+    notes: 'Processed then reopened with a reason, so the schedule is back in Draft and hidden from the student. Failed three semester 4 courses in one term and passed them the following Summer.', reqs: '6, 82, 123–126' }),
   student('ayaKhaled', 'Aya Khaled', 'aya.khaled@student.guc.edu.eg', 'advising_student', 'CSEN', 5, 'rfrCoordinator', { id: '6acbd936cef406c1704e01f2', was: 'demo.req31.ready.coordinator@student.guc.edu.eg', advisor: 'karim',
-    notes: 'Ready for Student Review, marked by the coordinator. One rejected extra-hours request.', reqs: '31, 80, 87' }),
+    notes: 'Ready for Student Review, marked by the coordinator. One rejected extra-hours request. Transfer student: semesters 1–2 credited.', reqs: '31, 80, 87' }),
   student('seifHamdy', 'Seif Hamdy', 'seif.hamdy@student.guc.edu.eg', 'advising_student', 'DMET', 3, 'rfrAdvisor', { id: '6acbd936cef406c1704e01fa', was: 'demo.req31.ready.advisor@student.guc.edu.eg', advisor: 'ahmedHassan',
     notes: 'Ready for Student Review, marked by his advisor.', reqs: '31, 80' }),
   student('malakAshraf', 'Malak Ashraf', 'malak.ashraf@student.guc.edu.eg', 'advising_student', 'CSEN', 3, 'incompleteLab', { id: '6acbd936cef406c1704e0202', was: 'demo.req31.incomplete@student.guc.edu.eg', advisor: 'karim',
-    notes: 'Draft missing a lab slot: a blocking issue, hidden from the student.', reqs: '74–79' }),
+    notes: 'Draft missing a lab slot: a blocking issue, hidden from the student. Transfer student: semester 1 credited.', reqs: '74–79' }),
   student('hassanRagab', 'Hassan Ragab', 'hassan.ragab@student.guc.edu.eg', 'advising_student', 'DMET', 5, 'completeUnmarked', { id: '6acbd937cef406c1704e020a', was: 'demo.req31.unmarked@student.guc.edu.eg', advisor: 'ahmedHassan',
-    notes: 'Complete and valid draft that is not yet marked Ready for Student Review.', reqs: '79, 80' }),
+    notes: 'Complete and valid draft that is not yet marked Ready for Student Review. Did not attend EDPT 201 (passed it the following Summer).', reqs: '79, 80' }),
   student('omarNahas', 'Omar Nahas', 'omar.nahas@student.guc.edu.eg', 'advising_student', 'CSEN', 5, 'clash', { id: '6acbd937cef406c1704e0212', was: 'demo.req31.blocked@student.guc.edu.eg', advisor: 'karim',
     notes: 'Draft with a timetable clash (blocking validation issue). One withdrawn extra-hours request.', reqs: '77, 79, 96' }),
   student('blob', 'Blob', 'blob.student@student.guc.edu.eg', 'advising_student', 'DMET', 7, 'readyToProcess', { id: '6ac65f3dfd662ac488fb5479', was: 'blob.student@student.guc.edu.eg', advisor: 'karim',
-    notes: 'Ready to Process: extra hours paid through the payment gateway; schedule can be processed.', reqs: '81, 91, 94, 98–101, 122' }),
+    notes: 'Ready for Student Review; schedule can be processed. Semester 7, so no extra hours are possible. Failed three semester 3 courses in one term (passed in Summer) and MATH 501.', reqs: '81, 83' }),
   student('kareemLotfy', 'Kareem Lotfy', 'kareem.lotfy@student.guc.edu.eg', 'advising_student', 'DMET', 3, 'eligibleCourses', { id: '6af641495a60877d6e7956cf', was: 'eligible.courses.student@student.guc.edu.eg', advisor: 'omarKhalil',
-    notes: 'Not Started. Failed CSEN 202, so CSEN 301 is excluded from eligible courses (unmet prerequisite). Preferences submitted.', reqs: '57, 58, 62, 70, 71' }),
+    notes: 'Not Started. Entered with an undeclared major (DMET declared later). Failed CSEN 202, so CSEN 301 is excluded from eligible courses (unmet prerequisite). Preferences submitted.', reqs: '57, 58, 62, 70, 71' }),
   student('nadaSamy', 'Nada Samy', 'nada.samy@student.guc.edu.eg', 'advising_student', 'CSEN', 5, 'transcriptMakeups', { id: '6af638096d0ee773ff95ffc7', was: 'req55.student@student.guc.edu.eg', advisor: 'omarKhalil', formerAdvisor: 'heshamWahba',
-    notes: 'Transcripts with first and second makeups in two academic years. Reassigned from the removed advisor.', reqs: '14, 55, 56' }),
+    notes: 'Transcripts with first and second makeups in two academic years; did not attend SM 101 (passed it the following Summer). Reassigned from the removed advisor.', reqs: '14, 55, 56' }),
   student('adhamWael', 'Adham Wael', 'adham.wael@student.guc.edu.eg', 'advising_student', 'DMET', 1, 'noRecords', { id: '6af638096d0ee773ff95ffca', was: 'req55.empty@student.guc.edu.eg', advisor: 'ziadMaged', formerAdvisor: 'heshamWahba',
-    notes: 'Transfer student starting fresh: no academic records (empty history and transcript), no allowance tier.', reqs: '54, 55, 59' }),
+    notes: 'Transfer student starting fresh in semester 1: nothing credited and no academic records (empty history and transcript), no allowance tier.', reqs: '54, 55, 59' }),
   student('ranaMagdy', 'Rana Magdy', 'rana.magdy@student.guc.edu.eg', 'advising_student', 'DMET', 9, 'planSubmitted', { id: '6af6f8ba4560aa43a74a5059', was: 'gradplan.demo@student.guc.edu.eg', advisor: 'karim',
-    notes: 'Graduation plan submitted and awaiting the coordinator.', reqs: '107, 110–113, 120' }),
+    notes: 'Graduation plan submitted and awaiting the coordinator. Transfer student: semesters 1–4 credited, so transcripts start in 2024-2025.', reqs: '107, 110–113, 120' }),
   student('tarekSobhy', 'Tarek Sobhy', 'tarek.sobhy@student.guc.edu.eg', 'advising_student', 'CSEN', 9, 'planRejectedExitPending', { id: '6af6fc64b55758bb05bb0c2f', was: 'examexit.gradplan.demo@student.guc.edu.eg', advisor: 'karim',
-    notes: 'One remaining failed course (CSEN 704) with an exit-exam request pending; graduation plan rejected and returned as a draft.', reqs: '104, 108, 109, 113, 120' }),
+    notes: 'One remaining failed course (CSEN 704) with an exit-exam request pending; graduation plan rejected and returned as a draft. Did not attend COMM 401 (passed it the following Summer).', reqs: '104, 108, 109, 113, 120' }),
   student('faridaNabil', 'Farida Nabil', 'farida.nabil@student.guc.edu.eg', 'advising_student', 'DMET', 9, 'planDraftExitRejected', { id: '6af6ee4c212cd3010e7a06a1', was: 'exitexam.demo@student.guc.edu.eg', advisor: 'ahmedHassan',
-    notes: 'Exit exam for DMET 703 rejected (it fits Winter); private graduation-plan draft by Dr. Ahmed Hassan.', reqs: '104–106, 109, 115' }),
+    notes: 'Exit exam for DMET 703 rejected (it fits Winter); private graduation-plan draft by Dr. Ahmed Hassan. Failed three semester 6 courses in one term and passed them the following Summer.', reqs: '104–106, 109, 115' }),
   student('ahmedZaki', 'Ahmed Zaki', 'ahmed.zaki@student.guc.edu.eg', 'advising_student', 'CSEN', 9, 'bachelorEligible', { advisor: 'karim',
-    notes: 'Bachelor-project eligible with two failed semester 1–6 courses (English and RPW passed). Not Started.', reqs: '59, 60, 61, 63' }),
+    notes: 'Bachelor-project eligible with two failed semester 1–6 courses (English and RPW passed). Transfer student: semester 1 credited. Not Started.', reqs: '59, 60, 61, 63' }),
   student('linaHesham', 'Lina Hesham', 'lina.hesham@student.guc.edu.eg', 'advising_student', 'DMET', 7, 'bachelorIneligible', { advisor: 'mariamElSayed',
     notes: 'Not bachelor-project eligible: RPW 401 never taken and three failed semester 1–6 courses.', reqs: '59' }),
   student('mostafaKamal', 'Mostafa Kamal', 'mostafa.kamal@student.guc.edu.eg', 'advising_student', 'DMET', 5, 'failedSeason', { advisor: 'mariamElSayed',
@@ -171,18 +171,19 @@ export const ADVISING_STUDENTS = [
   student('ziadHany', 'Ziad Hany', 'ziad.hany@student.guc.edu.eg', 'advising_student', 'DMET', 3, 'undeclared', { advisor: 'mariamElSayed',
     notes: 'Advising reason: undeclared major (DMET declared this term).', reqs: '52, 59' }),
   student('marwanSherif', 'Marwan Sherif', 'marwan.sherif@student.guc.edu.eg', 'advising_student', 'CSEN', 5, 'noAdvisor', { advisor: null,
-    notes: 'No advisor assigned yet.', reqs: '14, 15, 52' }),
+    notes: 'No advisor assigned yet. Transfer student: semesters 1–2 credited.', reqs: '14, 15, 52' }),
   student('salmaHatem', 'Salma Hatem', 'salma.hatem@student.guc.edu.eg', 'advising_student', 'DMET', 5, 'inactive', { advisor: 'omarKhalil', isActive: false,
-    notes: 'Inactive account (history kept, login refused).', reqs: '8, 10' }),
+    notes: 'Inactive account (history kept, login refused). Transfer student: semesters 1–2 credited.', reqs: '8, 10' }),
 ];
 
 export const ALL_PEOPLE = [...STAFF, ...NORMAL_STUDENTS, ...ADVISING_STUDENTS];
 export const personByKey = new Map(ALL_PEOPLE.map((entry) => [entry.key, entry]));
 
 // GUC student IDs encode the intake: 58- for 2022, 61- for 2023, ... 70- for 2026
-// (Winter 2026 students in semester s started in Winter 2026 - (s-1)/2 years).
-export function studentIdFor(entry, index) {
-  const intakeYear = 2026 - Math.floor((entry.semester - 1) / 2);
+// (Winter 2026 students in semester s started in Winter 2026 - (s-1)/2 years). A transfer
+// student whose first `creditedSemesters` were credited joined that much later.
+export function studentIdFor(entry, index, creditedSemesters = 0) {
+  const intakeYear = 2026 - Math.floor((entry.semester - 1 - creditedSemesters) / 2);
   const prefix = String(58 + (intakeYear - 2022) * 3).padStart(2, '0');
   return `${prefix}-${String(10000 + ((index * 7919 + 1237) % 89999))}`;
 }

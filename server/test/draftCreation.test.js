@@ -55,16 +55,18 @@ test('requirement 62: draft creation shows submitted preferences and does not re
       { advisor: removedAdvisor._id, status: 'removed' },
     ]);
 
+    const days = (offset) => new Date(Date.now() + offset * 86400000);
     const term = await Term.create({
       season: 'Winter',
       year: 2026,
       name: 'Winter 2026',
-      termStart: new Date('2026-10-01'),
-      termEnd: new Date('2027-01-31'),
-      teachingStart: new Date('2026-10-01'),
-      teachingEnd: new Date('2027-01-20'),
-      advisingDeadline: new Date('2026-10-20'),
-      swapDeadline: new Date('2026-11-01'),
+      // Relative to today so it is always the term being scheduled (the earliest not ended).
+      termStart: days(-30),
+      termEnd: days(90),
+      teachingStart: days(-30),
+      teachingEnd: days(80),
+      advisingDeadline: days(10),
+      swapDeadline: days(20),
     });
 
     await SchedulingPreference.create({
@@ -132,9 +134,13 @@ test('requirement 62: draft creation shows submitted preferences and does not re
       assert.equal(draft.courses.length, 0);
     });
 
-    await t.test('an Advisor cannot create a draft for another Advisor or an unassigned student', async () => {
-      assert.equal((await call(advisor, studentWithoutPreferences._id)).status, 403);
-      assert.equal((await call(advisor, unassignedStudent._id)).status, 403);
+    await t.test('any active Advisor can create a draft, including for another Advisor\'s student', async () => {
+      const otherStudent = await makeUser('Other Advisor Student', 'advising_student', {
+        studentProfile: { assignedAdvisor: otherAdvisor._id },
+      });
+      const created = await call(advisor, otherStudent._id);
+      assert.equal(created.status, 201);
+      assert.equal(String(created.body.draft.student), String(otherStudent._id));
     });
 
     await t.test('authorization and target validation are enforced', async () => {
@@ -152,6 +158,45 @@ test('requirement 62: draft creation shows submitted preferences and does not re
       assert.equal(duplicate.status, 409);
       const openDraft = await ScheduleDraft.findOne({ student: student._id, finalizedAt: null });
       assert.equal(duplicate.body.draftId, String(openDraft._id));
+    });
+
+    await t.test('drafts are limited to the term being scheduled: not later or ended terms', async () => {
+      const termDates = (start, end) => ({ termStart: days(start), termEnd: days(end), teachingStart: days(start),
+        teachingEnd: days(end - 5), advisingDeadline: days(start - 10), swapDeadline: days(start + 10) });
+      const nextTerm = await Term.create({ season: 'Spring', year: 2027, name: 'Spring 2027', ...termDates(100, 200) });
+      const endedTerm = await Term.create({ season: 'Summer', year: 2026, name: 'Summer 2026', ...termDates(-120, -40) });
+      const later = await call(coordinator, studentWithoutPreferences._id, nextTerm._id);
+      assert.equal(later.status, 400);
+      assert.equal(later.body.error, 'Drafts can only be created for Winter 2026, the term being scheduled now.');
+      assert.equal((await call(coordinator, studentWithoutPreferences._id, endedTerm._id)).status, 400);
+    });
+
+    await t.test('a term that is already processed cannot get a second draft', async () => {
+      const processedStudent = await makeUser('Processed Draft Student', 'advising_student', {
+        studentProfile: { scheduleStatus: 'Processed', processedSchedule: { processedAt: new Date(), term: term._id, courses: [] } },
+      });
+      const sameTerm = await call(coordinator, processedStudent._id);
+      assert.equal(sameTerm.status, 409);
+      assert.match(sameTerm.body.error, /Winter 2026 schedule is already processed\. Reopen it/);
+      assert.equal(await ScheduleDraft.exists({ student: processedStudent._id }), null);
+    });
+
+    await t.test('simultaneous creates leave exactly one open draft', async () => {
+      const results = await Promise.all(Array.from({ length: 5 }, () => call(coordinator, unassignedStudent._id)));
+      assert.deepEqual(results.map((result) => result.status).sort(), [201, 409, 409, 409, 409]);
+      assert.equal(await ScheduleDraft.countDocuments({ student: unassignedStudent._id, finalizedAt: null }), 1);
+    });
+
+    await t.test('the database allows one open draft per student but any number of finalized ones', async () => {
+      await assert.rejects(
+        ScheduleDraft.create({ student: student._id, term: term._id }),
+        (error) => error.code === 11000,
+      );
+      await ScheduleDraft.create([
+        { student: student._id, term: term._id, finalizedAt: new Date('2026-01-01') },
+        { student: student._id, term: term._id, finalizedAt: new Date('2026-02-01') },
+      ]);
+      assert.equal(await ScheduleDraft.countDocuments({ student: student._id }), 3);
     });
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));

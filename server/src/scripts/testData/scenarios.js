@@ -1,5 +1,7 @@
 // What each advising-student scenario has in Winter 2026, besides its academic history
-// (history.js). `draft`:
+// (history.js). `reasons` are the advising reasons the student must end up with: 'transfer' and
+// 'undeclared_major' are stored as given, the others must follow from the history (the seed
+// recalculates them with services/advisingReasonsService.js and fails if they differ). `draft`:
 //   rfr            complete draft, validated and marked Ready for Student Review by `reviewer`
 //   complete       complete and valid draft, not marked
 //   incomplete     complete draft with one lab slot removed (blocking issue, hidden from student)
@@ -20,15 +22,16 @@ export const SCENARIOS = {
   },
   probation2: { reasons: ['probation'], preferences: true },
   probation1: { reasons: ['probation'] },
-  rfrRejected: { reasons: ['transfer'], draft: 'rfr', reviewer: 'karim', slotChanges: [{ status: 'rejected', component: 'tutorial' }] },
+  rfrRejected: { reasons: ['unattended_courses'], draft: 'rfr', reviewer: 'karim', slotChanges: [{ status: 'rejected', component: 'tutorial' }] },
   changePending: {
-    reasons: ['transfer'], draft: 'rfr', reviewer: 'karim', stored: 'Change Request Pending',
+    reasons: ['failed_courses'], draft: 'rfr', reviewer: 'karim', stored: 'Change Request Pending',
     slotChanges: [{ status: 'pending', component: 'lab' }, { status: 'approved', component: 'tutorial' }, { status: 'withdrawn', component: 'lecture' }],
   },
-  pendingApproval: { reasons: ['transfer'], draft: 'rfr', reviewer: 'karim', stored: 'Pending Approval', extraHours: { status: 'Pending' } },
+  // Semester 7 students cannot get extra hours with this catalogue (at most 3 hours outside the
+  // final year, and every short course is already passed), so these three scenarios have none.
+  pendingApproval: { reasons: ['transfer'], draft: 'rfr', reviewer: 'karim' },
   awaitingPayment: {
-    reasons: ['failed_courses'], draft: 'rfr', reviewer: 'mariamElSayed', stored: 'Awaiting Payment Choice',
-    extraHours: { status: 'Awaiting Payment Choice' },
+    reasons: ['failed_courses'], draft: 'rfr', reviewer: 'mariamElSayed',
     wallet: [{ amount: 5000, label: 'Refund of cancelled Summer 2026 course', sourceModel: 'SummerCourseCancellation', reference: 'SUM26-RF-2231' }],
   },
   deferred: {
@@ -37,32 +40,31 @@ export const SCENARIOS = {
     wallet: [{ amount: 300, label: 'Refund of duplicate transcript fee', sourceModel: 'TranscriptFeeRefund', reference: 'TRN-2026-0412' }],
   },
   processed: { reasons: ['transfer'], draft: 'processed' },
-  reopened: { reasons: ['transfer'], draft: 'reopened' },
+  reopened: { reasons: ['failed_courses'], draft: 'reopened' },
   rfrCoordinator: {
     reasons: ['transfer'], draft: 'rfr', reviewer: 'nadia',
     extraHours: { status: 'Rejected', code: 'DMET 502', note: 'Rejected: DMET 502 belongs to semester 7 of the CSEN plan, and students not graduating within a year may add at most three hours.' },
   },
   rfrAdvisor: { reasons: ['undeclared_major'], draft: 'rfr', reviewer: 'ahmedHassan' },
   incompleteLab: { reasons: ['transfer'], draft: 'incomplete' },
-  completeUnmarked: { reasons: ['transfer'], draft: 'complete' },
+  completeUnmarked: { reasons: ['unattended_courses'], draft: 'complete' },
   clash: { reasons: ['unattended_courses'], draft: 'clash', extraHours: { status: 'Withdrawn', code: 'DMET 502' } },
   readyToProcess: {
-    reasons: ['transfer'], draft: 'rfr', reviewer: 'karim', stored: 'Ready to Process',
-    extraHours: { status: 'Paid', settlementOption: 'Gateway' },
+    reasons: ['failed_courses'], draft: 'rfr', reviewer: 'karim',
   },
-  eligibleCourses: { reasons: ['transfer'], preferences: true },
-  transcriptMakeups: { reasons: ['transfer'] },
+  eligibleCourses: { reasons: ['undeclared_major'], preferences: true },
+  transcriptMakeups: { reasons: ['unattended_courses'] },
   noRecords: { reasons: ['transfer'] },
   planSubmitted: { reasons: ['transfer'], plan: { status: 'submitted', advisor: 'karim' } },
   planRejectedExitPending: {
-    reasons: ['transfer'],
+    reasons: ['unattended_courses'],
     exitExam: { status: 'pending', code: 'CSEN 704', reasonType: 'no_valid_placement',
       explanation: 'CSEN 704 is offered only in Winter and the final Winter term is already full with the remaining semester 9 courses.' },
     plan: { status: 'rejected', advisor: 'karim',
       note: 'CSEN 704 is still unassigned. Wait for the exit-exam decision or place it in a valid term, then resubmit.' },
   },
   planDraftExitRejected: {
-    reasons: ['transfer'],
+    reasons: ['failed_courses'],
     exitExam: { status: 'rejected', code: 'DMET 703', reasonType: 'not_offered',
       explanation: 'DMET 703 cannot be repeated before graduation.',
       note: 'DMET 703 is offered in Winter 2026 and the Winter term still has room: place it there instead.' },
@@ -93,10 +95,17 @@ export const SCENARIOS = {
   inactive: { reasons: ['transfer'] },
 };
 
+// Mirrors utils/workflowStatus.js deriveWorkflowStatus: a processed schedule wins, then any
+// request awaiting a decision (a mandatory-course removal, an exit exam or a submitted
+// graduation plan), then the draft's own state.
 export function expectedStatus(scenario) {
   if (scenario.stored) return scenario.stored;
-  if (scenario.draft === 'rfr') return 'Ready for Student Review';
   if (scenario.draft === 'processed') return 'Processed';
+  const awaitingDecision = scenario.removals?.some((removal) => removal.status === 'pending')
+    || scenario.exitExam?.status === 'pending' || scenario.plan?.status === 'submitted';
+  if (awaitingDecision) return 'Pending Approval';
+  if (scenario.draft === 'rfr') return 'Ready for Student Review';
+  if (scenario.draft === 'reopened') return 'Reopened';
   if (scenario.draft) return 'Draft';
   return 'Not Started';
 }
