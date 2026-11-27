@@ -8,6 +8,7 @@ import mongoose from 'mongoose';
 import { connectP7TestDatabase, dropP7TestDatabase, newP7TestDatabaseName } from './p7TestDatabase.js';
 import User from '../src/models/User.js';
 import AdvisorMembership from '../src/models/AdvisorMembership.js';
+import ExtraHoursRequest from '../src/models/ExtraHoursRequest.js';
 import financialRecordRouter, { EXPORT_RATE_LIMIT, financialExportRateLimitStore } from '../src/routes/financialRecordRoutes.js';
 import {
   applyStudentIds, buildFinancialRecordQuery, DEFAULT_FINANCIAL_RECORD_PAGE_SIZE, FINANCIAL_RECORD_STATUS_VALUES, FinancialRecordError, MAX_FINANCIAL_RECORD_PAGE_SIZE,
@@ -67,7 +68,7 @@ test('requirement 98: the financial-record query is built from request parameter
     assert.equal(collection, FINANCIAL_RECORD_SOURCES[0].collection);
     const branch = (stages) => stages.filter((stage) => stage.$match || stage.$sort || stage.$limit).map((stage) => Object.keys(stage)[0]);
     // First source: its own $match, $sort and a cut at page × limit (10), before the merge.
-    assert.deepEqual(pipeline[0], { $match: {} });
+    assert.deepEqual(pipeline[0], { $match: FINANCIAL_RECORD_SOURCES[0].baseMatch });
     const unionAt = pipeline.findIndex((stage) => stage.$unionWith);
     assert.deepEqual(branch(pipeline.slice(0, unionAt)), ['$match', '$sort', '$limit']);
     assert.deepEqual(pipeline[unionAt - 1], { $limit: 10 });
@@ -87,7 +88,7 @@ test('requirement 98: the financial-record query is built from request parameter
   await t.test('the total is one count per included source', () => {
     const counts = buildFinancialRecordCountPipelines(buildFinancialRecordQuery());
     assert.deepEqual(counts.map((count) => count.collection), FINANCIAL_RECORD_SOURCES.map((source) => source.collection));
-    for (const count of counts) assert.deepEqual(count.pipeline, [{ $match: {} }, { $count: 'count' }]);
+    counts.forEach((count, index) => assert.deepEqual(count.pipeline, [{ $match: FINANCIAL_RECORD_SOURCES[index].baseMatch }, { $count: 'count' }]));
   });
 
   await t.test('records are shaped into the DTO, tolerating missing values', () => {
@@ -97,7 +98,7 @@ test('requirement 98: the financial-record query is built from request parameter
     const date = new Date('2026-10-01T10:00:00Z');
     assert.deepEqual(toFinancialRecordDto({
       _id: recordId, studentRef: student, requestId: request, amountMinor: 150000, settlementOption: 'pay_now',
-      reference: { type: 'transaction', value: 'TX-1' }, relevantDate: date, status: 'paid',
+      reference: { type: 'transaction', value: 'TX-1' }, relevantDate: date, status: 'Paid',
       studentUser: [{ _id: student, fullName: 'Alpha Student', studentProfile: { studentId: '64-12345' } }],
     }), {
       recordId: String(recordId),
@@ -107,7 +108,7 @@ test('requirement 98: the financial-record query is built from request parameter
       settlementOption: 'pay_now',
       reference: { type: 'transaction', value: 'TX-1' },
       relevantDate: date,
-      status: 'paid',
+      status: 'Paid',
     });
     const sparse = toFinancialRecordDto({ _id: recordId, settlementOption: 'defer_to_next_installment', reference: { type: 'deferred' }, studentUser: [] });
     assert.deepEqual(sparse.student, { id: null, studentId: null, name: null });
@@ -143,24 +144,24 @@ test('requirement 99: search conditions are built safely', async (t) => {
     const branches = resolved.sources.find((part) => part.source.key === 'payment').rawMatch.$and[0].$or;
     assert.equal(branches.length, 3);
     assert.deepEqual(branches[0], { student: { $in: studentIds } });
-    assert.ok(branches.some((branch) => branch.request?.equals(requestId)));
-    assert.ok(branches.some((branch) => branch.transactionReference instanceof RegExp));
-    assert.ok(resolved.sources.find((part) => part.source.key === 'deferred_charge').rawMatch.$and[0].$or.some((branch) => branch.chargeReference instanceof RegExp));
+    assert.ok(branches.some((branch) => branch._id?.equals(requestId)));
+    assert.ok(branches.some((branch) => branch.paymentReference instanceof RegExp));
+    assert.ok(resolved.sources.find((part) => part.source.key === 'deferred_charge').rawMatch.$and[0].$or.some((branch) => branch.paymentReference instanceof RegExp));
   });
 
   await t.test('without a well-formed ObjectId, "any" skips the request-ID branch', () => {
     const branches = applyStudentIds(buildFinancialRecordQuery({ q: 'TX-1' }), [id()]).sources[0].rawMatch.$and[0].$or;
     assert.equal(branches.length, 2);
-    assert.ok(branches.every((branch) => !('request' in branch)));
+    assert.ok(branches.every((branch) => !('_id' in branch)));
   });
 
   await t.test('a student-ID search becomes a student _id condition in each source\'s own match', () => {
     const studentIds = [id()];
-    const query = buildFinancialRecordQuery({ q: '64-1', field: 'studentId', status: 'paid' });
+    const query = buildFinancialRecordQuery({ q: '64-1', field: 'studentId', status: 'Paid' });
     assert.deepEqual(query.sources[0].studentSearch, { mode: 'only' });
     const resolved = applyStudentIds(query, studentIds);
     assert.equal(resolved.studentSearchPattern, null);
-    assert.deepEqual(resolved.sources[0].rawMatch, { $and: [{ status: 'paid' }, { student: { $in: studentIds } }] });
+    assert.deepEqual(resolved.sources[0].rawMatch, { $and: [{ status: 'Paid' }, { student: { $in: studentIds } }] });
     assert.ok(!('studentSearch' in resolved.sources[0]));
   });
 
@@ -176,13 +177,13 @@ test('requirement 99: search conditions are built safely', async (t) => {
 
   await t.test('one field can be targeted, in each source\'s own field names', () => {
     assert.deepEqual(sourceKeys({ q: 'TX', field: 'transactionReference' }), ['payment'], 'only payments have transaction references');
-    assert.ok(partOf({ q: 'TX', field: 'transactionReference' }, 'payment').rawMatch.$and[0].transactionReference instanceof RegExp);
+    assert.ok(partOf({ q: 'TX', field: 'transactionReference' }, 'payment').rawMatch.$and[0].paymentReference instanceof RegExp);
     assert.deepEqual(sourceKeys({ q: 'DEF', field: 'deferredReference' }), ['deferred_charge']);
-    assert.ok(partOf({ q: 'DEF', field: 'deferredReference' }, 'deferred_charge').rawMatch.$and[0].chargeReference instanceof RegExp);
+    assert.ok(partOf({ q: 'DEF', field: 'deferredReference' }, 'deferred_charge').rawMatch.$and[0].paymentReference instanceof RegExp);
     assert.equal(buildFinancialRecordQuery({ q: 'TX', field: 'transactionReference' }).studentSearchPattern, null);
     const requestId = id();
     for (const key of ['payment', 'deferred_charge']) {
-      assert.ok(partOf({ q: String(requestId), field: 'requestId' }, key).rawMatch.$and[0].request.equals(requestId));
+      assert.ok(partOf({ q: String(requestId), field: 'requestId' }, key).rawMatch.$and[0]._id.equals(requestId));
     }
   });
 
@@ -193,7 +194,7 @@ test('requirement 99: search conditions are built safely', async (t) => {
   });
 
   await t.test('regex characters in the search text are matched literally', () => {
-    const patternOf = (q) => partOf({ q, field: 'transactionReference' }, 'payment').rawMatch.$and[0].transactionReference;
+    const patternOf = (q) => partOf({ q, field: 'transactionReference' }, 'payment').rawMatch.$and[0].paymentReference;
     assert.ok(patternOf('a.*(b)+[c]$').test('xx a.*(b)+[c]$ yy'));
     assert.ok(!patternOf('a.*(b)+[c]$').test('aXXb'));
     assert.ok(patternOf('tx-1').test('TX-1001'), 'case-insensitive');
@@ -230,13 +231,13 @@ test('requirement 100: filters are built per source and validated', async (t) =>
   await t.test('a date range is inclusive, in the university time zone, on each source\'s own date', () => {
     const range = { $gte: new Date('2026-09-30T21:00:00.000Z'), $lt: new Date('2026-10-05T21:00:00.000Z') };
     assert.deepEqual(rawOf({ dateFrom: '2026-10-01', dateTo: '2026-10-05' }, 'payment'), {
-      $and: [{ $or: [{ paidAt: range }, { paidAt: null, createdAt: range }] }],
+      $and: [{ $or: [{ updatedAt: range }, { updatedAt: null, createdAt: range }] }],
     });
     assert.deepEqual(rawOf({ dateFrom: '2026-10-01', dateTo: '2026-10-05' }, 'deferred_charge'), {
-      $and: [{ $or: [{ deferredAt: range }, { deferredAt: null, createdAt: range }] }],
+      $and: [{ $or: [{ updatedAt: range }, { updatedAt: null, createdAt: range }] }],
     });
-    assert.deepEqual(rawOf({ dateFrom: '2026-10-01' }, 'payment').$and[0].$or[0].paidAt, { $gte: range.$gte });
-    assert.deepEqual(rawOf({ dateTo: '2026-10-31' }, 'payment').$and[0].$or[0].paidAt, { $lt: new Date('2026-10-31T22:00:00.000Z') }, 'end of a month, across the DST change');
+    assert.deepEqual(rawOf({ dateFrom: '2026-10-01' }, 'payment').$and[0].$or[0].updatedAt, { $gte: range.$gte });
+    assert.deepEqual(rawOf({ dateTo: '2026-10-31' }, 'payment').$and[0].$or[0].updatedAt, { $lt: new Date('2026-10-31T22:00:00.000Z') }, 'end of a month, across the DST change');
     assert.ok(buildFinancialRecordQuery({ dateFrom: '2026-10-05', dateTo: '2026-10-05' }, cairo).sources.length === 2, 'a single day is allowed');
     assert.deepEqual(rawOf({ dateFrom: '', dateTo: '' }, 'payment'), {}, 'empty means not set');
   });
@@ -257,26 +258,28 @@ test('requirement 100: filters are built per source and validated', async (t) =>
   });
 
   await t.test('a status filters each source by its own field and leaves out sources that never hold it', () => {
-    assert.deepEqual(FINANCIAL_RECORD_STATUS_VALUES, ['paid', 'pending']);
-    assert.deepEqual(sourceKeys({ status: 'paid' }), ['payment']);
-    assert.deepEqual(rawOf({ status: 'paid' }, 'payment'), { $and: [{ status: 'paid' }] });
-    assert.deepEqual(sourceKeys({ status: 'pending' }), ['deferred_charge']);
-    for (const value of ['refunded', 'PAID', ['paid']]) invalid(() => buildFinancialRecordQuery({ status: value }));
+    assert.deepEqual(FINANCIAL_RECORD_STATUS_VALUES, ['Paid', 'Refunded', 'Deferred', 'Cancelled']);
+    assert.deepEqual(sourceKeys({ status: 'Paid' }), ['payment']);
+    assert.deepEqual(sourceKeys({ status: 'Refunded' }), ['payment']);
+    assert.deepEqual(rawOf({ status: 'Paid' }, 'payment'), { $and: [{ status: 'Paid' }] });
+    assert.deepEqual(sourceKeys({ status: 'Deferred' }), ['deferred_charge']);
+    assert.deepEqual(sourceKeys({ status: 'Cancelled' }), ['deferred_charge']);
+    for (const value of ['refunded', 'PAID', ['Paid'], 'Pending']) invalid(() => buildFinancialRecordQuery({ status: value }));
   });
 
   await t.test('filters and search combine with AND', () => {
-    const query = buildFinancialRecordQuery({ settlementOption: 'pay_now', status: 'paid', dateTo: '2026-09-30', q: 'TX-B1', field: 'transactionReference' }, cairo);
+    const query = buildFinancialRecordQuery({ settlementOption: 'pay_now', status: 'Paid', dateTo: '2026-09-30', q: 'TX-B1', field: 'transactionReference' }, cairo);
     assert.deepEqual(query.sources.map((part) => part.source.key), ['payment']);
     const conditions = query.sources[0].rawMatch.$and;
     assert.equal(conditions.length, 3);
     assert.ok(conditions[0].$or, 'date');
-    assert.deepEqual(conditions[1], { status: 'paid' });
-    assert.ok(conditions[2].transactionReference instanceof RegExp);
-    assert.deepEqual(query.filters, { q: 'TX-B1', field: 'transactionReference', dateFrom: '', dateTo: '2026-09-30', settlementOption: 'pay_now', status: 'paid' });
+    assert.deepEqual(conditions[1], { status: 'Paid' });
+    assert.ok(conditions[2].paymentReference instanceof RegExp);
+    assert.deepEqual(query.filters, { q: 'TX-B1', field: 'transactionReference', dateFrom: '', dateTo: '2026-09-30', settlementOption: 'pay_now', status: 'Paid' });
   });
 
   await t.test('filters that rule out every source give an empty query, not an error', () => {
-    const query = buildFinancialRecordQuery({ settlementOption: 'pay_now', status: 'pending' });
+    const query = buildFinancialRecordQuery({ settlementOption: 'pay_now', status: 'Deferred' });
     assert.deepEqual(query.sources, []);
     assert.equal(buildFinancialRecordPipeline(query), null);
     assert.deepEqual(buildFinancialRecordCountPipelines(query), []);
@@ -296,9 +299,10 @@ test('requirement 101: one record is opened with its request and settlement deta
     const recordId = id();
     const { collection, pipeline } = buildFinancialRecordDetailPipeline(recordId);
     assert.equal(collection, FINANCIAL_RECORD_SOURCES[0].collection);
-    assert.ok(pipeline[0].$match._id.equals(recordId));
+    assert.deepEqual(pipeline[0].$match.$and[0], FINANCIAL_RECORD_SOURCES[0].baseMatch, 'only that source\'s requests');
+    assert.ok(pipeline[0].$match.$and[1]._id.equals(recordId));
     for (const union of pipeline.filter((stage) => stage.$unionWith)) {
-      assert.ok(union.$unionWith.pipeline[0].$match._id.equals(recordId));
+      assert.ok(union.$unionWith.pipeline[0].$match.$and[1]._id.equals(recordId));
     }
     const lookups = pipeline.filter((stage) => stage.$lookup).map((stage) => stage.$lookup.from);
     assert.deepEqual(lookups, ['users', FINANCIAL_RECORD_REQUEST_SOURCE.collection]);
@@ -306,20 +310,19 @@ test('requirement 101: one record is opened with its request and settlement deta
 
   await t.test('details add the request, the settlement and an empty reversal history', () => {
     const recordId = id();
-    const request = id();
-    const installment = id();
+    const request = recordId;
     const submittedAt = new Date('2026-09-20T09:00:00Z');
     const details = toFinancialRecordDetailsDto({
       _id: recordId, sourceKey: 'deferred_charge', studentRef: id(), requestId: request, amountMinor: 90000,
-      settlementOption: 'defer_to_next_installment', reference: { type: 'deferred', value: 'DEF-1' }, relevantDate: submittedAt, status: 'pending',
-      studentUser: [], raw: { installment, createdAt: submittedAt, secretNote: 'never shown' },
-      requestDocument: [{ _id: request, requestedHours: 3, status: 'approved', submittedAt, decidedAt: null }],
+      settlementOption: 'defer_to_next_installment', reference: { type: 'deferred', value: 'INST-1' }, relevantDate: submittedAt, status: 'Deferred',
+      studentUser: [], raw: { settlementOption: 'Installment', createdAt: submittedAt, secretNote: 'never shown' },
+      requestDocument: [{ _id: request, totalCreditHours: 3, status: 'Deferred', createdAt: submittedAt, coordinatorDecisionAt: null }],
     });
     assert.deepEqual(details.request, {
-      id: String(request), found: true, hoursRequested: 3, status: 'approved', submittedAt, decidedAt: null, createdAt: null, updatedAt: null,
+      id: String(request), found: true, hoursRequested: 3, status: 'Deferred', submittedAt, decidedAt: null, createdAt: submittedAt, updatedAt: null,
     });
     assert.equal(details.settlement.kind, 'deferred_charge');
-    assert.equal(details.settlement.installment, String(installment));
+    assert.equal(details.settlement.method, 'Installment');
     assert.equal(details.settlement.createdAt, submittedAt);
     assert.deepEqual(details.reversalHistory, []);
     assert.ok(!JSON.stringify(details).includes('never shown'), 'raw source fields are not exposed');
@@ -333,7 +336,7 @@ test('requirement 101: one record is opened with its request and settlement deta
     });
     assert.equal(details.request.found, false);
     assert.equal(details.request.hoursRequested, null);
-    assert.ok(!('installment' in details.settlement), 'payments have no installment');
+    assert.equal(details.settlement.method, null, 'an unknown settlement method is shown as not recorded');
   });
 });
 
@@ -341,7 +344,7 @@ test('requirement 127: export columns follow the requirement 98 fields', async (
   const record = {
     recordId: 'r1', student: { id: 's1', studentId: '64-1', name: 'منى عادل' }, request: { id: 'q1' },
     amount: { minor: 150005, currency: 'EGP' }, settlementOption: 'pay_now',
-    reference: { type: 'transaction', value: '=HYPERLINK("x")' }, relevantDate: new Date('2026-10-01T10:00:00Z'), status: 'paid',
+    reference: { type: 'transaction', value: '=HYPERLINK("x")' }, relevantDate: new Date('2026-10-01T10:00:00Z'), status: 'Paid',
   };
   const cells = Object.fromEntries(FINANCIAL_RECORD_EXPORT_COLUMNS.map((column) => [column.header, column.value(record)]));
 
@@ -405,46 +408,44 @@ test('requirement 98: Coordinators and Administrators view extra-hours financial
       assert.equal((await list('', await cookieFor(admin))).status, 200);
     });
 
-    await t.test('missing P6 source collections are reported, not shown as "no records"', async (st) => {
+    await t.test('a missing P6 source collection is reported, not shown as "no records"', async (st) => {
+      // Loading Person 6's model creates its collection; remove it to see what P7 does without it.
+      await ExtraHoursRequest.init();
+      await mongoose.connection.db.dropCollection(P6_COLLECTIONS.requests).catch(() => {});
       resetFinancialRecordSourceCheck();
       const warn = st.mock.method(console, 'warn', () => {});
       const emptyPage = { page: 1, limit: DEFAULT_FINANCIAL_RECORD_PAGE_SIZE, total: 0, totalPages: 0 };
-      const { payments: paymentsName, deferredCharges: deferredName, requests: requestsName } = P6_COLLECTIONS;
+      const { requests: requestsName } = P6_COLLECTIONS;
 
       const listed = await list('', coordinatorCookie);
       assert.equal(listed.status, 200, 'not a 500');
-      assert.deepEqual(listed.body, { records: [], pagination: emptyPage, meta: { sourcesMissing: [paymentsName, deferredName] } });
+      assert.deepEqual(listed.body, { records: [], pagination: emptyPage, meta: { sourcesMissing: [requestsName] } });
       assert.equal((await list('?q=TX', coordinatorCookie)).status, 200);
 
       const detail = await fetch(`${base}/api/extra-hours-financial-records/${id()}`, { headers: { Cookie: coordinatorCookie } });
       assert.equal(detail.status, 200, 'not a 404 or 500');
-      assert.deepEqual(await detail.json(), { record: null, meta: { sourcesMissing: [paymentsName, deferredName, requestsName] } });
+      assert.deepEqual(await detail.json(), { record: null, meta: { sourcesMissing: [requestsName] } });
 
       const exported = await fetch(`${base}/api/extra-hours-financial-records/export`, { headers: { Cookie: coordinatorCookie } });
       assert.equal(exported.status, 200);
-      assert.equal(exported.headers.get('x-financial-record-sources-missing'), `${paymentsName},${deferredName}`);
+      assert.equal(exported.headers.get('x-financial-record-sources-missing'), requestsName);
       const csv = new TextDecoder('utf-8', { ignoreBOM: true }).decode(await exported.arrayBuffer());
       assert.equal(csv.slice(1).trimEnd().split('\r\n').length, 1, 'header row only');
 
       // One warning per missing collection per process, however many calls are made.
-      assert.equal(warn.mock.callCount(), 3);
-      assert.ok(warn.mock.calls.every((call) => /source collection "extra_hours_/.test(call.arguments[0])));
+      assert.equal(warn.mock.callCount(), 1);
+      assert.ok(warn.mock.calls.every((call) => /source collection "extra_hours_requests"/.test(call.arguments[0])));
     });
 
     await t.test('the source check is cached for about a minute, then refreshed', async (st) => {
       resetFinancialRecordSourceCheck();
       st.mock.method(console, 'warn', () => {});
-      const { payments: paymentsName, deferredCharges: deferredName } = P6_COLLECTIONS;
-      assert.deepEqual(await findMissingFinancialRecordSources(LIST_SOURCE_COLLECTIONS, { now: 0 }), [paymentsName, deferredName]);
-      await mongoose.connection.db.createCollection(paymentsName);
-      assert.deepEqual(await findMissingFinancialRecordSources(LIST_SOURCE_COLLECTIONS, { now: SOURCE_CHECK_TTL_MS - 1 }), [paymentsName, deferredName], 'still cached');
-      assert.deepEqual(await findMissingFinancialRecordSources(LIST_SOURCE_COLLECTIONS, { now: SOURCE_CHECK_TTL_MS }), [deferredName], 'refreshed');
-
-      // One source present, one missing: still an empty list that names the missing one.
-      const partial = await list('', coordinatorCookie);
-      assert.equal(partial.status, 200);
-      assert.deepEqual(partial.body.records, []);
-      assert.deepEqual(partial.body.meta.sourcesMissing, [deferredName]);
+      const { requests: requestsName } = P6_COLLECTIONS;
+      assert.deepEqual(LIST_SOURCE_COLLECTIONS, [requestsName], 'both sources read the one requests collection');
+      assert.deepEqual(await findMissingFinancialRecordSources(LIST_SOURCE_COLLECTIONS, { now: 0 }), [requestsName]);
+      await mongoose.connection.db.createCollection(requestsName);
+      assert.deepEqual(await findMissingFinancialRecordSources(LIST_SOURCE_COLLECTIONS, { now: SOURCE_CHECK_TTL_MS - 1 }), [requestsName], 'still cached');
+      assert.deepEqual(await findMissingFinancialRecordSources(LIST_SOURCE_COLLECTIONS, { now: SOURCE_CHECK_TTL_MS }), [], 'refreshed');
 
       // If the check itself fails, nothing is reported missing and the call carries on.
       resetFinancialRecordSourceCheck();
@@ -453,18 +454,51 @@ test('requirement 98: Coordinators and Administrators view extra-hours financial
       resetFinancialRecordSourceCheck();
     });
 
-    // Documents shaped as the assumed P6 contract (docs/p7/P6_CONTRACT.md).
-    const [payments, deferred] = FINANCIAL_RECORD_SOURCES.map((source) => mongoose.connection.db.collection(source.collection));
+    // Person 6 keeps each charge on its extra-hours request (extra_hours_requests). The tests
+    // describe charges by what matters to P7; toRequest writes them as Person 6 stores them.
+    const requestsCollection = mongoose.connection.db.collection(P6_COLLECTIONS.requests);
+    const termId = id();
+    const P6_STATUS = { paid: 'Paid', pending: 'Deferred' };
+    function toRequest(charge, kind) {
+      const { _id, request, amountMinor, transactionReference, chargeReference, paidAt, deferredAt, status, settlementOption, ...rest } = charge;
+      const date = paidAt ?? deferredAt;
+      return {
+        _id: _id ?? request ?? id(),
+        advisor: advisor._id, term: termId, courses: [], totalCreditHours: 3,
+        totalCostMinor: amountMinor,
+        paymentReference: transactionReference ?? chargeReference,
+        settlementOption: settlementOption ?? (kind === 'payment' ? 'Wallet' : 'Installment'),
+        status: P6_STATUS[status] ?? status,
+        ...(date ? { updatedAt: date } : {}),
+        ...rest,
+      };
+    }
+    const renameFilter = (filter) => Object.fromEntries(Object.entries(filter).map(([key, value]) => [
+      key === 'transactionReference' || key === 'chargeReference' ? 'paymentReference' : key, value]));
+    // One stand-in per source with the few collection calls the tests use.
+    const sourceCollection = (kind) => {
+      const source = FINANCIAL_RECORD_SOURCES.find((candidate) => candidate.key === kind);
+      return {
+        insertOne: (charge) => requestsCollection.insertOne(toRequest(charge, kind)),
+        insertMany: (charges) => requestsCollection.insertMany(charges.map((charge) => toRequest(charge, kind))),
+        deleteOne: (filter) => requestsCollection.deleteOne(renameFilter(filter)),
+        deleteMany: (filter) => requestsCollection.deleteMany(renameFilter(filter)),
+        countDocuments: () => requestsCollection.countDocuments(source.baseMatch),
+      };
+    };
+    const payments = sourceCollection('payment');
+    const deferred = sourceCollection('deferred_charge');
+    // The record IS the request, so a record's ID and its request ID are the same.
     const requestA = id();
     const requestB = id();
-    const paymentId = id();
-    const deferredId = id();
+    const paymentId = requestA;
+    const deferredId = requestB;
     await payments.insertOne({
-      _id: paymentId, student: studentUser._id, request: requestA, amountMinor: 150000,
+      _id: paymentId, student: studentUser._id, amountMinor: 150000,
       transactionReference: 'TX-1001', paidAt: new Date('2026-10-01T10:00:00Z'), status: 'paid',
     });
     await deferred.insertOne({
-      _id: deferredId, student: studentUser._id, request: requestB, amountMinor: 90000,
+      _id: deferredId, student: studentUser._id, amountMinor: 90000,
       chargeReference: 'DEF-2001', deferredAt: new Date('2026-10-05T10:00:00Z'), status: 'pending',
     });
     for (let index = 0; index < 23; index += 1) {
@@ -473,6 +507,12 @@ test('requirement 98: Coordinators and Administrators view extra-hours financial
         paidAt: new Date(Date.UTC(2026, 8, 1, 0, index)), status: 'paid',
       });
     }
+    // Requests that are not settled are not financial records.
+    await requestsCollection.insertMany([
+      { student: studentUser._id, advisor: advisor._id, term: termId, courses: [], totalCreditHours: 3, totalCostMinor: 1, status: 'Pending', settlementOption: null, updatedAt: new Date('2026-10-01T11:00:00Z') },
+      { student: studentUser._id, advisor: advisor._id, term: termId, courses: [], totalCreditHours: 3, totalCostMinor: 1, status: 'Awaiting Payment Choice', settlementOption: null, updatedAt: new Date('2026-10-01T11:00:00Z') },
+      { student: studentUser._id, advisor: advisor._id, term: termId, courses: [], totalCreditHours: 3, totalCostMinor: 1, status: 'Rejected', settlementOption: null, updatedAt: new Date('2026-10-01T11:00:00Z') },
+    ]);
     // The source collections exist now; forget the cached "missing" result.
     resetFinancialRecordSourceCheck();
 
@@ -490,7 +530,7 @@ test('requirement 98: Coordinators and Administrators view extra-hours financial
           settlementOption: 'defer_to_next_installment',
           reference: { type: 'deferred', value: 'DEF-2001' },
           relevantDate: '2026-10-05T10:00:00.000Z',
-          status: 'pending',
+          status: 'Deferred',
         },
         {
           recordId: String(paymentId),
@@ -500,7 +540,7 @@ test('requirement 98: Coordinators and Administrators view extra-hours financial
           settlementOption: 'pay_now',
           reference: { type: 'transaction', value: 'TX-1001' },
           relevantDate: '2026-10-01T10:00:00.000Z',
-          status: 'paid',
+          status: 'Paid',
         },
       ]);
     });
@@ -635,11 +675,12 @@ test('requirement 98: Coordinators and Administrators view extra-hours financial
       // Settlement option and status, each alone.
       assert.deepEqual(await ids('?settlementOption=defer_to_next_installment'), [String(deferredId)]);
       assert.equal(await totalOf('?settlementOption=pay_now'), 24);
-      assert.deepEqual(await ids('?status=pending'), [String(deferredId)]);
-      assert.equal(await totalOf('?status=paid'), 24);
+      assert.deepEqual(await ids('?status=Deferred'), [String(deferredId)]);
+      assert.equal(await totalOf('?status=Paid'), 24);
+      assert.equal(await totalOf('?status=Refunded'), 0);
 
       // Filters and search together (AND).
-      assert.equal(await totalOf('?field=transactionReference&q=TX-B1&dateTo=2026-09-30&status=paid'), 11);
+      assert.equal(await totalOf('?field=transactionReference&q=TX-B1&dateTo=2026-09-30&status=Paid'), 11);
       assert.deepEqual(await ids('?q=64-12345&settlementOption=defer_to_next_installment'), [String(deferredId)], 'student search with a filter');
       const none = await list('?field=transactionReference&q=TX&settlementOption=defer_to_next_installment', coordinatorCookie);
       assert.equal(none.status, 200, 'filters that rule out every source are not an error');
@@ -664,7 +705,7 @@ test('requirement 98: Coordinators and Administrators view extra-hours financial
       assert.deepEqual(paged, everything);
 
       // Invalid values are refused with a message.
-      for (const query of ['?status=refunded', '?settlementOption=cash', '?dateFrom=2026-02-30', '?dateTo=10-05-2026', '?dateFrom=2026-10-06&dateTo=2026-10-05', '?status=paid&status=pending']) {
+      for (const query of ['?status=refunded', '?settlementOption=cash', '?dateFrom=2026-02-30', '?dateTo=10-05-2026', '?dateFrom=2026-10-06&dateTo=2026-10-05', '?status=Paid&status=Deferred', '?status=Pending']) {
         const { status, body } = await list(query, coordinatorCookie);
         assert.equal(status, 400, query);
         assert.ok(body.error, query);
@@ -681,15 +722,10 @@ test('requirement 98: Coordinators and Administrators view extra-hours financial
     });
 
     await t.test('requirement 101: a record opens with its request and settlement details', async () => {
-      const requests = mongoose.connection.db.collection(FINANCIAL_RECORD_REQUEST_SOURCE.collection);
-      await requests.insertOne({
-        _id: requestA, student: studentUser._id, requestedHours: 3, status: 'approved',
-        submittedAt: new Date('2026-09-28T08:00:00Z'), decidedAt: new Date('2026-09-29T08:00:00Z'),
-      });
-      // The requests collection exists now; forget the cached "missing" result.
-      resetFinancialRecordSourceCheck();
-      const installment = id();
-      await deferred.updateOne({ _id: deferredId }, { $set: { installment } });
+      // The request's own details live on the same document.
+      await requestsCollection.updateOne({ _id: requestA }, { $set: {
+        totalCreditHours: 4, createdAt: new Date('2026-09-28T08:00:00Z'), coordinatorDecisionAt: new Date('2026-09-29T08:00:00Z'),
+      } });
       const open = async (recordId, auth = coordinatorCookie) => {
         const response = await fetch(`${base}/api/extra-hours-financial-records/${recordId}`, { headers: auth ? { Cookie: auth } : {} });
         return { status: response.status, body: await response.json() };
@@ -700,19 +736,27 @@ test('requirement 98: Coordinators and Administrators view extra-hours financial
       assert.equal(body.record.recordId, String(paymentId));
       assert.deepEqual(body.record.student, { id: String(studentUser._id), studentId: '64-12345', name: 'Alpha Student' });
       assert.deepEqual(body.record.request, {
-        id: String(requestA), found: true, hoursRequested: 3, status: 'approved',
-        submittedAt: '2026-09-28T08:00:00.000Z', decidedAt: '2026-09-29T08:00:00.000Z', createdAt: null, updatedAt: null,
+        id: String(requestA), found: true, hoursRequested: 4, status: 'Paid',
+        submittedAt: '2026-09-28T08:00:00.000Z', decidedAt: '2026-09-29T08:00:00.000Z',
+        createdAt: '2026-09-28T08:00:00.000Z', updatedAt: '2026-10-01T10:00:00.000Z',
       });
       assert.deepEqual(body.record.settlement, {
         kind: 'payment', reference: { type: 'transaction', value: 'TX-1001' }, amount: { minor: 150000, currency: 'EGP' },
-        date: '2026-10-01T10:00:00.000Z', status: 'paid', createdAt: null, updatedAt: null,
+        date: '2026-10-01T10:00:00.000Z', status: 'Paid', method: 'Wallet',
+        createdAt: '2026-09-28T08:00:00.000Z', updatedAt: '2026-10-01T10:00:00.000Z',
       });
       assert.deepEqual(body.record.reversalHistory, []);
+      assert.deepEqual(body.record.reversal, { eligible: true, kind: 'refund', reason: null }, 'requirement 102 can refund it');
 
       const { body: deferredBody } = await open(deferredId, await cookieFor(admin));
       assert.equal(deferredBody.record.settlement.kind, 'deferred_charge');
-      assert.equal(deferredBody.record.settlement.installment, String(installment));
-      assert.equal(deferredBody.record.request.found, false, 'requestB has no request document');
+      assert.equal(deferredBody.record.settlement.method, 'Installment');
+      assert.equal(deferredBody.record.request.found, true, 'the record is its own request');
+      assert.deepEqual(deferredBody.record.reversal, { eligible: true, kind: 'cancellation', reason: null });
+
+      // A request that is not settled is not a financial record.
+      const pending = await requestsCollection.findOne({ status: 'Pending' });
+      assert.equal((await open(pending._id)).status, 404);
 
       assert.equal((await open(id())).status, 404);
       for (const bad of ['abc', 'aaaaaaaaaaaa', `${paymentId}0`]) assert.equal((await open(bad)).status, 400, bad);
@@ -745,7 +789,7 @@ test('requirement 98: Coordinators and Administrators view extra-hours financial
       const all = rows((await exportCsv('')).text);
       assert.equal(all.length - 1, 25);
       const deferredRow = all.find((line) => line.startsWith(String(deferredId)));
-      assert.equal(deferredRow, `${deferredId},64-12345,Alpha Student,${requestB},900.00,EGP,Deferred to next installment,deferred,DEF-2001,${formatCsvDateTime('2026-10-05T10:00:00Z')},pending`);
+      assert.equal(deferredRow, `${deferredId},64-12345,Alpha Student,${requestB},900.00,EGP,Deferred to next installment,deferred,DEF-2001,${formatCsvDateTime('2026-10-05T10:00:00Z')},Deferred`);
 
       assert.equal(rows((await exportCsv('?q=nothing-matches-this')).text).length, 1, 'just the header');
       assert.equal((await exportCsv('?field=email&q=x')).response.status, 400);
@@ -792,7 +836,7 @@ test('requirement 98: Coordinators and Administrators view extra-hours financial
             state.yielded += 1;
             yield {
               _id: id(), studentRef: id(), requestId: id(), amountMinor: 100, settlementOption: 'pay_now',
-              reference: { type: 'transaction', value: `TX-STREAM-${index}-${'x'.repeat(200)}` }, relevantDate: new Date(), status: 'paid', studentUser: [],
+              reference: { type: 'transaction', value: `TX-STREAM-${index}-${'x'.repeat(200)}` }, relevantDate: new Date(), status: 'Paid', studentUser: [],
             };
           }
         },

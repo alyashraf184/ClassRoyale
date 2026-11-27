@@ -5,6 +5,7 @@ import Dropdown from '../components/Dropdown.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 import { exportLimitMessage, saveCsvDownload } from './p7/download.js';
 import useDebouncedSearch from './p7/useDebouncedSearch.js';
+import { ReversalAction, ReversalHistory } from './p7/ReversalPanel.jsx';
 import './p7/p7.css';
 
 const PAGE_SIZE = 20;
@@ -35,12 +36,16 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? 'Not recorded' : date.toLocaleString();
 }
 
-// Requirement 100: status filter values. Keep in step with FINANCIAL_RECORD_STATUSES in
-// server/src/services/financialRecordSources.js (assumed P6 values, see P6_CONTRACT.md).
+// Requirement 100: status filter values, as Person 6 stores them. Keep in step with
+// FINANCIAL_RECORD_STATUSES in server/src/services/financialRecordSources.js.
 const STATUS_OPTIONS = [
-  ['paid', 'Paid'],
-  ['pending', 'Pending'],
+  ['Paid', 'Paid'],
+  ['Refunded', 'Refunded'],
+  ['Deferred', 'Deferred (unpaid)'],
+  ['Cancelled', 'Cancelled'],
 ];
+
+const METHOD_LABELS = { Wallet: 'Wallet', Gateway: 'Card gateway', Installment: 'Next installment' };
 
 const EMPTY_FILTERS = { dateFrom: '', dateTo: '', settlementOption: '', status: '' };
 
@@ -145,6 +150,9 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState('');
   const [detailsRefresh, setDetailsRefresh] = useState(0);
+  // Requirement 102: the confirmation shown after a refund or cancellation.
+  const [reversalMessage, setReversalMessage] = useState('');
+  useEffect(() => { setReversalMessage(''); }, [selectedRecordId]);
 
   useEffect(() => {
     if (!selectedRecordId) return undefined;
@@ -330,14 +338,25 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
             <div><dt>Amount</dt><dd>{formatAmount(settlement.amount)}</dd></div>
             <div><dt>{settlement.kind === 'deferred_charge' ? 'Deferred' : 'Paid'}</dt><dd>{formatDate(settlement.date)}</dd></div>
             <div><dt>Status</dt><dd>{settlement.status || 'Not recorded'}</dd></div>
-            {settlement.kind === 'deferred_charge' && <div><dt>Installment</dt><dd>{settlement.installment || 'Not recorded'}</dd></div>}
+            <div><dt>Settled by</dt><dd>{METHOD_LABELS[settlement.method] || settlement.method || 'Not recorded'}</dd></div>
             <div><dt>Created</dt><dd>{formatDate(settlement.createdAt)}</dd></div>
             <div><dt>Last updated</dt><dd>{formatDate(settlement.updatedAt)}</dd></div>
           </dl>
 
+          <h3>{details.reversal?.kind === 'cancellation' ? 'Cancel deferred charge' : 'Refund'}</h3>
+          {reversalMessage && <p className="admin-notice" role="status">{reversalMessage}</p>}
+          <ReversalAction
+            record={details}
+            onSessionExpired={onSessionExpired}
+            onReversed={(record, message) => {
+              setDetails(record);
+              setReversalMessage(message || 'Done.');
+              setRefresh((value) => value + 1);
+            }}
+          />
+
           <h3>Reversal history</h3>
-          {/* Requirement 102 fills reversalHistory and renders its entries here. */}
-          <p className="admin-empty">No refunds or cancellations have been recorded for this charge.</p>
+          <ReversalHistory entries={details.reversalHistory} />
         </>}
       </section>
     );

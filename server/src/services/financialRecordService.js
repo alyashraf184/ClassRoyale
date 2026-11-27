@@ -6,6 +6,7 @@ import {
   FINANCIAL_RECORD_DETAIL_FIELDS, FINANCIAL_RECORD_REQUEST_SOURCE, normaliseSourceStage, SETTLEMENT_OPTIONS,
 } from './financialRecordSources.js';
 import { formatCsvDateTime } from '../utils/csvExport.js';
+import { listReversalHistory, reversalEligibility } from './extraHoursReversalService.js';
 import {
   DETAIL_SOURCE_COLLECTIONS, findMissingFinancialRecordSources, LIST_SOURCE_COLLECTIONS,
 } from './financialRecordSourceCheck.js';
@@ -39,9 +40,17 @@ function assertResolved(sources) {
 // indexes can be used), then it is normalised, sorted newest first and cut to the first
 // `take` records. Records past `take` in one source can never reach the requested page of
 // the merged list, so the cut is safe.
+// One source's documents (its baseMatch) that also satisfy the query's own conditions.
+export function sourceMatch(source, rawMatch = {}) {
+  const base = source.baseMatch ?? {};
+  if (!Object.keys(rawMatch).length) return base;
+  if (!Object.keys(base).length) return rawMatch;
+  return { $and: [base, rawMatch] };
+}
+
 function sourceBranch({ source, rawMatch }, sort, take) {
   return [
-    { $match: rawMatch },
+    { $match: sourceMatch(source, rawMatch) },
     normaliseSourceStage(source),
     { $sort: sort },
     { $limit: take },
@@ -74,7 +83,7 @@ export function buildFinancialRecordCountPipelines({ sources }) {
   assertResolved(sources);
   return sources.map(({ source, rawMatch }) => ({
     collection: source.collection,
-    pipeline: [{ $match: rawMatch }, { $count: 'count' }],
+    pipeline: [{ $match: sourceMatch(source, rawMatch) }, { $count: 'count' }],
   }));
 }
 
@@ -130,7 +139,7 @@ export function toFinancialRecordDto(record) {
 export function buildFinancialRecordDetailPipeline(recordId) {
   const sourceStages = (source) => {
     const { $project } = normaliseSourceStage(source);
-    return [{ $match: { _id: recordId } }, { $project: { ...$project, raw: '$$ROOT' } }];
+    return [{ $match: sourceMatch(source, { _id: recordId }) }, { $project: { ...$project, raw: '$$ROOT' } }];
   };
   const requestFields = Object.values(FINANCIAL_RECORD_REQUEST_SOURCE.fields);
   // The same builder as the list and export; with no filters it includes every source.
@@ -189,7 +198,7 @@ export function toFinancialRecordDetailsDto(record) {
       createdAt: valueOrNull(raw.createdAt),
       updatedAt: valueOrNull(raw.updatedAt),
     },
-    // Requirement 102 fills this with refunds and cancellations.
+    // Requirement 102: filled in by getFinancialRecord from extra_hours_reversals.
     reversalHistory: [],
   };
 }
@@ -202,7 +211,11 @@ export async function getFinancialRecord(recordId) {
   const { collection, pipeline } = buildFinancialRecordDetailPipeline(recordId);
   const [record] = await mongoose.connection.db.collection(collection).aggregate(pipeline).toArray();
   if (!record) throw new FinancialRecordError('NOT_FOUND', 'Financial record not found.');
-  return { record: toFinancialRecordDetailsDto(record), meta: { sourcesMissing } };
+  const details = toFinancialRecordDetailsDto(record);
+  // Requirement 102: the retained refunds and cancellations, and whether one is possible now.
+  details.reversalHistory = await listReversalHistory(record._id);
+  details.reversal = reversalEligibility(record.raw);
+  return { record: details, meta: { sourcesMissing } };
 }
 
 // Requirement 127: the most rows one export may contain.

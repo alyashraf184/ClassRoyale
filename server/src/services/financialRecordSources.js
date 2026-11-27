@@ -1,18 +1,17 @@
 // Requirement 98 (Person 7): the ONLY place that names Person 6's extra-hours data.
 //
-// Person 6's models (reqs 83–97) do not exist yet, so these collection and field names are
-// an ASSUMED contract — see docs/p7/P6_CONTRACT.md. When P6 ships, change this file to
-// match them; the query builder, service, route and page read only the normalised fields
-// produced by normaliseSourceStage below.
+// Person 6 (reqs 83–97) keeps every extra-hours charge on the request itself, in the
+// `extra_hours_requests` collection (model ExtraHoursRequest): a request settled by Wallet or
+// Gateway has status `Paid`, one added to the next installment has status `Deferred`, and
+// requirement 102 (P7) moves them to `Refunded` / `Cancelled`. So both "sources" below read the
+// same collection; `baseMatch` picks out each source's requests. See docs/p7/P6_CONTRACT.md.
 //
-// P7 only reads these collections (raw driver, no models registered here) and never writes.
+// The query builder, service, route and page read only the normalised fields produced by
+// normaliseSourceStage below. P7 reads these documents with the raw driver; only
+// requirement 102 (extraHoursReversalService.js) writes to them.
 
-// The Person 6 collection names P7 expects, in ONE place: if P6 names them differently,
-// change them here. Missing collections are reported as meta.sourcesMissing (see
-// financialRecordSourceCheck.js) instead of silently looking like "no records".
+// The Person 6 collection P7 reads, in ONE place.
 export const P6_COLLECTIONS = {
-  payments: 'extra_hours_payments',
-  deferredCharges: 'extra_hours_deferred_charges',
   requests: 'extra_hours_requests',
 };
 
@@ -21,62 +20,70 @@ export const SETTLEMENT_OPTIONS = {
   defer_to_next_installment: 'Deferred to next installment',
 };
 
+// Person 6's settlementOption values behind each P7 settlement option.
+export const P6_SETTLEMENT_METHODS = {
+  pay_now: ['Wallet', 'Gateway'],
+  defer_to_next_installment: ['Installment'],
+};
+
 export const REFERENCE_TYPES = ['transaction', 'deferred'];
 
-// Requirement 100: the status values each source can hold (ASSUMED, see P6_CONTRACT.md).
-// A status filter must be one of these; it also rules out sources that never hold it.
+// Requirement 100: the status values each source can hold, exactly as Person 6 stores them.
+// `Refunded` and `Cancelled` are set by requirement 102.
 export const FINANCIAL_RECORD_STATUSES = {
-  payment: ['paid'],
-  deferred_charge: ['pending'],
+  payment: ['Paid', 'Refunded'],
+  deferred_charge: ['Deferred', 'Cancelled'],
+};
+
+const REQUEST_FIELDS = {
+  student: 'student',
+  // The record IS the request, so the request ID is the document's own _id.
+  request: '_id',
+  amountMinor: 'totalCostMinor',
+  reference: 'paymentReference',
+  // Person 6 stores no settlement date; the last change to the request is the closest.
+  relevantDate: 'updatedAt',
+  status: 'status',
 };
 
 export const FINANCIAL_RECORD_SOURCES = [
   {
     key: 'payment',
-    collection: P6_COLLECTIONS.payments,
+    collection: P6_COLLECTIONS.requests,
+    baseMatch: { settlementOption: { $in: P6_SETTLEMENT_METHODS.pay_now }, status: { $in: FINANCIAL_RECORD_STATUSES.payment } },
     settlementOption: 'pay_now',
     referenceType: 'transaction',
-    fields: {
-      student: 'student',
-      request: 'request',
-      amountMinor: 'amountMinor',
-      reference: 'transactionReference',
-      relevantDate: 'paidAt',
-      status: 'status',
-    },
+    fields: REQUEST_FIELDS,
   },
   {
     key: 'deferred_charge',
-    collection: P6_COLLECTIONS.deferredCharges,
+    collection: P6_COLLECTIONS.requests,
+    baseMatch: {
+      settlementOption: { $in: P6_SETTLEMENT_METHODS.defer_to_next_installment },
+      status: { $in: FINANCIAL_RECORD_STATUSES.deferred_charge },
+    },
     settlementOption: 'defer_to_next_installment',
     referenceType: 'deferred',
-    fields: {
-      student: 'student',
-      request: 'request',
-      amountMinor: 'amountMinor',
-      reference: 'chargeReference',
-      relevantDate: 'deferredAt',
-      status: 'status',
-    },
+    fields: REQUEST_FIELDS,
   },
 ];
 
-// Requirement 101: the extra-hours request a charge belongs to (ASSUMED — see the contract).
+// Requirement 101: the extra-hours request a charge belongs to (the same document).
 export const FINANCIAL_RECORD_REQUEST_SOURCE = {
   collection: P6_COLLECTIONS.requests,
   fields: {
-    hoursRequested: 'requestedHours',
+    hoursRequested: 'totalCreditHours',
     status: 'status',
-    submittedAt: 'submittedAt',
-    decidedAt: 'decidedAt',
+    submittedAt: 'createdAt',
+    decidedAt: 'coordinatorDecisionAt',
   },
 };
 
 // Requirement 101: source-specific details shown only on the details view, read from the
-// raw source document. Deferred charges also name the installment they were added to.
+// raw source document: how the student settled (Wallet, Gateway or Installment).
 export const FINANCIAL_RECORD_DETAIL_FIELDS = {
-  payment: {},
-  deferred_charge: { installment: 'installment' },
+  payment: { method: 'settlementOption' },
+  deferred_charge: { method: 'settlementOption' },
 };
 
 // Maps one source's documents onto the shared record shape every later stage uses:
