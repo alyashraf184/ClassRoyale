@@ -5,6 +5,7 @@ import ScheduleDraft from '../models/ScheduleDraft.js';
 import AdvisingRequest, { ADVISING_REQUEST_TYPES } from '../models/AdvisingRequest.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { getWorkflowStateMap } from '../services/workflowStatus.js';
+import { sendError } from '../utils/userFacingError.js';
 
 const router = Router();
 
@@ -70,7 +71,7 @@ router.get('/', requireAuth, requireRole('coordinator'), async (_request, respon
         requests.push({
           type: 'Group swap',
           status: titleCase(swap.status),
-          awaitingAction: swap.status === 'open',
+          awaitingAction: swap.status === 'Open',
           term: swap.term,
           updatedAt: swap.updatedAt,
         });
@@ -121,7 +122,7 @@ router.get('/', requireAuth, requireRole('coordinator'), async (_request, respon
     return response.json({ count: result.length, students: result });
   } catch (error) {
     console.error('Unable to load workflow dashboard:', error.message);
-    return response.status(500).json({ error: 'Unable to load the pending-work dashboard.' });
+    return sendError(response, error, 'loading the pending-work dashboard', 500);
   }
 });
 

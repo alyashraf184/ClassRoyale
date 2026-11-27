@@ -13,6 +13,7 @@
     "seed": "node src/scripts/seedUsers.js",
     "seed:demo-cohort": "node src/scripts/seedDemoCohort.js",
     "seed:test-data": "node src/scripts/seedTestData.js",
+    "update:academic-histories": "node src/scripts/updateAcademicHistories.js",
     "seed:teaching-assistants": "node src/scripts/seedTeachingAssistants.js",
     "format:student-ids": "node src/scripts/formatStudentIds.js",
     "migrate:offering-slots": "node src/scripts/migrateOfferingSlots.js",
@@ -27,6 +28,7 @@
     "seed:notifications": "node src/scripts/seedNotifications.js",
     "seed:academic-history": "node src/scripts/seedAcademicHistory.js",
     "test:academic-history": "node --test test/academicHistory.test.js",
+    "test:graduation-plan": "node --test test/graduationPlan.test.js",
     "test:advising-revision": "node --test --test-concurrency=2 test/transcriptSeed.test.js test/transcriptAccess.test.js test/transcripts.test.js test/transcriptDownload.test.js test/transcriptPdf.test.js test/advisingStudents.test.js test/advisingStudentOverview.test.js test/workflowStatus.test.js test/eligibleCourseRows.test.js test/eligibleOtherCourses.test.js test/draftCreditHours.test.js test/mandatoryCourseSelection.test.js test/bachelorCompanions.test.js test/companionSettlement.test.js test/bachelorProject.test.js test/removalReasons.test.js test/mandatoryCourseRemovalRequests.test.js test/removalDirectory.test.js test/mandatoryCourseRemovalRequestList.test.js test/removalDecisionRules.test.js test/mandatoryCourseRemovalDecision.test.js test/eligibleDraftCourse.test.js",
     "test:transcripts": "node --test test/transcripts.test.js",
     "seed:requirement55": "node src/scripts/seedRequirement55.js",
@@ -43,6 +45,7 @@
     "test:bachelor-project": "node --test test/bachelorProject.test.js",
     "test:eligible-other-courses": "node --test test/eligibleOtherCourses.test.js",
     "seed:wallet": "node src/scripts/seedWallet.js",
+    "check:open-drafts": "node src/scripts/checkOpenDrafts.js",
     "test:wallet": "node --test test/wallet.test.js",
     "test:financial-records": "node --test test/financialRecords.test.js",
     "test:extra-hours-reversal": "node --test test/extraHoursReversal.test.js",
@@ -60,7 +63,8 @@
     "express-session": "^1.19.0",
     "mongoose": "^8.18.1",
     "nodemailer": "^10.0.13",
-    "pdfkit": "^0.20.2"
+    "pdfkit": "^0.20.2",
+    "stripe": "23.1.0"
   },
   "devDependencies": {
     "mongodb-memory-server": "10.1.4"

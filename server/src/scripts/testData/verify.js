@@ -11,6 +11,10 @@ import { getEligibleOtherCourses } from '../../services/eligibleOtherCoursesServ
 import { buildAdvisingStudentOverview } from '../../services/advisingStudentOverview.js';
 import { buildMandatoryCandidates } from '../../services/mandatoryCandidatesService.js';
 import { buildTranscript, listAttendedYears } from '../../services/academicHistoryService.js';
+import { combineReasons, deriveAcademicStatus, loadStatusRecords } from '../../services/advisingReasonsService.js';
+import AcademicStanding from '../../models/AcademicStanding.js';
+import { ADVISING_REASONS } from '../../models/advisingReasons.js';
+import { HISTORY } from './history.js';
 import { ADVISING_STUDENTS, NORMAL_STUDENTS, personByKey } from './people.js';
 import { SCENARIOS } from './scenarios.js';
 import { SCHEDULING_TERM } from './terms.js';
@@ -120,6 +124,35 @@ export async function verifySeed(state) {
     makeups += JSON.stringify(transcript ?? {}).includes('firstMakeup') ? 1 : 0;
   }
   check('Nada Samy: makeups appear in two academic years', makeups >= 2, `${yearList.join(', ')}; makeup years ${makeups}`);
+
+  // 11. Requirement 59: advising reasons and standing match the records, recalculated from the
+  // stored data the way the application does, and every advising student has a reason.
+  const reasonOrder = Object.keys(ADVISING_REASONS);
+  for (const entry of ADVISING_STUDENTS) {
+    const student = students.find((item) => id(item._id) === id(entry._id));
+    const stored = student?.studentProfile?.advisingReasons ?? [];
+    const status = deriveAcademicStatus(await loadStatusRecords(entry._id));
+    const recalculated = combineReasons(stored, status.reasons);
+    const intended = [...SCENARIOS[entry.scenario].reasons].sort((a, b) => reasonOrder.indexOf(a) - reasonOrder.indexOf(b));
+    check(`${entry.fullName}: advising reasons ${intended.join(', ')}`,
+      stored.length > 0 && stored.join() === intended.join() && recalculated.join() === stored.join(),
+      `stored ${stored.join(', ') || 'none'}; recalculated ${recalculated.join(', ') || 'none'}`);
+    if (status.gpa != null) {
+      check(`${entry.fullName}: standing ${status.standing}`, student?.studentProfile?.academicStanding === status.standing,
+        `stored ${student?.studentProfile?.academicStanding}, GPA ${status.gpa}`);
+    }
+    const credited = HISTORY[entry.scenario]?.transferCredits ?? 0;
+    if (credited) {
+      const transferCredits = await db.collection('academic_records').countDocuments({ student: entry._id, transferCredit: true });
+      check(`${entry.fullName}: semesters 1-${credited} are transfer credits`, transferCredits > 0, `${transferCredits} credits`);
+    }
+  }
+  const habiba = (await AcademicStanding.find({ student: key('habibaMostafa') }).populate('term', 'name termStart').lean())
+    .sort((a, b) => new Date(a.term.termStart) - new Date(b.term.termStart)).map((standing) => standing.standing);
+  check('Habiba Mostafa: probation only in the latest term', habiba.at(-1) === 'Probation' && habiba.slice(0, -1).every((value) => value === 'Good standing'),
+    habiba.join(', '));
+  const ranaYears = (await listAttendedYears(key('ranaMagdy'))) ?? [];
+  check('Rana Magdy: transfer credits stay off transcripts', !ranaYears.some((year) => Number(year.slice(0, 4)) < 2024), ranaYears.join(', '));
 
   // Wallet balances for the login sheet.
   const balances = new Map();

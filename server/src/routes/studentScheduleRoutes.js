@@ -3,6 +3,7 @@ import { Router } from 'express';
 import User from '../models/User.js';
 import mongoose from 'mongoose';
 import ScheduleDraft from '../models/ScheduleDraft.js';
+import SlotChangeRequest from '../models/SlotChangeRequest.js';
 import { selectVisibleSchedule } from '../services/scheduleVisibility.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import StandardScheduleTemplate from '../models/StandardScheduleTemplate.js';
@@ -19,9 +20,11 @@ import { getBachelorProjectSelection, saveBachelorProjectSelection } from '../se
 // Requirement 62
 import Term from '../models/Term.js';
 import AdvisorMembership from '../models/AdvisorMembership.js';
+import { findSchedulingTerm } from '../services/enrolledTerm.js';
 
 // Requirement 123
 import { recordScheduleActivity } from '../services/scheduleActivityHistoryService.js';
+import { sendError } from '../utils/userFacingError.js';
 
 const router = Router();
 const STUDENT_ROLES = ['normal_student', 'advising_student'];
@@ -70,13 +73,15 @@ async function currentSchedule(req, res, staff = false) {
       ...(staff && draft && schedule.status !== 'processed' ? { review: { draftId: draft._id, revision: draft.updatedAt,
         mandatoryCourseSelectionCompleted: draft.mandatoryCourseSelectionCompleted === true,
         removableCourseCodes: assessment.removableCourseCodes,
+        deferredMandatory: assessment.deferredMandatory ?? [],
         ...(['advisor', 'coordinator'].includes(req.authenticatedUserRole) ? { creditHours: assessment.creditHours } : {}),
         complete: assessment.complete, issues: assessment.issues,
+        pendingSlotChanges: await SlotChangeRequest.countDocuments({ student: student._id, status: 'pending' }),
         canEdit: ['advisor', 'coordinator'].includes(req.authenticatedUserRole),
         offerings: assessment.offerings.map((o) => ({ course: o.course._id, code: o.course.code,
           groups: o.groups.map((g) => ({ type: g.type, groupNumber: g.groupNumber, ...snapshotGroup(g), remainingCapacity: Math.max(0, g.maxCapacity - g.assignedCount) })) })) } } : {}) });
-  } catch {
-    return res.status(500).json({ error: 'Unable to load the schedule.' });
+  } catch (error) {
+    return sendError(res, error, 'loading the schedule', 500);
   }
 }
 
@@ -129,14 +134,8 @@ router.post(
         });
       }
 
-      // Advisors may create drafts only for their assigned students. Coordinators
-      // are not individually assigned to students in the current data model.
-      if (req.authenticatedUserRole === 'advisor'
-        && String(student.studentProfile?.assignedAdvisor ?? '') !== String(req.authenticatedUserId)) {
-        return res.status(403).json({
-          error: 'You may create a draft schedule only for your assigned advising students.'
-        });
-      }
+      // Requirement 62 allows any Advisor or Coordinator, not just the assigned Advisor,
+      // like every other draft-building step (requirements 63-82).
 
       // Verify that the academic term exists.
       const term = await Term.findById(termId);
@@ -144,6 +143,17 @@ router.post(
       if (!term) {
         return res.status(404).json({
           error: 'Term not found.'
+        });
+      }
+
+      // Only the term being scheduled now: later terms have no offerings or groups to build
+      // or process a schedule from yet, and ended terms are over.
+      const schedulingTerm = await findSchedulingTerm();
+      if (String(term._id) !== String(schedulingTerm?._id)) {
+        return res.status(400).json({
+          error: schedulingTerm
+            ? `Drafts can only be created for ${schedulingTerm.name}, the term being scheduled now.`
+            : 'No term is being scheduled now.',
         });
       }
 
@@ -157,6 +167,16 @@ router.post(
         return res.status(409).json({
           error: 'An open draft schedule already exists for this student.',
           draftId: existingDraft._id
+        });
+      }
+
+      // A processed term changes only through Reopen (which keeps the reason in the activity
+      // history); a second draft for it would hide the processed schedule and later overwrite it.
+      const processed = student.studentProfile?.processedSchedule;
+      if (processed?.processedAt && String(processed.term) === String(term._id)) {
+        return res.status(409).json({
+          error: `${student.fullName}'s ${term.name} schedule is already processed. Reopen it to make changes.`,
+          processedTerm: term.name,
         });
       }
 
@@ -188,6 +208,10 @@ router.post(
       });
 
     } catch (error) {
+      // A simultaneous request created the open draft after the check above.
+      if (error.code === 11000) {
+        return res.status(409).json({ error: 'An open draft schedule already exists for this student.' });
+      }
       console.error('Unable to create draft schedule:', error.message);
 
       return res.status(500).json({
@@ -221,7 +245,7 @@ router.post('/students/:id/review-ready', requireAuth, requireRole('advisor', 'c
     try { await notifyScheduleReviewReady(req.params.id, draft._id, draft.updatedAt.toISOString()); }
     catch (error) { console.error('Unable to notify student about ready schedule:', error.message); }
     return res.json({ message: 'Ready for Student Review.' });
-  } catch { return res.status(500).json({ error: 'Unable to mark the draft ready.' }); }
+  } catch (error) { return sendError(res, error, 'marking the draft ready', 500); }
 }
 
 );
@@ -247,6 +271,9 @@ for (const action of ['process', 'reopen']) {
         if (action === 'process') {
           const assessment = await assessDraft(draft.toObject());
           if (!assessment.complete) fail(400, 'The schedule is incomplete or has a blocking issue.');
+          // Requirement 80: every slot-change request must be decided first.
+          const pendingSlotChanges = await SlotChangeRequest.countDocuments({ student: student._id, status: 'pending' }).session(session);
+          if (pendingSlotChanges) fail(409, `${student.fullName} has ${pendingSlotChanges === 1 ? 'a pending slot-change request' : `${pendingSlotChanges} pending slot-change requests`}. Approve or reject ${pendingSlotChanges === 1 ? 'it' : 'them'} before processing the schedule.`);
           student.studentProfile.processedSchedule = { processedAt: at, term: draft.term, groupNumber: draft.groupNumber,
             courses: draft.courses.toObject(), bachelorProject: draft.bachelorProject };
           student.studentProfile.scheduleStatus = 'Processed';
@@ -297,6 +324,8 @@ for (const action of ['process', 'reopen']) {
         return { at, draftId: draft._id, revision: draft.updatedAt.toISOString() };
       });
     } catch (error) {
+      // A simultaneous create or reopen left the student with an open draft first.
+      if (error.code === 11000) return res.status(409).json({ error: 'An open draft already exists.' });
       const unavailable = error.code === 20 || error.codeName === 'IllegalOperation';
       return res.status(unavailable ? 503 : error.status || 500).json({ error: unavailable
         ? 'Schedule processing requires MongoDB configured as a replica set. No changes were saved.'
@@ -427,7 +456,7 @@ router.get('/me/processed-schedule', requireAuth, async (req, res) => {
       schedule,
     });
   } catch (error) {
-    res.status(500).json({ error: 'Unable to load your processed schedule.' });
+    sendError(res, error, 'loading your processed schedule', 500);
   }
 });
 

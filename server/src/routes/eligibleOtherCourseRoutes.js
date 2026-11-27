@@ -187,6 +187,77 @@ router.post('/students/:id/terms/:termId/courses', async (request, response) => 
   }
 });
 
+// Requirements 70-71: add the student's semester-plan courses in one step. Every eligible core
+// or humanities course recommended for the student's current semester that is not in the draft
+// is added in plan (code) order while it fits the allowance and, with a bachelor project, its
+// course-mix limits. Electives are left for the advisor to choose. One transaction, one revision.
+router.post('/students/:id/terms/:termId/plan-courses', async (request, response) => {
+  const { id: studentId, termId } = request.params;
+  const revision = request.body?.revision;
+  if (!mongoose.isValidObjectId(studentId) || !mongoose.isValidObjectId(termId)) {
+    return response.status(400).json({ error: 'Invalid student or term.' });
+  }
+  if (typeof revision !== 'string' || !revision) return response.status(400).json({ error: 'A draft revision is required.' });
+
+  try {
+    const eligible = await getEligibleOtherCourses(studentId, termId);
+    if (!eligible?.term) return response.status(404).json({ error: 'No eligible courses are available for this term.' });
+    const overview = await buildAdvisingStudentOverview(studentId);
+    const allowedHours = overview?.creditHourAllowance?.allowedHours;
+    if (allowedHours == null) return response.status(400).json({ error: 'The student credit-hour allowance is unavailable.' });
+    const planRows = eligible.courses.filter((course) => course.recommendedSemester === eligible.student.currentSemester
+      && course.type !== 'elective');
+
+    const result = await mongoose.connection.transaction(async (session) => {
+      const draft = await ScheduleDraft.findOne({ student: studentId, term: termId, finalizedAt: null })
+        .sort({ updatedAt: -1, _id: -1 }).session(session);
+      if (!draft) throw Object.assign(new Error('Open draft schedule not found for this term.'), { status: 404 });
+      if (draft.updatedAt.toISOString() !== revision) throw Object.assign(new Error('The draft changed. Refresh and try again.'), { status: 409 });
+      if (!draft.mandatoryCourseSelectionCompleted) throw Object.assign(new Error('Confirm the mandatory courses first.'), { status: 400 });
+
+      const approvals = await courseApprovals(draft, overview.creditHourAllowance, session);
+      let courses = draft.courses.map((row) => row.toObject());
+      const added = [];
+      const skipped = [];
+      for (const row of planRows) {
+        if (courses.some((existing) => existing.courseCode.toUpperCase() === row.code.toUpperCase())) continue;
+        const course = await Course.findOne({ code: row.code }).session(session);
+        const offering = course && await CourseOffering.findOne({ term: termId, course: course._id, isPublished: true,
+          eligibleMajors: eligible.student.major, eligibleSemesters: eligible.student.currentSemester,
+        }).sort({ _id: 1 }).session(session);
+        if (!offering) { skipped.push({ code: row.code, reason: 'No matching published offering.' }); continue; }
+        try {
+          const next = planEligibleAddition({ ...draft.toObject(), updatedAt: draft.updatedAt, courses }, revision, course, offering, allowedHours, approvals);
+          if (draft.bachelorProject?.season) {
+            const mix = await assessBachelorProjectCourseMix(next, draft, overview.creditHourAllowance, session);
+            if (mix.issues.length) { skipped.push({ code: row.code, reason: mix.issues[0] }); continue; }
+          }
+          courses = next;
+          added.push(row.code);
+        } catch (error) {
+          if (!error.status) throw error;
+          skipped.push({ code: row.code, reason: error.message });
+        }
+      }
+      if (added.length) {
+        const update = await ScheduleDraft.updateOne({ _id: draft._id, updatedAt: draft.updatedAt, finalizedAt: null },
+          { $set: { courses } }, { session, runValidators: true });
+        if (!update.matchedCount) throw Object.assign(new Error('The draft changed. Refresh and try again.'), { status: 409 });
+      }
+      return { added, skipped };
+    });
+
+    const message = result.added.length
+      ? `Added ${result.added.join(', ')}.`
+      : 'No plan courses were added.';
+    return response.status(result.added.length ? 201 : 200).json({ message, ...result });
+  } catch (error) {
+    if (error.status) return response.status(error.status).json({ error: error.message });
+    console.error('Unable to add plan courses:', error.message);
+    return response.status(500).json({ error: 'Unable to add the plan courses. No changes were saved.' });
+  }
+});
+
 // Requirement 72: Remove a non-mandatory course from an open draft.
 router.delete('/students/:id/terms/:termId/courses/:courseCode', async (request, response) => {
   const studentId = request.params.id;

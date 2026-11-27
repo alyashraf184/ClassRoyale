@@ -25,6 +25,10 @@ const schema = new mongoose.Schema({
   termName: { type: String, trim: true, default: null },
   status: { type: String, enum: ACADEMIC_RECORD_STATUSES, required: true },
   examPeriod: { type: String, enum: EXAM_PERIODS, default: 'regular' },
+  // Requirement 59 "transfer from another major/university": a course passed before joining
+  // this programme. It counts toward completed hours, prerequisites and bachelor eligibility,
+  // but has no GUC term, so it is left out of the GPA and of every transcript.
+  transferCredit: { type: Boolean, default: false },
   grade: {
     type: Number,
     min: GRADE_MIN,
@@ -42,5 +46,12 @@ schema.pre('validate', function requireTermWhenUnattended() {
   if (this.status === 'unattended' && !this.term && !TERM_NAME_PATTERN.test(this.termName ?? '')) {
     this.invalidate('termName', 'An unattended course needs its term, as a term reference or a name such as "Winter 2025".');
   }
+});
+schema.pre('validate', function checkTransferCredit() {
+  if (!this.transferCredit) return;
+  if (this.status !== 'completed' || this.grade == null || this.grade > 4.0) {
+    this.invalidate('transferCredit', 'A transfer credit must be a completed, passed course.');
+  }
+  if (this.term || this.termName) this.invalidate('termName', 'A transfer credit has no GUC term.');
 });
 export default mongoose.model('AcademicRecord', schema);

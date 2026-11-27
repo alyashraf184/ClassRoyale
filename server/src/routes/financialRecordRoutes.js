@@ -8,6 +8,7 @@ import {
   openFinancialRecordExport, toFinancialRecordDto,
 } from '../services/financialRecordService.js';
 import { csvFilename, csvHeader, csvRow } from '../utils/csvExport.js';
+import { sendError } from '../utils/userFacingError.js';
 import { ExtraHoursReversalError, reverseExtraHoursCharge } from '../services/extraHoursReversalService.js';
 
 const router = Router();
@@ -42,7 +43,7 @@ router.get('/', async (request, response) => {
   } catch (error) {
     if (error instanceof FinancialRecordError) return response.status(400).json({ error: error.message });
     console.error('Unable to list extra-hours financial records:', error.message);
-    return response.status(500).json({ error: 'Unable to load extra-hours financial records.' });
+    return sendError(response, error, 'loading extra-hours financial records', 500);
   }
 });
 
@@ -94,7 +95,7 @@ router.get('/export', exportRateLimiter, async (request, response) => {
       if (error instanceof FinancialRecordError) return response.status(400).json({ error: error.message });
       if (error instanceof FinancialRecordExportTooLargeError) return response.status(422).json({ error: error.message });
       console.error('Unable to export extra-hours financial records:', error.message);
-      return response.status(500).json({ error: 'Unable to export extra-hours financial records.' });
+      return sendError(response, error, 'exporting extra-hours financial records', 500);
     }
     // Part of the file was already sent: log, and cut the connection so the download fails
     // visibly instead of looking like a complete (but shortened) file.
@@ -115,7 +116,7 @@ router.get('/:recordId', async (request, response) => {
       return response.status(error.code === 'NOT_FOUND' ? 404 : 400).json({ error: error.message });
     }
     console.error('Unable to load an extra-hours financial record:', error.message);
-    return response.status(500).json({ error: 'Unable to load this financial record.' });
+    return sendError(response, error, 'loading this financial record', 500);
   }
 });
 
@@ -150,7 +151,7 @@ router.use((_request, response) => response.status(404).json({ error: 'Not found
 
 router.use((error, _request, response, _next) => {
   console.error('Extra-hours financial records request failed:', error.message);
-  return response.status(500).json({ error: 'Unable to load extra-hours financial records.' });
+  return sendError(response, error, 'loading extra-hours financial records', 500);
 });
 
 export default router;

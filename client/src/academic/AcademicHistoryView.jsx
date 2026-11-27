@@ -3,8 +3,18 @@ import useNavigationState from '../hooks/useNavigationState.js';
 import { useEffect, useRef, useState } from 'react';
 import TranscriptView from './TranscriptView.jsx';
 import LoadingState from '../components/LoadingState.jsx';
+import MajorBadge from '../components/MajorBadge.jsx';
+import WorkspaceTabs from '../components/WorkspaceTabs.jsx';
 import '../advising/advising.css';
 import './academic.css';
+
+const MAKEUP_LABELS = { first_makeup: '1st makeup', second_makeup: '2nd makeup' };
+
+const courseTabs = [
+  { id: 'completed', label: 'Completed courses' },
+  { id: 'current', label: 'Current courses' },
+  { id: 'remaining', label: 'Remaining courses' },
+];
 
 function CourseTable({ label, caption, columns, rows }) {
   return (
@@ -18,13 +28,15 @@ function CourseTable({ label, caption, columns, rows }) {
   );
 }
 
-export default function AcademicHistoryView({ endpoint, onBack, backLabel, onSessionExpired }) {
+export default function AcademicHistoryView({ endpoint, onBack, backLabel, onSessionExpired, activeTab, onTabChange }) {
   const [history, setHistory] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const heading = useRef(null);
   const [showTranscripts, setShowTranscripts] = useNavigationState(false);
+  const [localTab, setLocalTab] = useState('completed');
+  const tab = courseTabs.find(({ id }) => id === (activeTab ?? localTab)) ?? courseTabs[0];
 
   useEffect(() => { heading.current?.focus(); }, [endpoint]);
   useEffect(() => {
@@ -75,33 +87,32 @@ export default function AcademicHistoryView({ endpoint, onBack, backLabel, onSes
             <dt>Advisor</dt>
             <dd>{advisor ? <>{advisor.fullName}<br /><a className="profile-advisor-email" href={`mailto:${advisor.email}`}>{advisor.email}</a></> : 'No advisor assigned yet'}</dd>
           </div>
-          <div><dt>Major</dt><dd>{student.major || 'Not provided'}</dd></div>
+          <div><dt>Major</dt><dd><MajorBadge major={student.major} /></dd></div>
           <div><dt>GPA</dt><dd>{history.summary.gpa == null ? 'Not available' : history.summary.gpa.toFixed(2)}</dd></div>
           <div><dt>Completed hours</dt><dd>{history.summary.completedHours}</dd></div>
           <div><dt>Current semester</dt><dd>{student.currentSemester || 'Not provided'}</dd></div>
         </dl>
-        <section className="advising-detail-section" aria-labelledby="academic-completed-heading">
-          <h2 id="academic-completed-heading">Completed courses</h2>
-          {history.completed.length ? <CourseTable label="Completed courses" caption="Completed courses with grades, newest term first"
+        <WorkspaceTabs tabs={courseTabs} activeId={tab.id} onChange={onTabChange ?? setLocalTab}
+          label="Academic history courses" idPrefix="academic-history" />
+        <section id="academic-history-tab-panel" role="tabpanel" aria-labelledby={`academic-history-tab-${tab.id}`} tabIndex={0}>
+          {tab.id === 'completed' && (history.completed.length ? <CourseTable label="Completed courses" caption="Completed courses with grades, newest term first"
             columns={['Course code', 'Course name', 'Credit hours', 'Term', 'Grade', 'Result']}
             rows={history.completed.map((course, index) => <tr key={`${course.courseCode}-${index}`}>
               <th scope="row">{course.courseCode}</th><td>{course.courseName}</td><td>{course.creditHours}</td>
-              <td>{course.termName || 'Not recorded'}</td><td>{course.grade}</td>
-              <td><span className={`status-badge ${course.passed ? 'is-passed' : 'is-failed'}`}>{course.passed ? 'Passed' : 'Failed'}</span></td>
-            </tr>)} /> : <p>No completed courses are recorded yet.</p>}
-        </section>
-        <section className="advising-detail-section" aria-labelledby="academic-current-heading">
-          <h2 id="academic-current-heading">Current courses</h2>
-          {history.current.length ? <CourseTable label="Current courses" caption="Courses being taken now"
+              <td>{course.transferCredit ? 'Transfer credit' : [course.termName || 'Not recorded', MAKEUP_LABELS[course.examPeriod]].filter(Boolean).join(' · ')}</td>
+              {/* Transfer credits count toward hours but not the GPA, so their grade is not shown. */}
+              <td>{course.transferCredit ? '—' : course.grade}</td>
+              <td>{course.transferCredit
+                ? <span className="status-badge is-published">Credited</span>
+                : <span className={`status-badge ${course.passed ? 'is-passed' : 'is-failed'}`}>{course.passed ? 'Passed' : 'Failed'}</span>}</td>
+            </tr>)} /> : <p>No completed courses are recorded yet.</p>)}
+          {tab.id === 'current' && (history.current.length ? <CourseTable label="Current courses" caption="Courses being taken now"
             columns={['Course code', 'Course name', 'Credit hours', 'Term']}
             rows={history.current.map((course, index) => <tr key={`${course.courseCode}-${index}`}>
               <th scope="row">{course.courseCode}</th><td>{course.courseName}</td><td>{course.creditHours}</td>
               <td>{course.termName || 'Not recorded'}</td>
-            </tr>)} /> : <p>No current courses are recorded.</p>}
-        </section>
-        <section className="advising-detail-section" aria-labelledby="academic-remaining-heading">
-          <h2 id="academic-remaining-heading">Remaining courses</h2>
-          {!history.programMajor ? <p>Remaining courses cannot be determined until a recognised major is recorded for this student.</p>
+            </tr>)} /> : <p>No current courses are recorded.</p>)}
+          {tab.id === 'remaining' && (!history.programMajor ? <p>Remaining courses cannot be determined until a recognised major is recorded for this student.</p>
             : history.remaining.length ? <CourseTable label="Remaining courses" caption="Remaining courses with credit hours, prerequisites and offering seasons"
               columns={['Course code', 'Course name', 'Credit hours', 'Prerequisites', 'Offering seasons', 'Recommended semester']}
               rows={history.remaining.map((course) => <tr key={course.code}>
@@ -110,7 +121,7 @@ export default function AcademicHistoryView({ endpoint, onBack, backLabel, onSes
                   className={`academic-prerequisite ${prerequisite.passed ? 'is-passed' : ''}`}>{prerequisite.code} ({prerequisite.passed ? 'passed' : 'not passed'})</span>) : 'None'}</td>
                 <td>{course.offeringSeasons.length ? course.offeringSeasons.join(', ') : 'Not recorded'}</td>
                 <td>{course.recommendedSemester ?? 'Not recorded'}</td>
-              </tr>)} /> : <p>No remaining courses: every course in the {history.programMajor} catalogue is passed or in progress.</p>}
+              </tr>)} /> : <p>No remaining courses: every course in the {history.programMajor} catalogue is passed or in progress.</p>)}
         </section>
       </>}
     </section>

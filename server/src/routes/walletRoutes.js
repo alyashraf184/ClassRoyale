@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { ADVISING_REQUEST_TYPES } from '../models/AdvisingRequest.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { DEFAULT_WALLET_PAGE_SIZE, getWalletSummary, listWalletTransactions } from '../services/walletService.js';
+import { sendError } from '../utils/userFacingError.js';
 
 const router = Router();
 // Requirement 89: view-only, for Advising Students, and always the session user. No route
@@ -53,7 +54,7 @@ router.use((_request, response) => response.status(404).json({ error: 'Not found
 
 router.use((error, _request, response, _next) => {
   console.error('Wallet request failed:', error.message);
-  return response.status(500).json({ error: 'Unable to load your wallet. Please try again.' });
+  return sendError(response, error, 'loading your wallet', 500);
 });
 
 export default router;

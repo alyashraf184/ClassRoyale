@@ -33,6 +33,9 @@ export default function ActivityHistorySearchPage({ onSessionExpired }) {
   const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 0 });
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  // Only the first load replaces the list; later searches keep the current results until new ones arrive.
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const firstLoad = loading && !hasLoaded;
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [searchText, setSearchText] = useState('');
@@ -72,7 +75,7 @@ export default function ActivityHistorySearchPage({ onSessionExpired }) {
       } catch (failure) {
         if (!controller.signal.aborted) setError(failure.message || 'Unable to search schedule activity history.');
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted) { setLoading(false); setHasLoaded(true); }
       }
     }
     loadHistory();
@@ -128,7 +131,7 @@ export default function ActivityHistorySearchPage({ onSessionExpired }) {
     <section className="mandatory-removal-requests" aria-labelledby="activity-history-search-title">
       <div className="admin-panel-heading">
         <div>
-          <h2 id="activity-history-search-title">Activity History Search</h2>
+          <h2 id="activity-history-search-title">Activity history</h2>
         </div>
         <div className="advising-directory-actions">
           <Button
@@ -163,17 +166,17 @@ export default function ActivityHistorySearchPage({ onSessionExpired }) {
         {(searchText || searchField !== 'any') && <Button variant="quiet" type="button" onClick={clearSearch}>Clear search</Button>}
       </form>
 
-      {loading && <LoadingState label="Loading schedule activity history" />}
+      {firstLoad && <LoadingState label="Loading schedule activity history" />}
       {error && <div className="form-error" role="alert">
         <p>{error}</p>
         <Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div>}
-      {!loading && !error && !history.length && (search.q ? <div className="admin-empty" role="status">
+      {!firstLoad && !error && !history.length && (search.q ? <div className="admin-empty" role="status">
         <p>No schedule activity matches “{search.q}”{search.field !== 'any' && ` in ${fieldLabel.toLowerCase()}`}.</p>
         {search.field !== 'staffName' && <p>Student IDs must match exactly; staff emails match from the start of the address.</p>}
         <Button variant="quiet" type="button" onClick={clearSearch}>Clear search</Button>
       </div> : <p className="admin-empty">No schedule activity has been recorded yet.</p>)}
-      {!loading && !error && history.length > 0 && <>
+      {!firstLoad && !error && history.length > 0 && <>
         <p className="mandatory-totals" role="status">
           Showing {firstShown}–{lastShown} of {pagination.total} {pagination.total === 1 ? 'entry' : 'entries'}
         </p>

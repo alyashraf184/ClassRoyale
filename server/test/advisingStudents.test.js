@@ -244,6 +244,25 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
         await User.updateOne({ _id: other._id }, { $unset: { 'studentProfile.currentSemester': '' } });
       }
     });
+    await t.test('coordinator and administrator directories apply checklist values together with single selects', async () => {
+      const pair = [String(own._id), String(other._id)];
+      const advisors = `advisor=${first._id}&advisor=${second._id}`;
+      const statuses = 'workflowStatus=Change+Request+Pending&workflowStatus=Processed';
+      for (const staff of [coordinator, admin]) {
+        const headers = { Cookie: await cookieFor(staff) };
+        for (const [query, expected] of [
+          [advisors, pair],
+          [statuses, pair],
+          ['blockingStep=Awaiting+confirmation&blockingStep=Standard+group+assignment', [String(own._id), String(normal._id)]],
+          [`${advisors}&semester=Semester+5&semester=Semester+8`, [String(own._id)]],
+          [`${statuses}&major=DMET&accountStatus=active`, [String(other._id)]],
+        ]) {
+          const response = await fetch(`${base}/api/students?${query}`, { headers });
+          assert.equal(response.status, 200);
+          assert.deepEqual((await response.json()).students.map((student) => student.id), expected);
+        }
+      }
+    });
     await t.test('filter options cover all students and other/removed Advisors; malformed filters are rejected', async () => {
       const optionsResponse = await fetch(`${base}/api/advising-students/filter-options`, { headers: { Cookie: cookie } });
       assert.equal(optionsResponse.status, 200);
@@ -303,6 +322,9 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
       assert.equal(result.body.students.find((student) => student.id === String(unassigned._id)).assignedAdvisor, null);
       assert.equal(result.body.students.find((student) => student.id === String(incomplete._id)).workflowStatus, 'Not Started');
       assert.equal(result.body.students.find((student) => student.id === String(inactiveStudent._id)).assignedAdvisor.fullName, removed.fullName);
+      // Account status is reported per student, so the directory can tell active from inactive.
+      assert.equal(result.body.students.find((student) => student.id === String(inactiveStudent._id)).isActive, false);
+      assert.equal(result.body.students.find((student) => student.id === String(own._id)).isActive, true);
     });
     await t.test('shows required stored workflow fields and current advisor identity without private data', async () => {
       const row = (await list()).body.students.find((student) => student.id === String(own._id));
@@ -311,7 +333,7 @@ test('requirements 50–53 and their comments: browse, search, filter and open a
       assert.equal(row.blockingStep, 'Awaiting confirmation');
       assert.equal(row.lastUpdated, (await User.findById(own._id)).updatedAt.toISOString());
       assert.deepEqual(row.assignedAdvisor, { id: String(first._id), fullName: first.fullName, email: first.email });
-      assert.deepEqual(Object.keys(row).sort(), ['id', 'fullName', 'email', 'studentId', 'studentType', 'major', 'currentSemester', 'academicStanding', 'assignedAdvisor', 'workflowStatus', 'blockingStep', 'lastUpdated'].sort());
+      assert.deepEqual(Object.keys(row).sort(), ['id', 'fullName', 'email', 'studentId', 'studentType', 'major', 'currentSemester', 'academicStanding', 'assignedAdvisor', 'isActive', 'workflowStatus', 'blockingStep', 'lastUpdated'].sort());
       assert.equal(row.passwordHash, undefined);
       assert.equal(row.studentProfile, undefined);
       assert.equal(row.advisorAssignmentHistory, undefined);

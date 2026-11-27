@@ -5,6 +5,7 @@ export const REMOVAL_REQUEST_REASON_TYPES = [
   'second_makeup',
   'completed_hours',
   'restricted_course_pair',
+  'other',
 ];
 export const REMOVAL_REQUEST_STATUSES = ['pending', 'approved', 'rejected', 'withdrawn'];
 export const REMOVAL_REQUEST_REASON_MAX_LENGTH = 500;

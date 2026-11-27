@@ -1,8 +1,14 @@
 import useNavigationState from '../hooks/useNavigationState.js';
+import { responseErrorMessage } from '../utils/apiErrors.js';
+import { ALL_SEMESTERS, cycleNote, termSemesters } from '../utils/semester.js';
+import { Change, useConfirm } from '../components/ConfirmDialog.jsx';
+import { PencilLine, UserMinus, Users } from 'lucide-react';
 import Button from '../components/Button.jsx';
+import IconButton from '../components/IconButton.jsx';
 import Dropdown from '../components/Dropdown.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import LoadingState from '../components/LoadingState.jsx';
+import MajorBadge from '../components/MajorBadge.jsx';
 
 function groupOptions(offering, type) {
   return (offering?.groups || []).filter((group) => group.type === type);
@@ -15,11 +21,21 @@ function slotLabel(offering, type, selectedGroup) {
   return `${type} ${group.groupNumber} · ${(group.meetings?.length ? group.meetings : [group]).map((m) => `${m.day} ${m.startTime}–${m.endTime} · ${m.room}`).join('; ')}`;
 }
 
+const semesterOf = (value) => Number(String(value || '').match(/\d+/)?.[0]);
+// How many study groups a term gives a major's semester (set in Academic terms).
+const studyGroupCount = (term, major, semester) =>
+  term?.studyGroups?.find((entry) => entry.major === major && entry.semester === Number(semester))?.count ?? 0;
+const numbersUpTo = (count) => Array.from({ length: count }, (_, index) => String(index + 1));
+
 function emptyCourse() {
   return { courseOffering: '', lectureGroup: '', tutorialGroup: '', labGroup: '' };
 }
 
-export default function StandardSchedulesPage({ onSessionExpired }) {
+// `part` picks one tab of the coordinator's Standard schedules page: 'templates' (manage
+// schedule templates) or 'assign' (assign normal students); without it both are shown.
+export default function StandardSchedulesPage({ onSessionExpired, part = 'all' }) {
+  const showTemplates = part !== 'assign';
+  const showAssign = part !== 'templates';
   const [terms, setTerms] = useState([]);
   const [offerings, setOfferings] = useState([]);
   const [templates, setTemplates] = useState([]);
@@ -36,6 +52,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
   const [studentSearch, setStudentSearch] = useState('');
   const [assignmentTemplate, setAssignmentTemplate] = useState({});
   const [saving, setSaving] = useState(false);
+  const [confirmDialog, askConfirm] = useConfirm();
 
   async function api(url, options = {}) {
     const response = await fetch(url, { credentials: 'include', ...options });
@@ -44,7 +61,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
       onSessionExpired();
       throw new Error('Your session expired.');
     }
-    if (!response.ok) throw new Error(result.error || 'Request failed.');
+    if (!response.ok) throw new Error(responseErrorMessage(response, result));
     return result;
   }
 
@@ -73,14 +90,39 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
   useEffect(() => { void loadAll(); }, []);
 
   const publishedOfferings = useMemo(
-    () => offerings.filter((item) => item.isPublished && (!form.term || String(item.term?._id || item.term) === String(form.term))),
-    [offerings, form.term],
+    () => offerings.filter((item) => {
+      const chosen = form.courses.some((course) => String(course.courseOffering) === String(item._id));
+      return chosen || (item.isPublished && (!form.term || String(item.term?._id || item.term) === String(form.term))
+        && (!item.eligibleMajors || item.eligibleMajors.includes(form.major))
+        && (!item.eligibleSemesters || item.eligibleSemesters.includes(Number(form.semester))));
+    }),
+    [offerings, form.term, form.major, form.semester, form.courses],
   );
+  // Newest term first, then semester and study group ascending (major breaks ties, CSEN before DMET).
+  const sortedTemplates = useMemo(() => {
+    const termStart = (template) => new Date(terms.find((term) => String(term._id) === String(template.term?._id ?? template.term))?.termStart ?? 0);
+    return [...templates].sort((a, b) => termStart(b) - termStart(a)
+      || a.semester - b.semester
+      || Number(a.studyGroup) - Number(b.studyGroup) || String(a.studyGroup).localeCompare(String(b.studyGroup))
+      || String(a.major).localeCompare(String(b.major)));
+  }, [templates, terms]);
+  const formTerm = terms.find((term) => String(term._id) === String(form.term));
+  const formGroupCount = studyGroupCount(formTerm, form.major, form.semester);
+  // One template per term, major, semester and group: groups that already have one can't be picked
+  // (the template being edited keeps its own).
+  const groupTaken = (group) => templates.some((template) => template._id !== editing?._id
+    && String(template.term?._id ?? template.term) === String(form.term) && template.major === form.major
+    && Number(template.semester) === Number(form.semester) && String(template.studyGroup) === String(group));
+  // Normal students are only in the term's own semesters (odd in Winter, even in Spring).
+  const formSemesters = formTerm ? termSemesters(formTerm.season) : ALL_SEMESTERS;
 
+  // Alphabetical by name (then student ID), before and after searching.
   const filteredStudents = useMemo(() => {
     const value = studentSearch.trim().toLowerCase();
-    if (!value) return students;
-    return students.filter((student) =>
+    const sorted = [...students].sort((a, b) => String(a.fullName ?? '').localeCompare(String(b.fullName ?? ''), undefined, { sensitivity: 'base' })
+      || String(a.studentId ?? '').localeCompare(String(b.studentId ?? ''), undefined, { numeric: true }));
+    if (!value) return sorted;
+    return sorted.filter((student) =>
       [student.fullName, student.email, student.studentId, student.major, student.currentSemester]
         .join(' ')
         .toLowerCase()
@@ -93,10 +135,12 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
     setEditing(null);
     setMessage('');
     setError('');
+    const term = termId || terms[0]?._id || '';
+    const season = terms.find((item) => String(item._id) === String(term))?.season;
     setForm({
-      term: termId || terms[0]?._id || '',
+      term,
       major: 'CSEN',
-      semester: '1',
+      semester: String(termSemesters(season)[0] ?? 1),
       studyGroup: '',
       courses: [emptyCourse()],
     });
@@ -148,8 +192,29 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
     });
   }
 
-  async function saveTemplate(event) {
+  // Editing a published template changes the timetable new students are assigned.
+  function requestSaveTemplate(event) {
     event.preventDefault();
+    if (!editing?.isPublished) { void saveTemplate(); return; }
+    const assigned = students.filter((student) => String(student.standardScheduleGroup?._id ?? student.standardScheduleGroup ?? '') === String(editing._id)).length;
+    askConfirm({
+      tone: 'caution', icon: PencilLine, eyebrow: 'Edit published template',
+      title: `Save changes to ${editing.major} semester ${editing.semester}, group ${editing.studyGroup}?`,
+      details: [
+        ['Template', `${editing.major} · semester ${editing.semester} · group ${editing.studyGroup}`],
+        ['Term', editing.term?.name ?? '—'],
+        ['Students assigned', assigned],
+      ],
+      effects: [
+        ['note', 'It is published, so every new assignment to this group uses the updated timetable straight away.'],
+        ['kept', 'Students already assigned keep their current processed schedule until they are reassigned.'],
+      ],
+      confirmLabel: 'Save template',
+    }, () => saveTemplate());
+  }
+
+  async function saveTemplate(event) {
+    event?.preventDefault();
     setSaving(true);
     setError('');
     setMessage('');
@@ -188,6 +253,20 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
     }
   }
 
+  const assignedTo = (template) => students.filter((student) =>
+    String(student.standardScheduleGroup?._id ?? student.standardScheduleGroup ?? '') === String(template._id)).length;
+
+  // Students' schedules come from their template, so one with students in it can't be unpublished.
+  function requestTogglePublish(template) {
+    const assigned = template.isPublished ? assignedTo(template) : 0;
+    if (assigned) {
+      setMessage('');
+      setError(`${assigned} student${assigned === 1 ? ' is' : 's are'} assigned to ${template.major} semester ${template.semester}, group ${template.studyGroup}. Move or unassign ${assigned === 1 ? 'them' : 'them all'} on the Assign students tab before unpublishing.`);
+      return;
+    }
+    void togglePublish(template);
+  }
+
   async function togglePublish(template) {
     try {
       const result = await api(`/api/standard-schedules/templates/${template._id}/publish`, {
@@ -203,6 +282,64 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
     }
   }
 
+  // Moving a student who already has a group replaces their processed schedule.
+  function requestAssign(student) {
+    const studyGroup = assignmentTemplate[student.id];
+    if (!studyGroup) return;
+    const current = student.standardScheduleGroup;
+    if (!current) { void assignStudent(student); return; }
+    askConfirm({
+      tone: 'caution', icon: Users, eyebrow: 'Change standard group',
+      title: `Move ${student.fullName} to group ${studyGroup}?`,
+      details: [
+        ['Student', `${student.fullName}${student.studentId ? ` · ${student.studentId}` : ''}`],
+        ['Group', <Change from={`${current.major} / ${current.studyGroup}`} to={`${student.major} / ${studyGroup}`} />],
+      ],
+      effects: [
+        ['lost', 'Their current processed schedule is replaced by the new group’s timetable.'],
+        ['note', 'Their seats move from the old group’s classes to the new group’s, and they are notified.'],
+      ],
+      confirmLabel: 'Move student', cancelLabel: 'Keep current group',
+    }, () => assignStudent(student));
+  }
+
+  function requestUnassign(student) {
+    const current = student.standardScheduleGroup;
+    askConfirm({
+      icon: UserMinus, eyebrow: 'Unassign student',
+      title: `Unassign ${student.fullName} from group ${current.studyGroup}?`,
+      details: [
+        ['Student', `${student.fullName}${student.studentId ? ` · ${student.studentId}` : ''}`],
+        ['Group', `${current.major} semester ${current.semester} · group ${current.studyGroup}`],
+      ],
+      effects: [
+        ['lost', 'Their processed schedule is removed: they’ll see no schedule until they’re assigned again.'],
+        ['lost', 'Their seats in the group’s classes are released.'],
+        ['note', 'You can assign them to any group again afterwards.'],
+      ],
+      confirmLabel: 'Unassign student', cancelLabel: 'Keep assignment',
+    }, () => unassignStudent(student));
+  }
+
+  async function unassignStudent(student) {
+    setError('');
+    setMessage('');
+    try {
+      const result = await api(`/api/standard-schedules/students/${student.id}/standard-group`, { method: 'DELETE' });
+      setMessage(result.message);
+      setAssignmentTemplate((current) => {
+        const next = { ...current };
+        delete next[student.id];
+        return next;
+      });
+      await loadAll();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  const currentGroupOf = (student) => String(student.standardScheduleGroup?.studyGroup ?? '');
+
   async function assignStudent(student) {
     const studyGroup = assignmentTemplate[student.id];
     if (!studyGroup) return;
@@ -215,42 +352,61 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
         body: JSON.stringify({ studyGroup }),
       });
       setMessage(`${student.fullName} was assigned and their processed schedule was created.`);
+      setAssignmentTemplate((current) => {
+        const next = { ...current };
+        delete next[student.id];
+        return next;
+      });
       await loadAll();
     } catch (err) {
       setError(err.message);
     }
   }
 
-  function hasPublishedGroup(student, studyGroup) {
-    const semester = Number(String(student.currentSemester || '').match(/\d+/)?.[0]);
-    return templates.some((template) =>
-      template.isPublished
-      && template.major === student.major
-      && template.semester === semester
-      && template.studyGroup === studyGroup
-    );
+  // A student is assigned within the latest term that has a published template for their major
+  // and semester; the choices are that term's study groups.
+  function assignmentGroups(student) {
+    const semester = semesterOf(student.currentSemester);
+    const published = templates.filter((template) => template.isPublished && template.major === student.major && template.semester === semester);
+    const termStart = (template) => new Date(terms.find((term) => String(term._id) === String(template.term?._id || template.term))?.termStart || 0);
+    const latest = published.sort((a, b) => termStart(b) - termStart(a))[0];
+    if (!latest) return [];
+    const termId = String(latest.term?._id || latest.term);
+    const term = terms.find((item) => String(item._id) === termId);
+    return numbersUpTo(studyGroupCount(term, student.major, semester)).map((group) => ({
+      group,
+      available: published.some((template) => String(template.term?._id || template.term) === termId && template.studyGroup === group),
+    }));
   }
 
   if (loading) return <LoadingState label="Loading standard schedules" />;
 
   return (
     <div className="schedule-admin">
-      <div className="admin-subheading">
-        <div>
-          <h2>Standard schedule groups</h2>
-          <p>Create or update a published template, then assign normal students to it.</p>
+      {confirmDialog}
+      {showTemplates && (
+        <div className="admin-panel-heading">
+          <div>
+            <h2>{part === 'templates' ? 'Schedule templates' : 'Standard schedules'}</h2>
+            <p>Create or update a template for each major, semester and study group, then publish it.</p>
+          </div>
+          <Button type="button" variant="primary" onClick={startCreate}>New template</Button>
         </div>
-        <Button type="button" variant="primary" onClick={startCreate}>New template</Button>
-      </div>
+      )}
 
       {error && <p className="form-error" role="alert">{error}</p>}
       {message && <p className="schedule-success" role="status">{message}</p>}
 
-      {formOpen && (
-        <form className="schedule-form" onSubmit={saveTemplate}>
+      {showTemplates && formOpen && (
+        <form className="schedule-form" onSubmit={requestSaveTemplate}>
           <div className="schedule-form-grid">
             <label>Academic term
-              <Dropdown value={form.term} onChange={(e) => setForm({ ...form, term: e.target.value })} required>
+              <Dropdown value={form.term} onChange={(e) => {
+                const season = terms.find((term) => String(term._id) === String(e.target.value))?.season;
+                const allowed = termSemesters(season);
+                setForm({ ...form, term: e.target.value,
+                  ...(allowed.includes(Number(form.semester)) ? {} : { semester: String(allowed[0] ?? ''), studyGroup: '' }) });
+              }} required>
                 <option value="">Select term</option>
                 {terms.map((term) => <option key={term._id} value={term._id}>{term.name}</option>)}
               </Dropdown>
@@ -262,13 +418,36 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
               </Dropdown>
             </label>
             <label>Semester
-              <input type="number" min="1" max="10" value={form.semester} onChange={(e) => setForm({ ...form, semester: e.target.value })} required />
+              <Dropdown value={form.semester} onChange={(e) => setForm({ ...form, semester: e.target.value, studyGroup: '' })} required
+                disabled={Boolean(formTerm) && !formSemesters.length}>
+                {!formSemesters.length && <option value="">{formTerm ? 'No semesters this term' : 'Choose a term first'}</option>}
+                {formSemesters.map((semester) => <option key={semester} value={String(semester)}>Semester {semester}</option>)}
+                {form.semester && !formSemesters.includes(Number(form.semester)) && formTerm && (
+                  <option value={form.semester}>Semester {form.semester} (off-cycle)</option>
+                )}
+              </Dropdown>
             </label>
             <label>Study group
-              <input placeholder="e.g. 1" value={form.studyGroup} onChange={(e) => setForm({ ...form, studyGroup: e.target.value })} required />
+              <Dropdown value={form.studyGroup} onChange={(e) => setForm({ ...form, studyGroup: e.target.value })} required disabled={!formGroupCount && !form.studyGroup}>
+                <option value="">{formGroupCount ? 'Select group' : 'No study groups'}</option>
+                {numbersUpTo(formGroupCount).map((group) => (
+                  <option key={group} value={group} disabled={groupTaken(group)}>
+                    Group {group}{groupTaken(group) ? ' (already has a template)' : ''}
+                  </option>
+                ))}
+                {form.studyGroup && Number(form.studyGroup) > formGroupCount && (
+                  <option value={form.studyGroup}>Group {form.studyGroup} (not in this term's study groups)</option>
+                )}
+              </Dropdown>
             </label>
           </div>
 
+          {formTerm && <p className="schedule-cycle-note">{cycleNote(formTerm.season)}</p>}
+          {formTerm && !formGroupCount && (
+            <p className="form-error" role="status">
+              {formTerm.name} has no study groups for {form.major} semester {form.semester}. An administrator sets them in Academic terms.
+            </p>
+          )}
           <h3>Registered courses and selected groups</h3>
           {form.courses.map((course, index) => {
             const offering = offerings.find((item) => String(item._id) === String(course.courseOffering));
@@ -293,7 +472,7 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
                     {course[key] && <div>{slotLabel(offering, type, course[key])}</div>}
                   </div>;
                 })}
-                <Button type="button" variant="danger-outline" onClick={() => setForm((current) => ({ ...current, courses: current.courses.filter((_, i) => i !== index) }))}>Remove</Button>
+                <IconButton kind="delete" label={`Remove course ${index + 1}`} onClick={() => setForm((current) => ({ ...current, courses: current.courses.filter((_, i) => i !== index) }))} />
               </div>
             );
           })}
@@ -305,21 +484,31 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
         </form>
       )}
 
+      {showTemplates && (
+        <>
       <div className="schedule-table-wrap">
         <table className="schedule-table">
-          <thead><tr><th>Term</th><th>Major</th><th>Semester</th><th>Group</th><th>Courses</th><th>Status</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Term</th><th>Major</th><th>Semester</th><th>Group</th><th>Courses</th><th>Status</th><th scope="col" className="row-actions"><span className="visually-hidden">Actions</span></th></tr></thead>
           <tbody>
-            {templates.map((template) => (
+            {sortedTemplates.map((template) => (
               <tr key={template._id}>
                 <td>{template.term?.name || '—'}</td>
-                <td>{template.major}</td>
+                <td><MajorBadge major={template.major} /></td>
                 <td>{template.semester}</td>
                 <td>{template.studyGroup}</td>
                 <td>{template.courses?.length || 0}</td>
                 <td>{template.isPublished ? 'Published' : 'Draft'}</td>
-                <td>
-                  <Button type="button" onClick={() => startEdit(template)}>Edit</Button>
-                  <Button type="button" onClick={() => togglePublish(template)}>{template.isPublished ? 'Unpublish' : 'Publish'}</Button>
+                <td className="row-actions">
+                  <div className="table-actions">
+                    {/* The hidden "Unpublish" sets the width, so the row doesn't shift when the label changes. */}
+                    <Button type="button" compact onClick={() => requestTogglePublish(template)}>
+                      <span className="publish-toggle-label">
+                        <span className="publish-toggle-sizer" aria-hidden="true">Unpublish</span>
+                        <span>{template.isPublished ? 'Unpublish' : 'Publish'}</span>
+                      </span>
+                    </Button>
+                    <IconButton kind="edit" label={`Edit ${template.major} semester ${template.semester} group ${template.studyGroup} template`} onClick={() => startEdit(template)} />
+                  </div>
                 </td>
               </tr>
             ))}
@@ -327,41 +516,71 @@ export default function StandardSchedulesPage({ onSessionExpired }) {
           </tbody>
         </table>
       </div>
+        </>
+      )}
 
-      <section className="student-assignment-section">
-        <div className="admin-subheading">
-          <div><h2>Assign normal students</h2></div>
-          <input className="schedule-search" placeholder="Search student…" value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} />
+      {showAssign && <section className={`student-assignment-section${showTemplates ? '' : ' is-own-tab'}`}>
+        <div className="admin-panel-heading">
+          <div>
+            <h2>Assign normal students</h2>
+            <p>Place each normal student in a study group of their major and semester; their processed schedule is created from that group's published template.</p>
+          </div>
+          <input className="schedule-search" type="search" placeholder="Search student…" aria-label="Search students" value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} />
         </div>
         <div className="schedule-table-wrap">
           <table className="schedule-table">
-            <thead><tr><th>Student</th><th>ID</th><th>Major</th><th>Semester</th><th>Current group</th><th>Assign</th></tr></thead>
+            <thead><tr><th>Student</th><th>ID</th><th>Major</th><th>Semester</th><th>Group</th></tr></thead>
             <tbody>
               {filteredStudents.map((student) => (
                 <tr key={student.id}>
                   <td>{student.fullName}<br /><small>{student.email}</small></td>
                   <td>{student.studentId || '—'}</td>
-                  <td>{student.major || '—'}</td>
+                  <td><MajorBadge major={student.major} fallback="—" /></td>
                   <td>{student.currentSemester || '—'}</td>
-                  <td>{student.standardScheduleGroup ? `${student.standardScheduleGroup.major} / ${student.standardScheduleGroup.studyGroup}` : 'Unassigned'}</td>
                   <td>
-                    <Dropdown value={assignmentTemplate[student.id] || ''} onChange={(e) => setAssignmentTemplate({ ...assignmentTemplate, [student.id]: e.target.value })}>
-                      <option value="">Select group</option>
-                      {['1', '2', '3'].map((group) => (
-                        <option key={group} value={group} disabled={!hasPublishedGroup(student, group)}>
-                          Group {group}{hasPublishedGroup(student, group) ? '' : ' (template unavailable)'}
-                        </option>
-                      ))}
-                    </Dropdown>
-                    <Button type="button" onClick={() => assignStudent(student)}>Assign</Button>
+                    {/* The dropdown starts on the student's current group; Assign applies a different one. */}
+                    {(() => {
+                      const current = currentGroupOf(student);
+                      const chosen = assignmentTemplate[student.id] ?? current;
+                      const groups = assignmentGroups(student);
+                      return (
+                        <div className="assignment-picker">
+                          <Dropdown value={chosen} aria-label={`Study group for ${student.fullName}`}
+                            onChange={(e) => setAssignmentTemplate({ ...assignmentTemplate, [student.id]: e.target.value })}>
+                            {/* "Unassigned" is only a placeholder for students without a group; it can't be
+                                picked (removing a group is what Unassign is for). */}
+                            {!current && <option value="" disabled hidden>Unassigned</option>}
+                            {current && !groups.some(({ group }) => group === current) && (
+                              <option value={current}>Group {current} (current)</option>
+                            )}
+                            {groups.map(({ group, available }) => (
+                              <option key={group} value={group} disabled={!available && group !== current}>
+                                Group {group}{group === current ? ' (current)' : ''}{available ? '' : ' (template unavailable)'}
+                              </option>
+                            ))}
+                          </Dropdown>
+                          <div className="assignment-actions">
+                            <Button type="button" disabled={!chosen || chosen === current} onClick={() => requestAssign(student)}>
+                              {current ? 'Move' : 'Assign'}
+                            </Button>
+                            {current && (
+                              <Button type="button" variant="danger-outline" onClick={() => requestUnassign(student)}
+                                aria-label={`Unassign ${student.fullName}`}>
+                                Unassign
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </td>
                 </tr>
               ))}
-              {!filteredStudents.length && <tr><td colSpan="6">No normal students found.</td></tr>}
+              {!filteredStudents.length && <tr><td colSpan="5">No normal students found.</td></tr>}
             </tbody>
           </table>
         </div>
-      </section>
+      </section>}
     </div>
   );
 }

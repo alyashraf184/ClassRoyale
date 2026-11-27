@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import User from '../../models/User.js';
 import { ADVISING_STUDENTS, NORMAL_STUDENTS, STAFF } from './people.js';
+import { ADVISING_REASONS } from '../../models/advisingReasons.js';
 
 const ROLE_LABELS = {
   normal_student: 'Normal student', advising_student: 'Advising student', teaching_assistant: 'Teaching assistant',
@@ -20,7 +21,6 @@ function knownIssues(warnings) {
   }
   return [
     ...[...byProblem.entries()].map(([problem, names]) => `- Known app issue (${names.join(', ')}): ${problem.replace(/^has/, 'each has')}`),
-    '- Known app issue: advisors and coordinators get 403 from `GET /api/slot-change-requests`. slotChangeRequestRoutes is mounted first and ends with `router.use(requireRole(\'advising_student\'))`, so the staff list in slotChangeRoutes is never reached (requirements 43–48).',
   ];
 }
 
@@ -68,15 +68,18 @@ export async function writeAccountsDoc({ state, report, password, root }) {
     '',
     '## Advising students',
     '',
-    row(['Name', 'Email', 'Student ID', 'Major / semester', 'Standing', 'Advisor', 'Status', 'Notes', 'Requirements', 'Previous email']),
-    row(['---', '---', '---', '---', '---', '---', '---', '---', '---', '---']),
+    row(['Name', 'Email', 'Student ID', 'Major / semester', 'Standing', 'Advising reasons', 'Advisor', 'Status', 'Notes', 'Requirements', 'Previous email']),
+    row(['---', '---', '---', '---', '---', '---', '---', '---', '---', '---', '---']),
     ...ADVISING_STUDENTS.map((entry) => row([entry.fullName, entry.email, profile(entry).studentId, `${entry.major} ${entry.semester}`,
-      profile(entry).academicStanding, advisorName(entry), status(entry), `${entry.notes}${wallet(entry)}`, entry.reqs, entry.was ?? 'new'])),
+      profile(entry).academicStanding, (profile(entry).advisingReasons ?? []).map((reason) => ADVISING_REASONS[reason] ?? reason).join('; ') || '—',
+      advisorName(entry), status(entry), `${entry.notes}${wallet(entry)}`, entry.reqs, entry.was ?? 'new'])),
     '',
     '## Notes',
     '',
     '- The advising-deadline reminders (requirement 121) are sent 7, 3 and 1 days before the deadline. To test them, edit the Winter 2026 advising deadline under Academic terms.',
     '- The probation warning email (requirement 118) is sent once to Youssef Samer when the server starts.',
+    '- Advising reasons (requirement 59): probation, more than two failed courses in a term (counted after makeups) and unattended courses are recalculated from the academic record; transfer and undeclared major are recorded. Transfer students\' credited semesters appear in the academic history as "Transfer credit": they count toward completed hours and prerequisites but not the GPA or transcripts.',
+    '- GPA uses each course\'s latest result: a makeup replaces that term\'s regular exam and a later retake replaces an earlier attempt.',
     '- Requirement 24: duplicate Winter 2025 or Spring 2026 into Spring 2027 to create offerings. Duplicating into Winter 2026 skips every course that already has an offering.',
     ...knownIssues(report.warnings),
     '',

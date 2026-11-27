@@ -30,13 +30,25 @@ const schema = new mongoose.Schema({
   }], default: [] },
 }, { timestamps: true, collection: 'schedule_drafts' });
 schema.index({ student: 1, updatedAt: -1 });
+// At most one open (unfinalized) draft per student. Route checks give friendly messages, but
+// only this index stops two simultaneous creates or reopens. `$type: 'null'` is used because
+// partial indexes do not accept `finalizedAt: null`. Check existing data with
+// `npm run check:open-drafts` before the index is first built.
+schema.index({ student: 1 }, {
+  name: 'one_open_draft_per_student',
+  unique: true,
+  partialFilterExpression: { finalizedAt: { $type: 'null' } },
+});
 schema.pre('save', function invalidateChangedReview() {
   if (!this.isNew && ['courses', 'requiredCourses', 'mandatoryCourseSelectionCompleted', 'bachelorProject', 'validationIssues', 'term'].some((field) => this.isModified(field))) {
     this.validatedAt = null; this.validatedFingerprint = null;
     this.readyForStudentReviewAt = null; this.readyForStudentReviewBy = null; this.reviewFingerprint = null;
   }
 });
+// A caller that re-fingerprints the changed schedule itself (an approved slot change, Req 48) passes
+// { keepReview: true } so the review it has just carried over is not wiped.
 schema.pre(['updateOne', 'updateMany', 'findOneAndUpdate'], function invalidateQueryReview() {
+  if (this.getOptions().keepReview) return;
   const update = this.getUpdate() ?? {};
   const paths = Object.keys(update).filter((key) => !key.startsWith('$'))
     .concat(...Object.values(update).filter((value) => value && typeof value === 'object').map((value) => Object.keys(value)));

@@ -1,4 +1,5 @@
 import { TERM_SEASONS } from '../models/Term.js';
+import { validateStudyGroups } from '../utils/studyGroups.js';
 
 export const TERM_DATE_FIELDS = [
   ['termStart', 'Term start'],
@@ -8,6 +9,25 @@ export const TERM_DATE_FIELDS = [
   ['advisingDeadline', 'Advising deadline'],
   ['swapDeadline', 'Whole-schedule swap deadline'],
 ];
+
+// When each season's term may start, as [month, yearOffset] bounds (inclusive, 1-based months)
+// relative to the term's named year. Winter 2026 starts in autumn 2026 (or as late as January
+// 2027); Spring and Summer start in their own year. Keeps names and dates consistent.
+const SEASON_START_WINDOWS = {
+  Winter: [[8, 0], [1, 1]],
+  Spring: [[2, 0], [6, 0]],
+  Summer: [[6, 0], [9, 0]],
+};
+
+export function seasonStartWindow(season, year) {
+  const [[fromMonth, fromOffset], [toMonth, toOffset]] = SEASON_START_WINDOWS[season];
+  return {
+    from: new Date(Date.UTC(year + fromOffset, fromMonth - 1, 1)),
+    to: new Date(Date.UTC(year + toOffset, toMonth, 0)), // day 0 = last day of toMonth
+  };
+}
+
+const dayLabel = (date) => date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 function parseDay(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
@@ -52,6 +72,18 @@ export function validateTermInput(body = {}) {
       }
     }
   }
+
+  if (value.season && value.year && value.termStart) {
+    const { from, to } = seasonStartWindow(value.season, value.year);
+    if (value.termStart < from || value.termStart > to) {
+      fieldErrors.termStart = `A ${value.season} ${value.year} term must start between ${dayLabel(from)} and ${dayLabel(to)}.`;
+    }
+  }
+
+  // Optional: leaving study groups out of an update keeps the term's current ones.
+  const studyGroupCheck = validateStudyGroups(body.studyGroups);
+  if (studyGroupCheck.error) fieldErrors.studyGroups = studyGroupCheck.error;
+  else if (studyGroupCheck.studyGroups) value.studyGroups = studyGroupCheck.studyGroups;
 
   if (value.season && value.year) value.name = `${value.season} ${value.year}`;
 

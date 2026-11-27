@@ -105,7 +105,6 @@ const userSchema = new mongoose.Schema(
           tutorial: { groupNumber: String, day: String, startTime: String, endTime: String, room: String },
           lab: { groupNumber: String, day: String, startTime: String, endTime: String, room: String } }],
       },
-      blockingStep: { type: String, trim: true },
 
     standardScheduleGroup: {
       type: mongoose.Schema.Types.ObjectId,

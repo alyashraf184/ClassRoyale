@@ -6,11 +6,7 @@ import './preferences.css';
 import LoadingState from '../components/LoadingState.jsx';
 import { selectPreferenceTermId } from './preferenceTermSelection.js';
 import RankedPreferences from './RankedPreferences.jsx';
-
-function cairoTime(value, options) {
-  if (!value) return 'Not recorded';
-  return new Intl.DateTimeFormat(undefined, { timeZone: 'Africa/Cairo', ...options }).format(new Date(value));
-}
+import cairoTime from './cairoTime.js';
 
 // Requirement 58: a READ-ONLY view of one advising student's scheduling preferences for
 // Advisors and Coordinators. It has no edit controls and never writes anything. A

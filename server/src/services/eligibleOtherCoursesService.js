@@ -49,7 +49,7 @@ async function loadContext(studentId) {
     eligibleSemesters: semester,
   })
     .select('course term')
-    .populate({ path: 'course', select: 'code name creditHours prerequisites offeringSeasons recommendedSemester' })
+    .populate({ path: 'course', select: 'code name creditHours type prerequisites offeringSeasons recommendedSemester' })
     .populate({ path: 'term', select: 'name season year termStart' })
     .lean();
 
@@ -122,6 +122,7 @@ export function eligibleCourseRows(offerings, mandatoryCodes, passedCourseIds, p
       code: course.code,
       name: course.name,
       creditHours: course.creditHours,
+      type: course.type ?? null,
       recommendedSemester: course.recommendedSemester,
       prerequisites,
     });

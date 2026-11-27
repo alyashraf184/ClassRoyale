@@ -17,6 +17,13 @@ export function displayBlockingStep(step, status) {
   return BLOCKING_STEP_LABELS.get(step) || step;
 }
 
+export function standingTone(value) {
+  const standing = String(value || '').toLowerCase();
+  if (standing.includes('probation')) return 'negative';
+  if (standing.includes('good')) return 'positive';
+  return 'default';
+}
+
 export function statusTone(value) {
   const status = String(value || '').toLowerCase();
   if (status.includes('processed') || status.includes('completed') || status.includes('assigned')) return 'positive';

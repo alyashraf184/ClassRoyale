@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { EXIT_EXAM_STATUSES } from '../models/ExitExamRequest.js';
+import { sendError } from '../utils/userFacingError.js';
 import {
   createExitExamRequest,
   decideExitExamRequest,
@@ -21,7 +22,7 @@ router.get('/me', requireRole('advising_student'), async (request, response) => 
     return response.json(result);
   } catch (error) {
     console.error('Unable to load the student’s exit-exam requests:', error.message);
-    return response.status(500).json({ error: 'Unable to load your exit-exam requests.' });
+    return sendError(response, error, 'loading your exit-exam requests', 500);
   }
 });
 
@@ -34,7 +35,7 @@ router.get('/', requireRole('coordinator'), async (request, response) => {
   } catch (error) {
     if (error.status) return response.status(error.status).json({ error: error.message });
     console.error('Unable to list exit-exam requests:', error.message);
-    return response.status(500).json({ error: 'Unable to load exit-exam requests.' });
+    return sendError(response, error, 'loading exit-exam requests', 500);
   }
 });
 
@@ -45,7 +46,7 @@ router.get('/:id', requireRole('coordinator'), async (request, response) => {
     return response.json({ request: exitExamRequest });
   } catch (error) {
     console.error('Unable to load exit-exam request details:', error.message);
-    return response.status(500).json({ error: 'Unable to load exit-exam request details.' });
+    return sendError(response, error, 'loading exit-exam request details', 500);
   }
 });
 

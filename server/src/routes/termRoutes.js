@@ -3,6 +3,8 @@ import mongoose from 'mongoose';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import Term from '../models/Term.js';
 import { validateTermInput } from '../validation/termValidation.js';
+import StandardScheduleTemplate from '../models/StandardScheduleTemplate.js';
+import { offCycleStudyGroupProblem, studyGroupReductionProblem } from '../utils/studyGroups.js';
 
 const router = Router();
 
@@ -48,6 +50,8 @@ function duplicateNameResponse(response, name) {
 router.post('/', requireRole('administrator'), async (request, response) => {
   const problem = await findTermProblem(request.body);
   if (problem.status) return response.status(problem.status).json(problem.body);
+  const cycle = problem.value.studyGroups && offCycleStudyGroupProblem(problem.value.studyGroups, problem.value.season);
+  if (cycle) return response.status(400).json({ error: cycle, fieldErrors: { studyGroups: cycle } });
 
   try {
     const term = await Term.create(problem.value);
@@ -69,6 +73,16 @@ router.put('/:termId', requireRole('administrator'), async (request, response) =
 
   const problem = await findTermProblem(request.body, request.params.termId);
   if (problem.status) return response.status(problem.status).json(problem.body);
+  if (problem.value.studyGroups) {
+    // Off-cycle rows the term already had (same season) may stay; new ones are refused.
+    const stored = await Term.findById(request.params.termId).select('season studyGroups').lean();
+    const cycle = offCycleStudyGroupProblem(problem.value.studyGroups, problem.value.season,
+      stored?.season === problem.value.season ? stored.studyGroups ?? [] : []);
+    if (cycle) return response.status(400).json({ error: cycle, fieldErrors: { studyGroups: cycle } });
+    const templates = await StandardScheduleTemplate.find({ term: request.params.termId }).select('major semester studyGroup').lean();
+    const reduction = studyGroupReductionProblem(problem.value.studyGroups, templates);
+    if (reduction) return response.status(409).json({ error: reduction, fieldErrors: { studyGroups: reduction } });
+  }
 
   try {
     const term = await Term.findByIdAndUpdate(

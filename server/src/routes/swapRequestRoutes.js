@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { SwapError, createSwapRequest, listEligibleOpenRequests, completeSwapRequest, listMySwapRequests, withdrawSwapRequest } from '../services/swapService.js';
+import { sendError } from '../utils/userFacingError.js';
 
 const router = Router();
 router.use(requireAuth, requireRole('normal_student'));
@@ -8,7 +9,7 @@ const handle = (work) => async (req, res) => {
   try { return res.json(await work(req)); } catch (error) {
     if (error instanceof SwapError) return res.status(error.status).json({ error: error.message });
     console.error(error);
-    return res.status(500).json({ error: 'Unable to process the swap request. Please try again.' });
+    return sendError(res, error, 'processing the swap request', 500);
   }
 };
 
@@ -16,7 +17,7 @@ router.post('/', async (req, res) => {
   try { return res.status(201).json({ request: await createSwapRequest(req.authenticatedUserId, req.body?.desiredGroups) }); } catch (error) {
     if (error instanceof SwapError) return res.status(error.status).json({ error: error.message });
     console.error(error);
-    return res.status(500).json({ error: 'Unable to submit the swap request. Please try again.' });
+    return sendError(res, error, 'submitting the swap request', 500);
   }
 });
 router.get('/eligible', handle(async (req) => ({ requests: await listEligibleOpenRequests(req.authenticatedUserId) })));

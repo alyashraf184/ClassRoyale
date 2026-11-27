@@ -6,7 +6,9 @@ import AcademicRecord from '../models/AcademicRecord.js';
 import User from '../models/User.js';
 import { buildMandatoryCandidates } from './mandatoryCandidatesService.js';
 import { buildAdvisingStudentOverview } from './advisingStudentOverview.js';
-import { PASSING_GRADE_MAX } from './academicHistoryService.js';
+import { PASSING_GRADE_MAX, programForMajor } from './academicHistoryService.js';
+import Term from '../models/Term.js';
+import ExitExamRequest from '../models/ExitExamRequest.js';
 import {
   isCompleteDraft,
   draftFingerprint,
@@ -41,6 +43,45 @@ function clash(first, second) {
     first.startTime < second.endTime &&
     second.startTime < first.endTime
   );
+}
+
+// Splits mandatory courses missing from the draft into those the student can take in the draft's
+// term and those carried over, with the reason and the seasons the course is offered in.
+async function classifyMissingMandatory(draft, missing) {
+  if (!missing.length) return { takeable: [], deferred: [] };
+  const studentId = draft.student?._id ?? draft.student;
+  const [student, term, catalogue, exitExams] = await Promise.all([
+    User.findById(studentId).select('studentProfile.major studentProfile.currentSemester').lean(),
+    Term.findById(draft.term?._id ?? draft.term).select('name season').lean(),
+    Course.find({ code: { $in: missing.map((course) => course.courseCode) } }).select('code offeringSeasons').lean(),
+    ExitExamRequest.find({ student: studentId, status: 'approved' }).select('courseCode').lean(),
+  ]);
+  const major = programForMajor(student?.studentProfile?.major);
+  const semester = Number(/(\d+)/.exec(student?.studentProfile?.currentSemester ?? '')?.[1]) || null;
+  const courseByCode = new Map(catalogue.map((course) => [course.code.toUpperCase(), course]));
+  const offerings = await CourseOffering.find({ term: term?._id, course: { $in: catalogue.map((course) => course._id) }, isPublished: true })
+    .select('course eligibleMajors eligibleSemesters').lean();
+  const exitExamCodes = new Set(exitExams.map((request) => request.courseCode.toUpperCase()));
+
+  const takeable = [];
+  const deferred = [];
+  for (const course of missing) {
+    const code = course.courseCode.toUpperCase();
+    const catalogueCourse = courseByCode.get(code);
+    const seasons = catalogueCourse?.offeringSeasons ?? course.offeringSeasons ?? [];
+    let reason = null;
+    if (exitExamCodes.has(code)) reason = 'covered by an approved exit exam';
+    else if (course.prerequisites?.some((prerequisite) => !prerequisite.passed)) {
+      reason = `a prerequisite is not passed yet (${course.prerequisites.filter((item) => !item.passed).map((item) => item.code).join(', ')})`;
+    } else if (!term || !seasons.includes(term.season)) reason = `it is not offered in ${term?.season ?? 'this'} terms`;
+    else if (!catalogueCourse || !offerings.some((offering) => String(offering.course) === String(catalogueCourse._id)
+      && (!major || offering.eligibleMajors?.includes(major)) && (!semester || offering.eligibleSemesters?.includes(semester)))) {
+      reason = `no published ${term.name} offering is open to this student`;
+    }
+    if (reason) deferred.push({ courseCode: course.courseCode, courseName: course.courseName, creditHours: course.creditHours, reason, offeringSeasons: seasons });
+    else takeable.push(course);
+  }
+  return { takeable, deferred };
 }
 
 export async function assessDraft(draft) {
@@ -98,23 +139,15 @@ export async function assessDraft(draft) {
     }
   }
 
-  // Follow the original mandatory-course rules.
-  const missingMandatory =
-    draft.mandatoryCourseSelectionCompleted === true
-      ? []
-      : (mandatory?.mandatory || []).filter(
-          (course) =>
-            !draft.courses.some(
-              (item) =>
-                item.courseCode?.toUpperCase() ===
-                course.courseCode?.toUpperCase()
-            )
-        );
-
-  for (const course of missingMandatory) {
-    issues.push(
-      `Required mandatory course ${course.courseCode} is missing.`
-    );
+  // Requirements 61, 63 and 79. A mandatory course the student can take this term must be in the
+  // draft (blocking). One that cannot be taken this term (no matching offering, unmet
+  // prerequisite, or covered by an approved exit exam) is carried over: it stays mandatory and is
+  // reported as a non-blocking note.
+  const missingMandatory = (mandatory?.mandatory || []).filter((course) => !draft.courses.some(
+    (item) => item.courseCode?.toUpperCase() === course.courseCode?.toUpperCase()));
+  const { takeable, deferred } = await classifyMissingMandatory(draft, missingMandatory);
+  for (const course of takeable) {
+    issues.push(`Mandatory course ${course.courseCode} is offered this term but is not in the draft.`);
   }
 
   // Check required courses and duplicates.
@@ -358,6 +391,7 @@ export async function assessDraft(draft) {
     reviewerValid,
     creditHours: credits,
     removableCourseCodes: removableDraftCourses(draft, mandatory?.mandatory ?? []).map((row) => row.courseCode),
+    deferredMandatory: deferred,
     complete: slotsComplete && uniqueIssues.length === 0,
     fingerprint: draftFingerprint(draft, offerings),
     issues: uniqueIssues,

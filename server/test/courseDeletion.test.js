@@ -117,6 +117,18 @@ test('deleting a course removes it from offerings and student schedules but pres
     const base = `http://127.0.0.1:${server.address().port}`;
     const sessionResponse = await fetch(`${base}/test-session/${administrator._id}`, { method: 'POST' });
     const cookie = sessionResponse.headers.get('set-cookie').split(';')[0];
+    // Requirement 26: an offering with assigned students can't be deleted.
+    const blockedResponse = await fetch(`${base}/api/course-offerings/${removedOffering._id}`, {
+      method: 'DELETE', headers: { Cookie: cookie },
+    });
+    assert.equal(blockedResponse.status, 409);
+    assert.match((await blockedResponse.json()).error, /can't be deleted while students are assigned/);
+    assert.ok(await CourseOffering.exists({ _id: removedOffering._id }));
+
+    // Once the students are moved off it, deleting it also clears templates, required courses and preferences.
+    await CourseOffering.updateOne({ _id: removedOffering._id }, { $set: { 'groups.$[].assignedCount': 0 } });
+    await User.updateOne({ _id: student._id }, { $pull: { 'studentProfile.processedSchedule.courses': { courseCode: removedOfferingCourse.code } } });
+    await ScheduleDraft.updateOne({ _id: draft._id }, { $pull: { courses: { courseCode: removedOfferingCourse.code } } });
     const offeringResponse = await fetch(`${base}/api/course-offerings/${removedOffering._id}`, {
       method: 'DELETE', headers: { Cookie: cookie },
     });

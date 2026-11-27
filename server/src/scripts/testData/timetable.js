@@ -2,19 +2,17 @@ import { CURRICULUM, planSemester, slotComposition } from './curriculum.js';
 import { distributeOfferingGroups, groupKey, slotsOverlap } from '../../services/timetableDistribution.js';
 import { SLOT_TYPES, snapshotGroup, meetingsOf } from '../../services/scheduleMeetings.js';
 import { oid, id } from './util.js';
+import { STUDY_GROUPS } from './terms.js';
 
 // GUC's five daily teaching slots, Sunday to Thursday.
 export const GUC_BLOCKS = [
   ['08:15', '09:45'], ['10:00', '11:30'], ['11:45', '13:15'], ['13:45', '15:15'], ['15:45', '17:15'],
 ];
 
-// Study groups per programme semester in Winter 2026. CSEN cohorts use offering groups 1-3,
-// DMET cohorts use offering groups 4-5, so the two majors get distinct weekly timetables even
-// for the shared semester 1-4 courses. Templates still number their study groups from 1.
-export const COHORT_GROUPS = {
-  CSEN: { 1: 3, 3: 3, 5: 3, 7: 2, 9: 2 },
-  DMET: { 1: 2, 3: 2, 5: 2, 7: 2, 9: 1 },
-};
+// Study groups per programme semester in Winter 2026 (also saved on the term). CSEN cohorts use
+// offering groups 1-3 and DMET cohorts offering groups 4-5, so the two majors get distinct weekly
+// timetables even for the shared semester 1-4 courses. Templates number study groups from 1.
+export const COHORT_GROUPS = STUDY_GROUPS.Winter;
 const FIRST_GROUP = { CSEN: 1, DMET: 4 };
 export const offeringGroupFor = (major, studyGroup) => String(FIRST_GROUP[major] + Number(studyGroup) - 1);
 const cohortGroupNumbers = (major, semester) => Array.from({ length: COHORT_GROUPS[major][semester] ?? 0 },

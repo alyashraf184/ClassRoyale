@@ -47,3 +47,11 @@ test('course offering group validation', async (t) => {
     assert.match(validateOfferingGroups([{ ...group, meetings: [group, { ...group, startTime: 'bad' }] }]).error, /valid day/);
   });
 });
+
+test('groups of a type with no weekly sessions are rejected', () => {
+  const lecture = { type: 'Lecture', groupNumber: '1', day: 'Sunday', startTime: '08:15', endTime: '09:45', room: 'H1', maxCapacity: 30 };
+  const tutorial = { ...lecture, type: 'Tutorial', room: 'C3.101' };
+  const offering = { lectureSlots: 1, tutorialSlots: 0, labSlots: 0 };
+  assert.equal(validateGroupMeetingCounts([lecture], offering), null);
+  assert.match(validateGroupMeetingCounts([lecture, tutorial], offering), /no weekly tutorial sessions, so remove its tutorial groups/);
+});

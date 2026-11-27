@@ -40,9 +40,17 @@
 .advising-detail-section { padding: 24px 0; border-bottom: 1px solid var(--line); }
 .advising-detail-section h2 { margin: 0 0 16px; font-size: 22px; }
 .draft-setup { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
-.draft-term-field { width: 100%; max-width: 30rem; }
+.draft-term-field { width: 100%; max-width: 30rem; margin: 0; }
+.draft-term-field dt { font-size: 0.85rem; font-weight: 600; color: var(--muted, #5f6b7a); margin-bottom: 4px; }
+.draft-term-field dd { margin: 0; display: grid; gap: 4px; justify-items: start; }
+.draft-term-name { font-size: 1.05rem; }
+.draft-term-status { color: var(--muted, #5f6b7a); }
+.draft-term-status.is-processed { color: inherit; padding: 6px 10px; border-radius: 6px; background: color-mix(in srgb, #d9a400 14%, transparent); border-left: 3px solid #d9a400; }
 .draft-setup p { margin: 0; }
 @media (max-width: 640px) {
   .advising-directory-heading { align-items: flex-start; flex-direction: column; }
   .advising-directory-heading h1 { font-size: 34px; }
 }
+
+/* Requirement 52 quick filter: shows "on" while only the Advisor's own students are listed. */
+.directory-quick-filter[aria-pressed='true'] { --face: var(--surface-selected); --edge: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }

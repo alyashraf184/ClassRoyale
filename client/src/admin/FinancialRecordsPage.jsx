@@ -134,6 +134,9 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
   const [page, setPage] = useState(initialView.page);
   const [filters, setFilters] = useState(initialView.filters);
   const [loading, setLoading] = useState(true);
+  // Only the first load replaces the list; later searches keep the current results until new ones arrive.
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const firstLoad = loading && !hasLoaded;
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   // Person 6 source collections the server could not find (meta.sourcesMissing).
@@ -243,7 +246,7 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
       } catch (failure) {
         if (!controller.signal.aborted) setError(failure.message || 'Unable to load extra-hours financial records.');
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted) { setLoading(false); setHasLoaded(true); }
       }
     }
     loadRecords();
@@ -366,7 +369,7 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
     <section className="mandatory-removal-requests" aria-labelledby="financial-records-title">
       <div className="admin-panel-heading">
         <div>
-          <h2 id="financial-records-title">Extra-Hours Financial Records</h2>
+          <h2 id="financial-records-title">Financial records</h2>
         </div>
         <div className="advising-directory-actions">
           <Button
@@ -435,13 +438,13 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
         {filtersActive && <Button variant="quiet" type="button" onClick={clearFilters}>Clear filters</Button>}
       </form>
 
-      {loading && <LoadingState label="Loading extra-hours financial records" />}
+      {firstLoad && <LoadingState label="Loading extra-hours financial records" />}
       {error && <div className="form-error" role="alert">
         <p>{error}</p>
         <Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div>}
-      {!loading && !error && sourcesMissing.length > 0 && <SourcesMissingNotice names={sourcesMissing} />}
-      {!loading && !error && !sourcesMissing.length && !records.length && (search.q ? <div className="admin-empty" role="status">
+      {!firstLoad && !error && sourcesMissing.length > 0 && <SourcesMissingNotice names={sourcesMissing} />}
+      {!firstLoad && !error && !sourcesMissing.length && !records.length && (search.q ? <div className="admin-empty" role="status">
         <p>No extra-hours financial records match “{search.q}”{search.field !== 'any' && ` in ${SEARCH_FIELDS.find(([value]) => value === search.field)[1].toLowerCase()}`}{filtersActive && ' with the current filters'}.</p>
         {search.field === 'requestId' && <p>Request IDs are matched exactly and are 24 characters long (letters a–f and digits).</p>}
         <Button variant="quiet" type="button" onClick={clearSearch}>Clear search</Button>
@@ -450,7 +453,7 @@ export default function FinancialRecordsPage({ onSessionExpired }) {
         <p>No extra-hours financial records match the current filters.</p>
         <Button variant="quiet" type="button" onClick={clearFilters}>Clear filters</Button>
       </div> : <p className="admin-empty">No extra-hours financial records have been recorded yet.</p>)}
-      {!loading && !error && records.length > 0 && <>
+      {!firstLoad && !error && records.length > 0 && <>
         <p className="mandatory-totals" role="status">
           Showing {firstShown}–{lastShown} of {pagination.total} {pagination.total === 1 ? 'record' : 'records'}
         </p>

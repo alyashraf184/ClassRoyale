@@ -1,4 +1,7 @@
 import Button from '../components/Button.jsx';
+import { withReason } from '../utils/apiErrors.js';
+import { useConfirm } from '../components/ConfirmDialog.jsx';
+import { FileUp } from 'lucide-react';
 import { useState } from 'react';
 
 const COLUMNS = [
@@ -29,6 +32,7 @@ function downloadTemplate() {
 
 export default function CourseImport({ onCancel, onImported, onSessionExpired }) {
   const [file, setFile] = useState(null);
+  const [confirmDialog, askConfirm] = useConfirm();
   const [isImporting, setIsImporting] = useState(false);
   const [message, setMessage] = useState('');
   const [errors, setErrors] = useState([]);
@@ -39,8 +43,27 @@ export default function CourseImport({ onCancel, onImported, onSessionExpired })
     setErrors([]);
   }
 
-  async function handleImport(event) {
+  function requestImport(event) {
     event.preventDefault();
+    if (!file) {
+      setMessage('Choose a CSV or XLSX file first.');
+      return;
+    }
+    askConfirm({
+      tone: 'caution', icon: FileUp, eyebrow: 'Import courses',
+      title: `Import courses from ${file.name}?`,
+      details: [['File', file.name], ['Size', `${Math.max(1, Math.round(file.size / 1024))} KB`]],
+      effects: [
+        ['lost', 'Courses whose code is already in the catalogue are overwritten with the file’s values.'],
+        ['note', 'New course codes are added to the catalogue.'],
+        ['kept', 'If any row is invalid, nothing is imported and every problem is listed.'],
+      ],
+      confirmLabel: 'Import courses',
+    }, () => handleImport());
+  }
+
+  async function handleImport(event) {
+    event?.preventDefault();
     if (!file) {
       setMessage('Choose a CSV or XLSX file first.');
       return;
@@ -64,8 +87,8 @@ export default function CourseImport({ onCancel, onImported, onSessionExpired })
         return;
       }
       onImported(`Imported ${result.imported} courses: ${result.created} created, ${result.updated} updated.`);
-    } catch {
-      setMessage('The file could not be read or the server is unavailable. Please try again.');
+    } catch (failure) {
+      setMessage(withReason('The file could not be imported', failure));
     } finally {
       setIsImporting(false);
     }
@@ -73,6 +96,7 @@ export default function CourseImport({ onCancel, onImported, onSessionExpired })
 
   return (
     <div className="admin-panel">
+      {confirmDialog}
       <div className="admin-panel-heading">
         <h2>Import courses from CSV or Excel</h2>
         <Button variant="quiet" type="button" onClick={onCancel}>
@@ -113,7 +137,7 @@ export default function CourseImport({ onCancel, onImported, onSessionExpired })
         </table>
       </div>
 
-      <form className="admin-form import-form" onSubmit={handleImport}>
+      <form className="admin-form import-form" onSubmit={requestImport}>
         <div className="admin-field">
           <label htmlFor="course-csv">CSV or XLSX file</label>
           <input id="course-csv" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={chooseFile} />

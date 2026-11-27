@@ -35,6 +35,7 @@ export default function TranscriptView({ baseEndpoint, onBack, onSessionExpired 
   const [years, setYears] = useState([]);
   // Empty means "the most recent attended year".
   const [selectedYear, setSelectedYear] = useState('');
+  const [selectedSeason, setSelectedSeason] = useState('');
   const [transcript, setTranscript] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -42,15 +43,20 @@ export default function TranscriptView({ baseEndpoint, onBack, onSessionExpired 
   const heading = useRef(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
+  const activeDownload = useRef(null);
+  const semester = transcript?.seasons.find((season) => season.season === selectedSeason);
 
   // Requirement 56: the server renders the displayed transcript as a PDF.
   async function downloadPdf() {
-    if (!transcript || loading || downloading || error) return;
+    if (!transcript || loading || activeDownload.current || error) return;
     const year = transcript.academicYear;
+    const controller = new AbortController();
+    activeDownload.current = controller;
     setDownloading(true);
     setDownloadError('');
     try {
-      const result = await fetchTranscriptPdf(baseEndpoint, year);
+      const result = await fetchTranscriptPdf(baseEndpoint, year, { season: semester?.season, signal: controller.signal });
+      if (controller.signal.aborted) return;
       if (!result) { onSessionExpired(); return; }
       const url = URL.createObjectURL(result.blob);
       const link = document.createElement('a');
@@ -62,9 +68,12 @@ export default function TranscriptView({ baseEndpoint, onBack, onSessionExpired 
       // Allow the browser to start reading the download before releasing its URL.
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (failure) {
-      setDownloadError(failure.message);
+      if (!controller.signal.aborted) setDownloadError(failure.message);
     } finally {
-      setDownloading(false);
+      if (activeDownload.current === controller) {
+        activeDownload.current = null;
+        setDownloading(false);
+      }
     }
   }
 
@@ -73,6 +82,8 @@ export default function TranscriptView({ baseEndpoint, onBack, onSessionExpired 
     const controller = new AbortController();
     async function load() {
       setLoading(true);
+      setDownloading(false);
+      setDownloadError('');
       setError('');
       setTranscript(null);
       try {
@@ -100,7 +111,11 @@ export default function TranscriptView({ baseEndpoint, onBack, onSessionExpired 
       }
     }
     load();
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      activeDownload.current?.abort();
+      activeDownload.current = null;
+    };
   }, [baseEndpoint, selectedYear, refresh]);
 
   const student = transcript?.student;
@@ -113,25 +128,31 @@ export default function TranscriptView({ baseEndpoint, onBack, onSessionExpired 
           {transcript && <p className="advising-directory-intro">{[student.studentId || 'Student ID not provided', student.major || 'Major not provided', `Academic year ${transcript.academicYear}`].join(' · ')}</p>}
         </div>
         <div className="advising-directory-actions no-print">
-          <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
-          <Button type="button" disabled={loading || Boolean(error) || !transcript} onClick={() => window.print()}>Print</Button>
+          <Button variant="quiet" type="button" disabled={loading || downloading} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
           <Button variant="quiet" type="button" onClick={onBack}>Back to academic history</Button>
         </div>
       </div>
       {years.length > 0 && <div className="transcript-toolbar no-print">
         <div className="advising-search-field transcript-year-picker">
           <label htmlFor="transcript-academic-year">Academic year</label>
-          <Dropdown id="transcript-academic-year" value={years.includes(selectedYear) ? selectedYear : years[0]} disabled={loading} onChange={(event) => { setDownloadError(''); setSelectedYear(event.target.value); }}>
+          <Dropdown id="transcript-academic-year" value={years.includes(selectedYear) ? selectedYear : years[0]} disabled={loading || downloading} onChange={(event) => { setSelectedSeason(''); setSelectedYear(event.target.value); }}>
             {years.map((year) => <option key={year} value={year}>{year}</option>)}
           </Dropdown>
         </div>
+        {transcript && <div className="advising-search-field transcript-year-picker">
+          <label htmlFor="transcript-semester">Semester</label>
+          <Dropdown id="transcript-semester" value={semester?.season || ''} disabled={downloading} onChange={(event) => { setDownloadError(''); setSelectedSeason(event.target.value); }}>
+            <option value="">Full academic year</option>
+            {transcript.seasons.map((season) => <option key={season.season} value={season.season}>{season.termName}</option>)}
+          </Dropdown>
+        </div>}
         <Button variant="primary" type="button" disabled={loading || downloading || Boolean(error) || !transcript} onClick={downloadPdf}>{downloading ? 'Preparing PDF…' : 'Download PDF'}</Button>
         {downloadError && <p className="advising-directory-error transcript-download-error" role="alert">{downloadError}</p>}
       </div>}
       {loading ? <LoadingState label="Loading transcript" /> : error ? <div role="alert" className="advising-directory-error">
         <p>{error}</p><Button className="no-print" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div> : !transcript ? <p>No transcripts available yet.</p> : <>
-        {transcript.seasons.map((season) => <section className="advising-detail-section" key={season.season} aria-labelledby={`transcript-${season.season}-heading`}>
+        {(semester ? [semester] : transcript.seasons).map((season) => <section className="advising-detail-section" key={season.season} aria-labelledby={`transcript-${season.season}-heading`}>
           <h2 id={`transcript-${season.season}-heading`}>{season.termName}</h2>
           {season.regular.length ? <ResultsTable label={`${season.termName} results`} results={season.regular} /> : <p>No regular exam results are recorded for this term.</p>}
           {season.firstMakeup && <>
@@ -144,10 +165,10 @@ export default function TranscriptView({ baseEndpoint, onBack, onSessionExpired 
           </>}
           <Totals totals={season.totals} />
         </section>)}
-        <section className="advising-detail-section" aria-labelledby="transcript-year-heading">
+        {!semester && <section className="advising-detail-section" aria-labelledby="transcript-year-heading">
           <h2 id="transcript-year-heading">Academic year {transcript.academicYear} totals</h2>
           <Totals totals={transcript.totals} />
-        </section>
+        </section>}
       </>}
     </section>
   );

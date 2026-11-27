@@ -1,4 +1,6 @@
 import Button from '../components/Button.jsx';
+import { useConfirm } from '../components/ConfirmDialog.jsx';
+import { ListChecks } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import DraftCreditSummary from './DraftCreditSummary.jsx';
 import LoadingState from '../components/LoadingState.jsx';
@@ -9,7 +11,8 @@ function sameIds(left, right) {
   return sortedLeft.length === sortedRight.length && sortedLeft.every((id, index) => id === sortedRight[index]);
 }
 
-export default function MandatoryCourseSelectionPanel({ studentId, draftId, revision, showCreditSummary, onSessionExpired, onSaved }) {
+// `embedded`: shown inside the draft builder's step 1, which supplies the heading.
+export default function MandatoryCourseSelectionPanel({ studentId, draftId, revision, showCreditSummary, embedded = false, onSessionExpired, onSaved }) {
   const [data, setData] = useState(null);
   const [selectedCourseIds, setSelectedCourseIds] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -95,8 +98,10 @@ export default function MandatoryCourseSelectionPanel({ studentId, draftId, revi
     || (data.candidates.length > 0 && !data.draft.mandatoryCourseSelectionCompleted)
   );
 
+  const [confirmDialog, askConfirm] = useConfirm();
+
   async function save(event) {
-    event.preventDefault();
+    event?.preventDefault();
     setSaving(true);
     setError('');
 
@@ -135,17 +140,20 @@ export default function MandatoryCourseSelectionPanel({ studentId, draftId, revi
 
   return (
     <section
-      className="course-detail-card no-print"
-      aria-labelledby="mandatory-course-selection-heading"
+      className={embedded ? 'mandatory-course-selection no-print' : 'course-detail-card no-print'}
+      aria-labelledby={embedded ? undefined : 'mandatory-course-selection-heading'}
+      aria-label={embedded ? 'Mandatory course selection' : undefined}
     >
-      <h2 id="mandatory-course-selection-heading">
-        Select mandatory courses
-      </h2>
+      {!embedded && <>
+        <h2 id="mandatory-course-selection-heading">
+          Select mandatory courses
+        </h2>
 
-      <p>
-        Choose the mandatory candidates for this term first.
-        Their credit hours use the student's allowance before any other courses can be added.
-      </p>
+        <p>
+          Choose the mandatory candidates for this term first.
+          Their credit hours use the student's allowance before any other courses can be added.
+        </p>
+      </>}
 
       {loading ? (
         <LoadingState label="Loading mandatory course selection" />
@@ -165,8 +173,9 @@ export default function MandatoryCourseSelectionPanel({ studentId, draftId, revi
             <DraftCreditSummary selected={totalCreditHours} allowed={allowedHours} extra={extraCreditHours} remaining={remainingCreditHours} />
           )}
 
-          {showCreditSummary && (
-            <p>
+          {/* The draft review already shows the credit-hour summary; this line follows the ticked boxes. */}
+          {allowedHours != null && (
+            <p className="mandatory-selection-total">
               Selected mandatory courses: {selectedCreditHours} credit hours
               {otherDraftCreditHours > 0 && (
                 <>
@@ -227,7 +236,7 @@ export default function MandatoryCourseSelectionPanel({ studentId, draftId, revi
 
                         <th scope="row">
                           {course.courseCode}
-                          <span className="course-picker">
+                          <span className="mandatory-course-name">
                             {course.courseName}
                           </span>
                         </th>
@@ -280,16 +289,31 @@ export default function MandatoryCourseSelectionPanel({ studentId, draftId, revi
                   ? 'Saving mandatory courses…'
                   : 'Save mandatory course selection'}
               </Button>
+              {!sameIds(selectedCourseIds, data.selectedCourseIds) && (
+                <Button variant="quiet" type="button" disabled={saving}
+                  onClick={() => setSelectedCourseIds(data.selectedCourseIds)}>
+                  Discard changes
+                </Button>
+              )}
             </form>
           ) : (
             <div>
               <p>No mandatory-course candidates are available for this student.</p>
 
+              {confirmDialog}
               {!data.draft.mandatoryCourseSelectionCompleted && (
                 <Button
                   variant="primary"
                   type="button"
-                  onClick={save}
+                  onClick={() => askConfirm({
+                    tone: 'confirm', subdued: true, icon: ListChecks, eyebrow: 'Mandatory courses',
+                    title: 'Complete the mandatory course selection?',
+                    effects: [
+                      ['note', 'No mandatory-course candidates are available, so the draft continues with none selected.'],
+                      ['note', 'The draft moves on to the next advising step.'],
+                    ],
+                    confirmLabel: 'Complete selection',
+                  }, () => save())}
                   disabled={saving}
                 >
                   {saving

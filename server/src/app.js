@@ -8,7 +8,6 @@ import mongoose from 'mongoose';
 import authRoutes from './routes/authRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import academicStandingRoutes from './routes/academicStandingRoutes.js';
-import slotChangeRequestRoutes from './routes/slotChangeRequestRoutes.js';
 import profileRoutes from './routes/profileRoutes.js';
 import courseRoutes from './routes/courseRoutes.js';
 import termRoutes from './routes/termRoutes.js';
@@ -39,6 +38,7 @@ import extraHoursRoutes from './routes/extraHoursRoutes.js';
 
 // Requirement 123
 import scheduleActivityHistoryRoutes from './routes/scheduleActivityHistoryRoutes.js';
+import { sendError } from './utils/userFacingError.js';
 
 const app = express();
 
@@ -84,7 +84,6 @@ app.get('/api/health', (_request, response) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/academic-standing', academicStandingRoutes);
-app.use('/api/slot-change-requests', slotChangeRequestRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/terms', termRoutes);
 app.use('/api/courses', courseRoutes);
@@ -115,5 +114,19 @@ app.use('/api/schedule-activity-history', scheduleActivityHistoryRoutes);
 app.use('/api/extra-hours-financial-records', financialRecordRoutes);
 app.use('/api/activity-history-search', activityHistorySearchRoutes);
 app.use('/api/extra-hours', extraHoursRoutes);
+
+// Unknown API addresses answer in JSON, like every other API error.
+app.use('/api', (request, response) => {
+  response.status(404).json({ error: `There is no API endpoint for ${request.method} ${request.originalUrl}.` });
+});
+
+// Last resort for errors a route didn't handle itself (Express 5 forwards rejected async handlers
+// here): always JSON with a readable message, never Express's HTML error page or a stack trace.
+app.use((error, request, response, next) => {
+  if (response.headersSent) return next(error);
+  if (error.type === 'entity.parse.failed') return response.status(400).json({ error: 'The request body isn’t valid JSON.' });
+  if (error.type === 'entity.too.large') return response.status(413).json({ error: 'The request is too large for the server to accept.' });
+  return sendError(response, error, `handling ${request.method} ${request.originalUrl}`, error.status ?? 500);
+});
 
 export default app;

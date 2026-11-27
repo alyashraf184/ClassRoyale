@@ -7,87 +7,66 @@ import '../models/Course.js';
 import '../models/Term.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { eligibleSwapDestinations } from '../services/swapDestinationService.js';
+import { cohortOfSchedule, createSwapRequest, expireDueSwapRequests, withdrawSwapRequest } from '../services/swapService.js';
 import { createStudentNotification } from '../services/studentNotificationService.js';
+import { sendError } from '../utils/userFacingError.js';
 const router = Router();
-router.get('/', requireAuth, requireRole('normal_student'), async (req, res) => {
+router.use(requireAuth, requireRole('normal_student'));
+router.get('/', async (req, res) => {
   try {
-    const student = await User.findById(req.authenticatedUserId).select('studentProfile.processedSchedule').populate('studentProfile.processedSchedule.term', 'name season year').lean();
+    const student = await User.findById(req.authenticatedUserId).select('studentProfile.processedSchedule studentProfile.standardScheduleGroup').populate('studentProfile.processedSchedule.term', 'name season year').lean();
     const schedule = student?.studentProfile?.processedSchedule;
     if (!schedule?.processedAt || !schedule.term || !schedule.courses?.length) return res.status(404).json({ error: 'A processed schedule is required to view destination groups.' });
+    await expireDueSwapRequests();
     const [templates, request] = await Promise.all([
       StandardScheduleTemplate.find({ term: schedule.term._id, isPublished: true }).populate({ path: 'courses.courseOffering', populate: { path: 'course', select: 'code name' } }).lean(),
-      SwapRequest.findOne({ student: req.authenticatedUserId, status: 'open' }).select('destinationTemplate status requestedAt').lean(),
+      SwapRequest.findOne({ student: req.authenticatedUserId, status: 'Open' }).select('desiredGroups status createdAt').lean(),
     ]);
-    return res.json({ term: schedule.term, destinations: eligibleSwapDestinations(schedule, templates), request });
-  } catch { return res.status(500).json({ error: 'Unable to load destination schedules. Please try again.' }); }
+    const assignedTemplateId = schedule.templateId ?? student.studentProfile.standardScheduleGroup;
+    const currentGroup = schedule.groupNumber || templates.find((template) => String(template._id) === String(assignedTemplateId))?.studyGroup;
+    return res.json({
+      term: schedule.term,
+      currentGroup: currentGroup ?? null,
+      destinations: eligibleSwapDestinations(schedule, templates, await cohortOfSchedule(schedule)),
+      // Every group the open request would accept (requirement 35 allows several).
+      request: request && {
+        _id: request._id, status: request.status, requestedAt: request.createdAt,
+        destinationTemplate: request.desiredGroups[0].template,
+        desiredGroups: request.desiredGroups.map((group) => ({ id: group.template, groupNumber: group.groupNumber })),
+      },
+    });
+  } catch (error) { return sendError(res, error, 'loading destination schedules', 500); }
 });
 
-router.post('/', requireAuth, requireRole('normal_student'), async (req, res) => {
+router.post('/', async (req, res) => {
   try {
-    const student = await User.findById(req.authenticatedUserId)
-      .select('role studentProfile')
-      .populate('studentProfile.processedSchedule.term')
-      .lean();
-    const schedule = student?.studentProfile?.processedSchedule;
-    if (!schedule?.processedAt || !schedule.term || !schedule.templateId || !schedule.courses?.length) {
-      return res.status(400).json({ error: 'A processed schedule is required to submit a swap request.' });
-    }
-    if (!req.body?.destinationTemplateId) {
-      return res.status(400).json({ error: 'Select a destination group.' });
-    }
-    const existing = await SwapRequest.findOne({ student: req.authenticatedUserId, status: 'open' }).select('_id').lean();
-    if (existing) return res.status(409).json({ error: 'You already have an open swap request.' });
-
-    const templates = await StandardScheduleTemplate.find({
-      term: schedule.term._id,
-      isPublished: true,
-    }).populate({ path: 'courses.courseOffering', populate: { path: 'course', select: 'code name' } }).lean();
-    const destinationId = String(req.body.destinationTemplateId);
-    const destination = eligibleSwapDestinations(schedule, templates)
-      .find((group) => String(group.id) === destinationId);
-    if (!destination) return res.status(400).json({ error: 'The selected destination group is not eligible.' });
-
-    const request = await SwapRequest.create({
-      student: req.authenticatedUserId,
-      term: schedule.term._id,
-      sourceTemplate: schedule.templateId,
-      destinationTemplate: destination.id,
-      status: 'open',
-    });
-    await User.updateOne(
-      { _id: req.authenticatedUserId },
-      { $set: { 'studentProfile.scheduleStatus': 'Swap Request Open' } },
-      { runValidators: true },
-    );
+    // One or more desired groups (destinationTemplateIds); a single destinationTemplateId still works.
+    const ids = Array.isArray(req.body?.destinationTemplateIds) ? req.body.destinationTemplateIds
+      : req.body?.destinationTemplateId ? [req.body.destinationTemplateId] : [];
+    if (!ids.length) return res.status(400).json({ error: 'Add at least one destination group to your list.' });
+    const request = await createSwapRequest(req.authenticatedUserId, ids);
+    const [destination] = request.desiredGroups;
+    const groups = request.desiredGroups.map((group) => `Group ${group.groupNumber}`);
     await createStudentNotification({
       userId: req.authenticatedUserId,
       title: 'Schedule swap request opened',
-      message: `Your request to move to Group ${destination.groupNumber} was submitted and is awaiting processing.`,
-      eventKey: `swap-request:${request._id}:open`,
+      message: `Your request to move to ${groups.length > 1 ? `${groups.slice(0, -1).join(', ')} or ${groups.at(-1)}` : groups[0]} was submitted and is awaiting processing.`,
+      eventKey: `swap-request:${request.id}:open`,
     });
-    return res.status(201).json({ request: { id: request._id, status: request.status, destinationTemplate: request.destinationTemplate, requestedAt: request.requestedAt } });
+    return res.status(201).json({ request: { id: request.id, status: request.status, destinationTemplate: destination.id, requestedAt: request.submittedAt } });
   } catch (error) {
-    if (error.code === 11000) return res.status(409).json({ error: 'You already have an open swap request.' });
-    return res.status(500).json({ error: 'Unable to submit the swap request.' });
+    return sendError(res, error, 'submitting the swap request', 500);
   }
 });
 
-router.delete('/', requireAuth, requireRole('normal_student'), async (req, res) => {
+router.delete('/', async (req, res) => {
   try {
-    const request = await SwapRequest.findOneAndUpdate(
-      { student: req.authenticatedUserId, status: 'open' },
-      { $set: { status: 'withdrawn', resolvedAt: new Date() } },
-      { new: true },
-    );
-    if (!request) return res.status(404).json({ error: 'No open swap request exists.' });
-    await User.updateOne(
-      { _id: req.authenticatedUserId },
-      { $set: { 'studentProfile.scheduleStatus': 'Swap Withdrawn' } },
-      { runValidators: true },
-    );
-    return res.json({ request: { id: request._id, status: request.status, resolvedAt: request.resolvedAt } });
-  } catch {
-    return res.status(500).json({ error: 'Unable to withdraw the swap request.' });
+    const open = await SwapRequest.findOne({ student: req.authenticatedUserId, status: 'Open' }).select('_id').lean();
+    if (!open) return res.status(404).json({ error: 'No open swap request exists.' });
+    const request = await withdrawSwapRequest(req.authenticatedUserId, open._id);
+    return res.json({ request: { id: request.id, status: request.status, resolvedAt: request.withdrawnAt } });
+  } catch (error) {
+    return sendError(res, error, 'withdrawing the swap request', 500);
   }
 });
 export default router;

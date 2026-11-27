@@ -90,20 +90,9 @@ test('requirement 69: Coordinator decisions update requests, mandatory status an
       readyForStudentReviewBy: advisor._id,
       finalizedAt,
     });
+    // A student has at most one open draft (unique index); finalized drafts are kept as history.
     const openDraftOne = await createDraft(approvingStudent, courseToApprove);
-    const openDraftTwo = await createDraft(approvingStudent, courseToApprove);
     const finalizedDraft = await createDraft(approvingStudent, courseToApprove, now);
-    const requiredOnlyDraft = await ScheduleDraft.create({
-      student: approvingStudent._id,
-      term: term._id,
-      courses: [],
-      requiredCourses: [courseToApprove._id],
-      validatedAt: now,
-      validatedFingerprint: 'required-only-validated',
-      reviewFingerprint: 'required-only-reviewed',
-      readyForStudentReviewAt: now,
-      readyForStudentReviewBy: advisor._id,
-    });
     const rejectedDraft = await createDraft(rejectingStudent, courseToReject);
 
     async function createPendingRequest(student, course) {
@@ -165,8 +154,8 @@ test('requirement 69: Coordinator decisions update requests, mandatory status an
       assert.equal(await MandatoryCourseRemoval.countDocuments({ student: approvingStudent._id }), 0);
     });
 
-    await t.test('approval creates the removal, updates all open drafts and releases their seats atomically', async () => {
-      await CourseOffering.updateOne({ _id: offering._id }, { $set: { 'groups.0.assignedCount': 1 } });
+    await t.test('approval creates the removal, updates the open draft and releases its seat atomically', async () => {
+      await CourseOffering.updateOne({ _id: offering._id }, { $set: { 'groups.0.assignedCount': 0 } });
       const inconsistentSeats = await decide(approvalRequest._id, coordinatorCookie, {
         decision: 'approve', responseNote: 'Approved after reviewing eligibility.',
       });
@@ -174,7 +163,7 @@ test('requirement 69: Coordinator decisions update requests, mandatory status an
       assert.equal((await MandatoryCourseRemovalRequest.findById(approvalRequest._id)).status, 'pending');
       assert.equal(await MandatoryCourseRemoval.countDocuments({ student: approvingStudent._id }), 0);
       assert.equal((await ScheduleDraft.findById(openDraftOne._id)).courses.length, 1);
-      assert.equal((await CourseOffering.findById(offering._id)).groups[0].assignedCount, 1);
+      assert.equal((await CourseOffering.findById(offering._id)).groups[0].assignedCount, 0);
 
       await CourseOffering.updateOne({ _id: offering._id }, { $set: { 'groups.0.assignedCount': 3 } });
       const result = await decide(approvalRequest._id, coordinatorCookie, {
@@ -182,7 +171,7 @@ test('requirement 69: Coordinator decisions update requests, mandatory status an
       });
       assert.equal(result.status, 200);
       assert.equal(result.body.request.status, 'approved');
-      assert.equal(result.body.request.updatedDraftCount, 3);
+      assert.equal(result.body.request.updatedDraftCount, 1);
       assert.equal(result.body.request.decidedByName, coordinator.fullName);
       const savedRequest = await MandatoryCourseRemovalRequest.findById(approvalRequest._id).lean();
       assert.equal(savedRequest.responseNote, 'Approved after reviewing eligibility.');
@@ -198,8 +187,8 @@ test('requirement 69: Coordinator decisions update requests, mandatory status an
       const projection = await AdvisingRequest.findOne({ sourceModel: 'MandatoryCourseRemovalRequest', sourceId: approvalRequest._id }).lean();
       assert.equal(projection.status, 'approved');
 
-      for (const draftId of [openDraftOne._id, openDraftTwo._id, requiredOnlyDraft._id]) {
-        const draft = await ScheduleDraft.findById(draftId).lean();
+      {
+        const draft = await ScheduleDraft.findById(openDraftOne._id).lean();
         assert.equal(draft.courses.length, 0);
         assert.equal(draft.requiredCourses.length, 0);
         assert.equal(draft.validatedAt, null);
@@ -211,7 +200,7 @@ test('requirement 69: Coordinator decisions update requests, mandatory status an
       const completedDraft = await ScheduleDraft.findById(finalizedDraft._id).lean();
       assert.equal(completedDraft.courses.length, 1);
       assert.equal(completedDraft.requiredCourses.length, 1);
-      assert.equal((await CourseOffering.findById(offering._id)).groups[0].assignedCount, 1);
+      assert.equal((await CourseOffering.findById(offering._id)).groups[0].assignedCount, 2);
       const candidates = await buildMandatoryCandidates(approvingStudent._id);
       assert.equal(candidates.mandatory.some((course) => course.courseCode === courseToApprove.code), false);
       assert.equal(candidates.removalApproved.some((course) => course.courseCode === courseToApprove.code), true);

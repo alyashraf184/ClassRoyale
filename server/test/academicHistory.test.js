@@ -142,8 +142,9 @@ test('requirement 54: academic history for advising students, Advisors and Coord
         currentSemester: 'Semester 5', assignedAdvisor: { fullName: advisor.fullName, email: advisor.email },
       });
       assert.equal(programMajor, 'CSEN');
-      // (4.3×6 + 2.0×6 + 1.0×4 + 0.7×4 + 5.0×2) / 22 credit hours = 2.4818…
-      assert.equal(summary.gpa, 2.48);
+      // Latest result per course: CSEN 102 retake 2.0×6, MATH 103 second pass 0.7×4, PHYS 5.0×2.
+      // (12 + 2.8 + 10) / 12 credit hours = 2.0666…
+      assert.equal(summary.gpa, 2.07);
       // CSEN 102 (6) + MATH 103 (4): the retake and the second pass add nothing, the failures add nothing.
       assert.equal(summary.completedHours, 10);
     });
@@ -157,7 +158,7 @@ test('requirement 54: academic history for advising students, Advisors and Coord
         ['CSEN 102', 'Winter 2024', 4.3, false],
         ['MATH 103', 'Winter 2024', 1, true],
       ]);
-      assert.deepEqual(Object.keys(completed[0]).sort(), ['courseCode', 'courseName', 'creditHours', 'grade', 'passed', 'termName']);
+      assert.deepEqual(Object.keys(completed[0]).sort(), ['courseCode', 'courseName', 'creditHours', 'examPeriod', 'grade', 'passed', 'termName', 'transferCredit']);
       assert.deepEqual(current, [{ courseCode: 'CSEN 202', courseName: 'Introduction to Computer Programming', creditHours: 6, termName: 'Winter 2025' }]);
     });
 
@@ -171,6 +172,42 @@ test('requirement 54: academic history for advising students, Advisors and Coord
           prerequisites: [{ code: 'CSEN 301', passed: false }, { code: 'MATH 103', passed: true }], offeringSeasons: ['Spring', 'Summer'], recommendedSemester: 4 },
         { code: 'MATH 501', name: 'Discrete Mathematics', creditHours: 4, prerequisites: [], offeringSeasons: ['Winter'], recommendedSemester: 5 },
       ]);
+    });
+
+    await t.test('processed enrollments appear immediately and reconcile with records for the same course and term', async () => {
+      const student = await create('Enrolled Student', 'advising_student', { studentProfile: { major: 'CSEN' } });
+      const year = new Date().getUTCFullYear() + 1;
+      const term = await Term.create({ name: `Winter ${year}`, year, season: 'Winter',
+        termStart: `${year}-10-01`, teachingStart: `${year}-10-01`, termEnd: `${year + 1}-01-31`,
+        teachingEnd: `${year + 1}-01-15`, advisingDeadline: `${year}-10-15`, swapDeadline: `${year}-10-15`,
+      });
+      const courses = [programming, programming2, maths, physics].map((course) => ({
+        course: course._id, courseCode: course.code, courseName: course.name, creditHours: course.creditHours,
+      }));
+      delete courses[0].course; // A legacy snapshot with only the course code.
+      const schedule = { processedAt: new Date(), term: term._id, courses };
+      await User.updateOne({ _id: student._id }, { $set: { 'studentProfile.processedSchedule': schedule } });
+      const mine = await get('/me', await cookieFor(student));
+      assert.equal(mine.status, 200);
+      const enrolled = mine.body.academicHistory;
+      assert.deepEqual(enrolled.current, courses.map((course) => ({
+        courseCode: course.courseCode, courseName: course.courseName, creditHours: course.creditHours, termName: term.name,
+      })));
+      assert.ok(enrolled.remaining.every((row) => !courses.some((course) => course.courseCode === row.code)));
+      assert.deepEqual(enrolled.summary, { gpa: null, completedHours: 0 });
+
+      await AcademicRecord.create([
+        record(student, programming, 'current', { termName: term.name }),
+        record(student, programming2, 'completed', { termName: term.name, grade: 2 }),
+        record(student, maths, 'unattended', { term: term._id }),
+        record(student, physics, 'completed', { term: winter2024._id, grade: 5 }),
+      ]);
+      const readCurrent = async () => (await history(student)).body.academicHistory.current.map((row) => row.courseCode);
+      assert.deepEqual(await readCurrent(), [programming.code, physics.code]);
+      await User.updateOne({ _id: student._id }, { $set: { 'studentProfile.processedSchedule.term': winter2024._id } });
+      assert.deepEqual(await readCurrent(), [programming.code]);
+      await User.updateOne({ _id: student._id }, { $set: { 'studentProfile.processedSchedule': { ...schedule, processedAt: null } } });
+      assert.deepEqual(await readCurrent(), [programming.code]);
     });
 
     await t.test('a student without records gets empty lists and a null GPA', async () => {

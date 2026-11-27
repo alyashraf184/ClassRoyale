@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { sendError } from '../utils/userFacingError.js';
 import { calendarConnectionStatus, connectGoogleCalendar, disconnectGoogleCalendar, googleAuthorizationUrl, syncGoogleCalendar } from '../services/googleCalendarService.js';
 
 const router = Router();
@@ -27,10 +28,10 @@ router.get('/google/callback', requireAuth, async (req, res) => {
 router.get('/status', requireAuth, studentRole, async (req, res) => res.json(await calendarConnectionStatus(req.session.userId)));
 router.post('/sync', requireAuth, studentRole, async (req, res) => {
   try { return res.json({ status: await syncGoogleCalendar(req.session.userId) }); }
-  catch (error) { return res.status(400).json({ error: error.message }); }
+  catch (error) { return sendError(res, error, 'syncing your Google Calendar', 400); }
 });
 router.delete('/', requireAuth, studentRole, async (req, res) => {
   try { await disconnectGoogleCalendar(req.session.userId); return res.json({ message: 'Google Calendar disconnected.' }); }
-  catch (error) { return res.status(400).json({ error: error.message }); }
+  catch (error) { return sendError(res, error, 'disconnecting your Google Calendar', 400); }
 });
 export default router;

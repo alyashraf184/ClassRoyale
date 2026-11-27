@@ -1,7 +1,10 @@
 import useNavigationState from '../hooks/useNavigationState.js';
 import Button from '../components/Button.jsx';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import { UserX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import LoadingState from '../components/LoadingState.jsx';
+import AccountStatus from '../components/AccountStatus.jsx';
 
 const normalizeEmail = (value) => value.trim().toLowerCase();
 const validEmail = (value) => value.length <= 254 && /^[^\s@]+@guc\.edu\.eg$/.test(value);
@@ -120,6 +123,8 @@ export default function AdvisorsPage({ onSessionExpired }) {
     && !saving;
   const canRemove = currentAdvisor?.inAdvisingSystem && !saving;
 
+  const [confirmingRemoval, setConfirmingRemoval] = useState(false);
+
   function closeForm() {
     setIsAdding(false);
     setIsRemoving(false);
@@ -134,8 +139,11 @@ export default function AdvisorsPage({ onSessionExpired }) {
   }
 
   async function addAdvisor(event) {
-    event.preventDefault();
+    event?.preventDefault();
     if (!(isRemoving ? canRemove : canAdd)) return;
+    // Removal is confirmed in a dialog first.
+    if (isRemoving && !confirmingRemoval) { setConfirmingRemoval(true); return; }
+    setConfirmingRemoval(false);
     setSaving(true);
     setFormError('');
     try {
@@ -160,8 +168,22 @@ export default function AdvisorsPage({ onSessionExpired }) {
     }
   }
 
+  const removalDialog = confirmingRemoval && currentAdvisor && (
+    <ConfirmDialog icon={UserX} eyebrow="Remove advisor" title={`Remove ${currentAdvisor.fullName} as an advisor?`}
+      details={[['GUC email', currentAdvisor.email], ['Advising students', currentAdvisor.assignedStudentCount]]}
+      effects={[
+        ['lost', 'Advisor access: their account becomes a Teaching Assistant account.'],
+        ['lost', `${currentAdvisor.assignedStudentCount} advising student(s) become unassigned and need a new advisor.`],
+        ['kept', 'They can still sign in, and every schedule and record they worked on is kept.'],
+      ]}
+      confirmLabel="Remove advisor" cancelLabel="Keep advisor"
+      onDismiss={() => setConfirmingRemoval(false)}
+      onConfirm={() => { void addAdvisor(); }} />
+  );
+
   return (
     <div className="admin-panel">
+      {removalDialog}
       <div className="admin-panel-heading">
         <h2>{isAdding ? 'Add an advisor' : isRemoving ? 'Remove an advisor' : 'Advisors'}</h2>
         {isManaging ? (
@@ -217,7 +239,7 @@ export default function AdvisorsPage({ onSessionExpired }) {
           {formError && <p className="form-error" role="alert">{formError}</p>}
           <div className="admin-form-actions">
             <Button variant={isRemoving ? 'danger' : 'primary'} type="submit" disabled={!(isRemoving ? canRemove : canAdd)}>
-              {saving ? (isRemoving ? 'Removing…' : 'Adding…') : (isRemoving ? 'Confirm removal' : currentAdvisor?.isTeachingAssistant ? 'Promote TA and add as advisor' : currentAdvisor && !currentAdvisor.isActive ? 'Reactivate and restore advisor' : 'Add to advising system')}
+              {saving ? (isRemoving ? 'Removing…' : 'Adding…') : (isRemoving ? 'Remove advisor…' : currentAdvisor?.isTeachingAssistant ? 'Promote TA and add as advisor' : currentAdvisor && !currentAdvisor.isActive ? 'Reactivate and restore advisor' : 'Add to advising system')}
             </Button>
             <Button variant="quiet" type="button" disabled={saving}
               onClick={closeForm}>Cancel</Button>
@@ -231,12 +253,12 @@ export default function AdvisorsPage({ onSessionExpired }) {
         {loading ? <LoadingState label="Loading advisors" /> : advisors.length ? (
           <div className="admin-table-wrap">
             <table className="admin-table">
-              <thead><tr><th>Full name</th><th>GUC email</th><th>Account</th><th>Added</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Full name</th><th>GUC email</th><th>Account</th><th>Added</th><th scope="col" className="row-actions"><span className="visually-hidden">Actions</span></th></tr></thead>
               <tbody>{advisors.map((advisor) => <tr key={advisor.id}>
                 <th scope="row">{advisor.fullName}</th><td>{advisor.email}</td>
-                <td>{advisor.isActive ? 'Active' : 'Inactive'}</td>
+                <td><AccountStatus active={advisor.isActive} /></td>
                 <td>{new Date(advisor.addedAt).toLocaleString()}</td>
-                <td><Button variant="danger-outline" type="button" onClick={() => openRemove(advisor)}
+                <td className="row-actions"><Button variant="danger-outline" compact type="button" onClick={() => openRemove(advisor)}
                   aria-label={`Remove ${advisor.fullName}`}>Remove</Button></td>
               </tr>)}</tbody>
             </table>
@@ -254,13 +276,13 @@ export default function AdvisorsPage({ onSessionExpired }) {
           </p>}
           {emailNotifications.length > 0 && <div className="admin-table-wrap">
             <table className="admin-table">
-              <thead><tr><th>Advisor</th><th>GUC email</th><th>Change</th><th>Date</th><th>Email status</th><th>Action</th></tr></thead>
+              <thead><tr><th>Advisor</th><th>GUC email</th><th>Change</th><th>Date</th><th>Email status</th><th scope="col" className="row-actions"><span className="visually-hidden">Actions</span></th></tr></thead>
               <tbody>{emailNotifications.map((notification) => <tr key={notification.id}>
                 <th scope="row">{notification.fullName}</th><td>{notification.email}</td>
                 <td>{notification.action === 'added' ? 'Added' : 'Removed'}</td>
                 <td>{new Date(notification.performedAt).toLocaleString()}</td>
                 <td>{notification.status === 'failed' ? 'Failed' : notification.status === 'sending' ? 'Sending' : 'Pending'}</td>
-                <td><Button compact type="button" disabled={!notification.canRetry || Boolean(retryingEmail)}
+                <td className="row-actions"><Button compact type="button" disabled={!notification.canRetry || Boolean(retryingEmail)}
                   onClick={() => void retryMembershipEmail(notification.id)}>
                   {retryingEmail === notification.id ? 'Sending…' : 'Retry email'}
                 </Button></td>

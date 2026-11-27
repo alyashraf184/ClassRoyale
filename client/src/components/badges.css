@@ -1,0 +1,29 @@
+/* Status pills shared by staff and student views (StatusBadge.jsx). Moved from admin.css so
+   they also render where the staff stylesheet is not loaded, such as the student profile. */
+.staff-status {
+  display: inline-block;
+  max-width: 100%;
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-badge);
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: normal;
+  text-align: center;
+  hyphens: none;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  vertical-align: middle;
+}
+.staff-status-default { background: var(--surface-selected); border-color: var(--line-strong); color: var(--accent); }
+.staff-status-positive { background: var(--surface-selected); border-color: var(--line-strong); color: var(--positive); }
+.staff-status-attention { background: #fff3da; border-color: #e7c98f; color: #895b00; }
+.staff-status-info { background: #e9effb; border-color: #c8d5ef; color: #3e5d91; }
+.staff-status-neutral { background: #f0eef7; border-color: #d8d1e8; color: #655582; }
+.staff-status-negative { background: #faeae7; border-color: #e3b4ad; color: var(--negative); }
+
+:root[data-theme='dark'] .staff-status-attention { background: #4a3b28; border-color: #69583b; color: #f0d49a; }
+:root[data-theme='dark'] .staff-status-info { background: #29354a; border-color: #425572; color: #b9cbed; }
+:root[data-theme='dark'] .staff-status-neutral { background: #332d40; border-color: #4b4260; color: #cdc1e6; }
+:root[data-theme='dark'] .staff-status-negative { background: #4a2928; border-color: #70403c; color: #efaaa1; }

@@ -7,6 +7,7 @@ import {
   ActivityHistoryExportTooLargeError, exportActivityHistory, searchActivityHistory,
 } from '../services/activityHistorySearchService.js';
 import { csvFilename } from '../utils/csvExport.js';
+import { sendError } from '../utils/userFacingError.js';
 
 const router = Router();
 // Requirements 125–126 (Person 7): Coordinators and Administrators only, set explicitly
@@ -46,7 +47,7 @@ router.get('/export', exportRateLimiter, async (request, response) => {
     if (error instanceof ActivityHistoryError) return response.status(400).json({ error: error.message });
     if (error instanceof ActivityHistoryExportTooLargeError) return response.status(422).json({ error: error.message });
     console.error('Unable to export schedule activity history:', error.message);
-    return response.status(500).json({ error: 'Unable to export schedule activity history.' });
+    return sendError(response, error, 'exporting schedule activity history', 500);
   }
 });
 
@@ -58,7 +59,7 @@ router.get('/', async (request, response) => {
   } catch (error) {
     if (error instanceof ActivityHistoryError) return response.status(400).json({ error: error.message });
     console.error('Unable to search schedule activity history:', error.message);
-    return response.status(500).json({ error: 'Unable to search schedule activity history.' });
+    return sendError(response, error, 'searching schedule activity history', 500);
   }
 });
 
@@ -66,7 +67,7 @@ router.use((_request, response) => response.status(404).json({ error: 'Not found
 
 router.use((error, _request, response, _next) => {
   console.error('Schedule activity history search failed:', error.message);
-  return response.status(500).json({ error: 'Unable to search schedule activity history.' });
+  return sendError(response, error, 'searching schedule activity history', 500);
 });
 
 export default router;

@@ -12,6 +12,11 @@
   --line-strong: #d6c9d3;
   --surface-hover: #f7f3ed;
   --ink-soft: #454047;
+  /* One shape for every sticker: workflow status, major and status badges. */
+  --radius-badge: 4px;
+  /* The plum brand surface (welcome panel, home feature card) and its hover lift. */
+  --brand-panel: #462842;
+  --brand-panel-hover: #582f50;
   --shadow-tint: 51, 35, 52;
 }
 
@@ -36,6 +41,8 @@
   --shadow-card: none;
   --shadow-tint: 0, 0, 0;
   --focus-ring: 0 0 0 3px #c3a1b74d;
+  /* A gentle lift; --accent is a pale pink in dark mode and would wash out the light text. */
+  --brand-panel-hover: #56324f;
 }
 
 html, body, button, input, select, textarea,
@@ -86,16 +93,7 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
 }
 
 
-.student-schedule-page .weekly-schedule-primary .weekly-day {
-  min-height: 210px;
-  border-color: var(--line);
-  background: var(--surface);
-}
 
-.student-schedule-page .weekly-schedule-primary .weekly-slot {
-  border-left: 3px solid var(--accent);
-  background: var(--surface-selected);
-}
 
 :is(.admin-area, .advising-students-page, .profile-page, .notifications-page, .student-schedule-page) {
   width: 100%; margin: 0; padding: 48px 0 40px; flex: 1; min-width: 0;
@@ -114,7 +112,7 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
 
 :is(.admin-table-wrap, .advising-directory-table-wrap, .schedule-table-wrap,
   .detail-grid, .student-advisor-assignment, .schedule-form, .course-detail-card,
-  .schedule-summary > div, .weekly-day, .prerequisite-picker, .advising-directory-filters,
+  .schedule-summary > div, .prerequisite-picker, .advising-directory-filters,
   .profile-section, .advising-detail-section, .notification-list) {
   border: 1px solid var(--line); border-radius: var(--radius-card);
   background: var(--surface); box-shadow: var(--shadow-card);
@@ -150,6 +148,10 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
 .schedule-form label, .course-picker { font-size: 12px; color: var(--ink-soft); }
 
 .table-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Row buttons aren't a field: no visible heading, and they hug the right edge of the row. */
+:is(table) :is(th, td).row-actions { width: 1%; white-space: nowrap; text-align: right; vertical-align: middle; }
+.row-actions .table-actions { flex-wrap: nowrap; justify-content: flex-end; }
+.row-actions .action { margin-right: 0; }
 
 .admin-tabs {
   gap: 6px; padding: 6px; margin-bottom: 28px; border: 1px solid var(--line);
@@ -157,7 +159,7 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
 }
 .admin-tabs button { min-height: 42px; border: 0; border-radius: var(--radius-control); padding: 10px 16px; font-size: 13px; }
 .admin-tabs button:hover { background: var(--surface-soft); color: var(--accent); }
-.admin-tabs button.is-active { background: var(--accent); color: #fff; box-shadow: 0 2px 5px rgba(88, 47, 80, 0.12); }
+.admin-tabs button.is-active { background: var(--accent); color: #fff; box-shadow: 0 2px 5px rgba(var(--shadow-tint), 0.12); }
 
 :is(.admin-table, .advising-directory-table, .schedule-table) { font-size: 14px; background: var(--surface); }
 :is(.admin-table, .advising-directory-table, .schedule-table) :is(th, td) {
@@ -169,7 +171,7 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
 :is(.admin-table, .advising-directory-table, .schedule-table) tbody tr:hover { background: var(--surface-soft); }
 .schedule-table tbody tr:last-child td { border-bottom: 0; }
 .schedule-table tfoot th { background: var(--surface-soft); border-top: 1px solid var(--line); border-bottom: 0; }
-.status-badge { display: inline-flex; padding: 5px 9px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+.status-badge { display: inline-flex; padding: 5px 9px; border-radius: var(--radius-badge); font-size: 11px; font-weight: 700; }
 .status-badge.is-published { background: var(--surface-selected); color: var(--accent); }
 .status-badge.is-draft { background: #fbf1dd; color: #805b17; }
 .prerequisite-list label { padding: 9px 10px; border-radius: 6px; }
@@ -178,10 +180,9 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
 .detail-lists ul { gap: 8px; line-height: 1.6; }
 .schedule-admin { margin-top: 0; }
 .schedule-form { padding: 24px; }
-.course-slot-list div, .weekly-slot { background: var(--surface-soft); border-radius: var(--radius-control); }
+.course-slot-list div { background: var(--surface-soft); border-radius: var(--radius-control); }
 .course-slot-list { font-size: 13px; line-height: 1.5; }
-.weekly-slot { border-left: 3px solid var(--accent); }
-.day-off, .schedule-generated { opacity: 1; color: var(--muted); }
+.schedule-generated { opacity: 1; color: var(--muted); }
 .schedule-success, .admin-notice { padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--surface-selected); color: var(--accent-hover); font-size: 14px; }
 .offering-form { margin-bottom: 24px; padding: 24px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
 .offering-form h3 { margin: 0; font: 700 18px var(--font-ui); }
@@ -259,7 +260,6 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
   .schedule-slot-editor,
   .schedule-summary > div,
   .course-detail-card,
-  .weekly-day,
   .advising-search-field input,
   .advising-search-field select,
   .mandatory-removal-search input,
@@ -277,9 +277,12 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
 :root[data-theme='dark'] :is(.notification-dropdown, .account-dropdown) {
   background: var(--surface);
 }
-:root[data-theme='dark'] .loading-state img,
-:root[data-theme='dark'] .page-loading-state::before {
-  filter: brightness(1.45) saturate(.82);
+/* Each theme shows its own loader (LoadingState renders both). */
+:root[data-theme='dark'] .loader-light,
+:root:not([data-theme='dark']) .loader-dark { display: none; }
+:root[data-theme='dark'] .page-loading-state::before { background-image: url('/classroyale-loader-dark.png'); }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme='dark'] .page-loading-state::before { background-image: url('/classroyale-loader-dark-still.png'); }
 }
 :root[data-theme='dark'] .notification-trigger:hover,
 :root[data-theme='dark'] .notification-menu[open] .notification-trigger {
@@ -289,12 +292,21 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
   background: var(--surface-selected);
   color: var(--accent);
 }
+/* The dark accent is a pale pink, so primary buttons take dark text (as the active admin tab does). */
+:root[data-theme='dark'] .action[data-variant='primary'] { --label: #171419; }
+:root[data-theme='dark'] .action[data-variant='danger-outline'] { --edge: #7d4a45; --hover: #3a2220; }
 :root[data-theme='dark'] .login-form .action[data-variant='primary'] {
   --face: #3a2636;
   --edge: #3a2636;
   --label: #fffaf7;
   --hover: #30202d;
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.22);
+}
+:root[data-theme='dark'] .login-form .action.login-submit-success {
+  background-color: #28643d;
+  border-color: #63bd7d;
+  color: #fff;
+  box-shadow: 0 0 0 3px rgba(99, 189, 125, 0.25), 0 0 22px rgba(61, 164, 91, 0.7);
 }
 :root[data-theme='dark'] .admin-tabs { background: var(--surface); }
 :root[data-theme='dark'] .admin-tabs button.is-active { color: #171419; }
@@ -325,7 +337,7 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
   background: #294135;
   color: #a7d5b4;
 }
-:root[data-theme='dark'] .portal-view :is(.weekly-slot, .course-slot-list div) {
+:root[data-theme='dark'] .portal-view .course-slot-list div {
   background: var(--surface-selected);
 }
 
@@ -350,5 +362,5 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
 @media print {
   .portal-view, .admin-section { animation: none; }
   .student-schedule-page { width: 100%; margin: 0; padding: 0; }
-  .course-detail-card, .weekly-day, .schedule-summary > div, .schedule-table-wrap { box-shadow: none; }
+  .course-detail-card, .schedule-summary > div, .schedule-table-wrap { box-shadow: none; }
 }

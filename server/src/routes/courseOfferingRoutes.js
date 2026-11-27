@@ -8,15 +8,31 @@ import StandardScheduleTemplate from '../models/StandardScheduleTemplate.js';
 import ScheduleDraft from '../models/ScheduleDraft.js';
 import SchedulingPreference from '../models/SchedulingPreference.js';
 import User from '../models/User.js';
+import AdvisorMembership from '../models/AdvisorMembership.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateOfferingSlots } from '../validation/courseOfferingValidation.js';
 import { validateEligibleSemesters, validateOfferingGroups, validateGroupMeetingCounts } from '../validation/courseOfferingGroupValidation.js';
 import { validateInstructorEmails } from '../validation/instructorValidation.js';
+import { databaseError, errorResponse } from '../utils/userFacingError.js';
 
 function hasValidEligibleMajors(majors) {
     return Array.isArray(majors)
         && majors.length > 0
         && majors.every((major) => COURSE_FACULTIES.includes(major));
+}
+
+// A course can only be offered in a season its catalogue entry lists, once per term.
+async function offeringPlacementProblem(course, term, ignoreOfferingId = null) {
+    if (!course.offeringSeasons?.includes(term.season)) {
+        return { status: 400, error: `${course.code} is only offered in ${course.offeringSeasons.join(', ') || 'no season'}, so it can't be offered in ${term.name}.` };
+    }
+    const duplicate = await CourseOffering.exists({
+        course: course._id, term: term._id, ...(ignoreOfferingId ? { _id: { $ne: ignoreOfferingId } } : {}),
+    });
+    if (duplicate) {
+        return { status: 409, error: `${course.code} already has an offering in ${term.name}. Edit that offering instead.` };
+    }
+    return null;
 }
 
 // Helper function to calculate remaining capacity
@@ -71,6 +87,62 @@ function conflictFlagsForOffering(offering, otherOffering) {
         }
     }
     return flags;
+}
+
+// Every room or instructor clash an offering's meetings would have, within the offering and against
+// the other offerings of its term. Messages are stable, so a save can tell new clashes from old ones.
+function timetableClashes(candidate, others) {
+    const clashes = [];
+    const label = (group) => `${group.type} group ${group.groupNumber}`;
+    const when = (meeting) => `${meeting.day} ${meeting.startTime}–${meeting.endTime}`;
+    const sameRoom = (a, b) => a.room && b.room && a.room.trim().toLowerCase() === b.room.trim().toLowerCase();
+    const entries = candidate.groups.flatMap((group) => meetingsForGroup(group).map((meeting) => ({ group, meeting })));
+    entries.forEach((first, index) => {
+        for (const second of entries.slice(index + 1)) {
+            if (first.group === second.group || !meetingsOverlap(first.meeting, second.meeting) || !sameRoom(first.meeting, second.meeting)) continue;
+            clashes.push({ type: 'room', groupNumber: first.group.groupNumber, day: first.meeting.day,
+                message: `${label(first.group)} and ${label(second.group)} are both in ${first.meeting.room} on ${when(first.meeting)}.` });
+        }
+    });
+    const instructors = (candidate.instructors ?? []).map((email) => email.toLowerCase());
+    for (const other of others) {
+        const code = other.course?.code ?? 'another course';
+        const shared = instructors.find((email) => (other.instructors ?? []).some((item) => item.toLowerCase() === email));
+        for (const { group, meeting } of entries) {
+            for (const otherGroup of other.groups ?? []) {
+                for (const otherMeeting of meetingsForGroup(otherGroup)) {
+                    if (!meetingsOverlap(meeting, otherMeeting)) continue;
+                    if (sameRoom(meeting, otherMeeting)) {
+                        clashes.push({ type: 'room', groupNumber: group.groupNumber, day: meeting.day,
+                            message: `${label(group)} is in ${meeting.room} on ${when(meeting)}, when ${code} ${label(otherGroup).toLowerCase()} uses it.` });
+                    }
+                    if (shared) {
+                        clashes.push({ type: 'instructor', groupNumber: group.groupNumber, day: meeting.day,
+                            message: `${shared} would teach ${label(group)} on ${when(meeting)} while teaching ${code} ${label(otherGroup).toLowerCase()}.` });
+                    }
+                }
+            }
+        }
+    }
+    return uniqueConflictFlags(clashes);
+}
+
+// The clashes a save would add. Clashes the stored offering already had stay allowed (and flagged),
+// so older data can still be edited; the returned flags are what the offering keeps.
+async function clashCheck(candidate, termId, { previous = null, excludeId = null } = {}) {
+    const others = await CourseOffering.find({ term: termId, ...(excludeId ? { _id: { $ne: excludeId } } : {}) })
+        .populate('course', 'code').lean();
+    const clashes = timetableClashes(candidate, others);
+    const existing = new Set(previous ? timetableClashes(previous, others).map((flag) => flag.message) : []);
+    return { added: clashes.filter((flag) => !existing.has(flag.message)), kept: clashes.filter((flag) => existing.has(flag.message)) };
+}
+
+function clashResponse(res, added) {
+    const list = added.slice(0, 5).map((flag) => flag.message);
+    return res.status(409).json({
+        error: `This timetable clashes with other classes: ${list.join(' ')}${added.length > 5 ? ` (and ${added.length - 5} more)` : ''}`,
+        clashes: added,
+    });
 }
 
 function uniqueConflictFlags(flags) {
@@ -143,15 +215,19 @@ router.post('/duplicate', requireAuth, requireRole('administrator'), async (req,
                 return;
             }
             const [sourceOfferings, targetOfferings] = await Promise.all([
-                CourseOffering.find({ term: sourceTerm._id }).populate('course', 'code').session(session).lean(),
+                CourseOffering.find({ term: sourceTerm._id }).populate('course', 'code offeringSeasons').session(session).lean(),
                 CourseOffering.find({ term: targetTerm._id }).session(session).lean(),
             ]);
             const existingCourseIds = new Set(targetOfferings.map((offering) => String(offering.course)));
+            const outOfSeason = (offering) => Boolean(offering.course?.offeringSeasons)
+                && !offering.course.offeringSeasons.includes(targetTerm.season);
+            const skippable = (offering) => existingCourseIds.has(String(offering.course._id ?? offering.course)) || outOfSeason(offering);
             const skipped = sourceOfferings
-                .filter((offering) => existingCourseIds.has(String(offering.course._id ?? offering.course)))
+                .filter(skippable)
                 .map((offering) => offering.course.code || String(offering.course));
+            const skippedOutOfSeason = sourceOfferings.filter(outOfSeason).map((offering) => offering.course.code);
             const copied = sourceOfferings
-                .filter((offering) => !existingCourseIds.has(String(offering.course._id ?? offering.course)))
+                .filter((offering) => !skippable(offering))
                 .map((offering) => cloneOfferingData(offering, targetTerm._id));
             const comparisonOfferings = [...targetOfferings, ...copied];
             for (let index = 0; index < copied.length; index += 1) {
@@ -171,6 +247,7 @@ router.post('/duplicate', requireAuth, requireRole('administrator'), async (req,
                 body: {
                     created: populatedCreated.map(addRemainingCapacity),
                     skipped,
+                    skippedOutOfSeason,
                     sourceTerm: { season: sourceTerm.season, year: sourceTerm.year },
                     targetTerm: { season: targetTerm.season, year: targetTerm.year },
                 },
@@ -178,15 +255,15 @@ router.post('/duplicate', requireAuth, requireRole('administrator'), async (req,
         });
         return res.status(result.status).json(result.body);
     } catch (error) {
-        if (error.name === 'ValidationError') return res.status(400).json({ error: error.message });
-        return res.status(500).json({ error: error.message });
+        if (error.name === 'ValidationError') return res.status(400).json({ error: errorResponse(error, 'saving the offering').message });
+        return res.status(errorResponse(error, 'working with course offerings', 500).status).json({ error: errorResponse(error, 'working with course offerings', 500).message });
     } finally {
         await session.endSession();
     }
 });
 
 // --- REQUIREMENT 22: Create a course offering ---
-router.post('/', async (req, res) => {
+router.post('/', requireAuth, requireRole('administrator'), async (req, res) => {
     try {
         const { course, term, eligibleMajors, eligibleSemesters, groups } = req.body;
 
@@ -214,10 +291,15 @@ router.post('/', async (req, res) => {
         if (meetingError) return res.status(400).json({ error: meetingError });
         const semesterCheck = validateEligibleSemesters(eligibleSemesters);
         if (semesterCheck.error) return res.status(400).json({ error: semesterCheck.error });
+        const placement = await offeringPlacementProblem(courseExists, termExists);
+        if (placement) return res.status(placement.status).json({ error: placement.error });
+
+        const { added } = await clashCheck({ instructors: instructorCheck.instructors, groups: groupCheck.groups }, term);
+        if (added.length) return clashResponse(res, added);
 
         const newOffering = new CourseOffering({
             course, term, instructors: instructorCheck.instructors, eligibleMajors,
-            eligibleSemesters: semesterCheck.semesters, groups: groupCheck.groups,
+            eligibleSemesters: semesterCheck.semesters, groups: groupCheck.groups, conflictFlags: [],
             lectureSlots: req.body.lectureSlots,
             tutorialSlots: req.body.tutorialSlots,
             labSlots: req.body.labSlots,
@@ -227,14 +309,15 @@ router.post('/', async (req, res) => {
         res.status(201).json(addRemainingCapacity(newOffering));
     } catch (error) {
         if (error.name === 'ValidationError') {
-            return res.status(400).json({ error: error.message });
+            return res.status(400).json({ error: errorResponse(error, 'saving the offering').message });
         }
-        res.status(500).json({ error: error.message });
+        res.status(errorResponse(error, 'working with course offerings', 500).status).json({ error: errorResponse(error, 'working with course offerings', 500).message });
     }
 });
 
 // --- REQUIREMENT 23: View course offerings for a term ---
-router.get('/', async (req, res) => {
+// Administrators manage offerings; coordinators read them to build standard schedule templates.
+router.get('/', requireAuth, requireRole('administrator', 'coordinator'), async (req, res) => {
     try {
         const { termId } = req.query;
         const filter = termId ? { term: termId } : {};
@@ -247,12 +330,12 @@ router.get('/', async (req, res) => {
         const offeringsWithCapacity = offerings.map(addRemainingCapacity);
         res.status(200).json(offeringsWithCapacity);
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        res.status(errorResponse(error, 'working with course offerings', 500).status).json({ error: errorResponse(error, 'working with course offerings', 500).message });
     }
 });
 
 // --- REQUIREMENT 25: Update a course offering or its slots ---
-router.put('/:id', async (req, res) => {
+router.put('/:id', requireAuth, requireRole('administrator'), async (req, res) => {
     try {
         const offering = await CourseOffering.findById(req.params.id);
 
@@ -285,6 +368,9 @@ router.put('/:id', async (req, res) => {
         const semesterCheck = validateEligibleSemesters(eligibleSemesters);
         if (semesterCheck.error) return res.status(400).json({ error: semesterCheck.error });
 
+        const placement = await offeringPlacementProblem(courseExists, termExists, offering._id);
+        if (placement) return res.status(placement.status).json({ error: placement.error });
+
         const hasAssignedStudents = offering.groups.some(group => group.assignedCount > 0);
         if (hasAssignedStudents && (String(offering.course) !== String(course)
             || String(offering.term) !== String(term))) {
@@ -312,8 +398,15 @@ router.put('/:id', async (req, res) => {
             });
         }
 
+        const sameTerm = String(offering.term) === String(term);
+        const { added, kept } = await clashCheck({ instructors: instructorCheck.instructors, groups: groupCheck.groups }, term, {
+            previous: sameTerm ? offering.toObject() : null, excludeId: offering._id,
+        });
+        if (added.length) return clashResponse(res, added);
+
         offering.course = course;
         offering.term = term;
+        offering.conflictFlags = kept;
         offering.instructors = instructorCheck.instructors;
         offering.eligibleMajors = eligibleMajors;
         offering.eligibleSemesters = semesterCheck.semesters;
@@ -326,9 +419,69 @@ router.put('/:id', async (req, res) => {
         res.status(200).json(addRemainingCapacity(offering));
     } catch (error) {
         if (error.name === 'ValidationError') {
-            return res.status(400).json({ error: error.message });
+            return res.status(400).json({ error: errorResponse(error, 'saving the offering').message });
         }
-        res.status(500).json({ error: error.message });
+        res.status(errorResponse(error, 'working with course offerings', 500).status).json({ error: errorResponse(error, 'working with course offerings', 500).message });
+    }
+});
+
+// The staff who can teach an offering: active Teaching Assistants and active advisors (the same rule
+// validateInstructorEmails applies), for the instructor picker.
+router.get('/instructors', requireAuth, requireRole('administrator'), async (_req, res) => {
+    try {
+        const users = await User.find({ isActive: true, role: { $in: ['teaching_assistant', 'advisor'] } })
+            .select('fullName email role').sort({ fullName: 1 }).lean();
+        const advisorIds = users.filter((user) => user.role === 'advisor').map((user) => user._id);
+        const active = new Set((await AdvisorMembership.find({ advisor: { $in: advisorIds }, status: 'active' }).select('advisor').lean())
+            .map((membership) => String(membership.advisor)));
+        res.json({
+            instructors: users.filter((user) => user.role === 'teaching_assistant' || active.has(String(user._id)))
+                .map((user) => ({ fullName: user.fullName, email: user.email, role: user.role === 'advisor' ? 'Advisor' : 'Teaching Assistant' })),
+        });
+    } catch (error) {
+        res.status(errorResponse(error, 'working with course offerings', 500).status).json({ error: errorResponse(error, 'working with course offerings', 500).message });
+    }
+});
+
+// Requirement 27: publish or unpublish every offering of a term at once. Unpublishing skips offerings
+// in use (as the single route refuses them); publishing skips drafts still flagged with clashes.
+router.post('/publish-term', requireAuth, requireRole('administrator'), async (req, res) => {
+    const { termId, isPublished } = req.body ?? {};
+    if (!mongoose.isValidObjectId(termId) || typeof isPublished !== 'boolean') {
+        return res.status(400).json({ error: 'Choose a term and whether to publish or unpublish.' });
+    }
+    try {
+        const term = await Term.findById(termId).select('name').lean();
+        if (!term) return res.status(404).json({ error: 'Term not found.' });
+        const offerings = await CourseOffering.find({ term: termId, isPublished: !isPublished }).populate('course', 'code');
+        const changed = [];
+        const skipped = [];
+        for (const offering of offerings) {
+            const code = offering.course?.code ?? String(offering.course);
+            if (isPublished && offering.conflictFlags?.length) {
+                skipped.push({ code, reason: 'has timetable clashes to review' });
+                continue;
+            }
+            if (!isPublished) {
+                const inUse = offering.groups.some((group) => group.assignedCount > 0)
+                    || await User.exists({
+                        'studentProfile.processedSchedule.term': offering.term,
+                        'studentProfile.processedSchedule.courses': { $elemMatch: { $or: [{ course: offering.course._id }, { courseCode: code }] } },
+                    })
+                    || await ScheduleDraft.exists({ term: offering.term, $or: [{ 'courses.course': offering.course._id }, { 'courses.courseCode': code }] })
+                    || await StandardScheduleTemplate.exists({ term: offering.term, isPublished: true, 'courses.courseOffering': offering._id });
+                if (inUse) {
+                    skipped.push({ code, reason: 'is used by a schedule or published template' });
+                    continue;
+                }
+            }
+            offering.isPublished = isPublished;
+            await offering.save();
+            changed.push(code);
+        }
+        return res.json({ term: term.name, isPublished, changed, skipped });
+    } catch (error) {
+        return res.status(errorResponse(error, 'working with course offerings', 500).status).json({ error: errorResponse(error, 'working with course offerings', 500).message });
     }
 });
 
@@ -389,14 +542,14 @@ router.patch('/:id/publish', requireAuth, requireRole('administrator'), async (r
             offering: addRemainingCapacity(offering),
         });
     } catch (error) {
-        return res.status(500).json({ error: error.message });
+        return res.status(errorResponse(error, 'working with course offerings', 500).status).json({ error: errorResponse(error, 'working with course offerings', 500).message });
     } finally {
         await session.endSession();
     }
 });
 
 // --- REQUIREMENT 26: Delete a course offering or a specific slot ---
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAuth, requireRole('administrator'), async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) {
         return res.status(404).json({ error: 'Offering not found' });
     }
@@ -404,49 +557,40 @@ router.delete('/:id', async (req, res) => {
     const session = await mongoose.startSession();
     try {
         let deletedOffering;
+        let blocked = '';
         await session.withTransaction(async () => {
             const offering = await CourseOffering.findById(req.params.id).session(session);
             if (!offering) return;
             const course = await Course.findById(offering.course).select('code').session(session);
             if (!course) throw new Error('The offering course could not be found.');
 
+            const assignedSeats = offering.groups.reduce((sum, group) => sum + (group.assignedCount || 0), 0);
+            const courseMatch = { $or: [{ course: offering.course }, { courseCode: course.code }] };
+            const [processed, drafts] = await Promise.all([
+                User.countDocuments({
+                    role: { $in: ['normal_student', 'advising_student'] },
+                    'studentProfile.processedSchedule.term': offering.term,
+                    'studentProfile.processedSchedule.courses': { $elemMatch: courseMatch },
+                }).session(session),
+                ScheduleDraft.countDocuments({ term: offering.term, courses: { $elemMatch: courseMatch } }).session(session),
+            ]);
+            if (assignedSeats || processed || drafts) {
+                blocked = `${course.code} can't be deleted while students are assigned to it (${[
+                    assignedSeats && `${assignedSeats} assigned seat${assignedSeats === 1 ? '' : 's'}`,
+                    processed && `${processed} processed schedule${processed === 1 ? '' : 's'}`,
+                    drafts && `${drafts} draft${drafts === 1 ? '' : 's'}`,
+                ].filter(Boolean).join(', ')}). Move or remove those assignments first.`;
+                return;
+            }
+
             await StandardScheduleTemplate.updateMany(
                 { 'courses.courseOffering': offering._id },
                 { $pull: { courses: { courseOffering: offering._id } } },
                 { session },
             );
-            await User.updateMany(
-                {
-                    role: { $in: ['normal_student', 'advising_student'] },
-                    'studentProfile.processedSchedule.term': offering.term,
-                    'studentProfile.processedSchedule.courses': {
-                        $elemMatch: { $or: [{ course: offering.course }, { courseCode: course.code }] },
-                    },
-                },
-                {
-                    $pull: {
-                        'studentProfile.processedSchedule.courses': {
-                            $or: [{ course: offering.course }, { courseCode: course.code }],
-                        },
-                    },
-                },
-                { session },
-            );
             await ScheduleDraft.updateMany(
-                {
-                    term: offering.term,
-                    $or: [
-                        { 'courses.course': offering.course },
-                        { 'courses.courseCode': course.code },
-                        { requiredCourses: offering.course },
-                    ],
-                },
-                {
-                    $pull: {
-                        courses: { $or: [{ course: offering.course }, { courseCode: course.code }] },
-                        requiredCourses: offering.course,
-                    },
-                },
+                { term: offering.term, requiredCourses: offering.course },
+                { $pull: { requiredCourses: offering.course } },
                 { session },
             );
             await SchedulingPreference.updateMany(
@@ -457,10 +601,11 @@ router.delete('/:id', async (req, res) => {
             await CourseOffering.deleteOne({ _id: offering._id }, { session });
             deletedOffering = { _id: offering._id, courseCode: course.code };
         });
+        if (blocked) return res.status(409).json({ error: blocked });
         if (!deletedOffering) return res.status(404).json({ error: 'Offering not found' });
         return res.status(200).json({ message: 'Offering deleted successfully', deleted: deletedOffering });
     } catch (error) {
-        return res.status(500).json({ error: error.message });
+        return res.status(errorResponse(error, 'working with course offerings', 500).status).json({ error: errorResponse(error, 'working with course offerings', 500).message });
     } finally {
         await session.endSession();
     }

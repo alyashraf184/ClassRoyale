@@ -49,6 +49,9 @@ button.action {
   padding: .32rem .66rem;
   font-size: .8125rem;
 }
+/* Icon-only row actions (components/IconButton.jsx): square, same height as compact buttons. */
+.action.icon-action { flex: none; width: 34px; min-width: 34px; padding: 0; }
+.action.icon-action[aria-busy='true'] { cursor: progress; opacity: .6; }
 button.action:hover:enabled, button.action[aria-expanded='true'] {
   background-color: var(--hover);
   border-color: var(--label);
@@ -90,19 +93,42 @@ button.action:is([data-variant='primary'], [data-variant='danger']):hover:enable
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+/* Text fields show focus with their accent border only (no outline or glow around the edges), so
+   typing in them stays calm. Checkboxes and radios keep the outline. */
+.page-shell :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), textarea):focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: none;
+}
 .page-shell input:is([type='checkbox'], [type='radio']) { accent-color: var(--accent); }
 @media (pointer: coarse) {
   button.action, .action[data-compact], .action[data-variant='quiet'] { min-height: 44px; }
+  .action.icon-action { width: 44px; min-width: 44px; }
 }
 
-.decision-dialog {
-  width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 48px); overflow: auto;
-  margin: auto; padding: clamp(22px, 4vw, 32px); border: 1px solid var(--line);
-  border-radius: 12px; color: var(--ink); background: var(--surface); box-shadow: 0 18px 70px #251c2738;
+
+/* Clear-filters sits in the filter grids as a cell; keep it at button size, aligned with the
+   bottom of the neighbouring dropdowns, instead of stretching to the full row height. */
+:is(.student-directory-filter-menu, .advising-directory-filters) > .action {
+  align-self: end; justify-self: start;
 }
-.decision-dialog::backdrop { background: #29222c69; }
-.decision-dialog h2 { margin: 0; font: 400 clamp(26px, 4vw, 34px)/1.1 var(--font-display); letter-spacing: -.03em; }
-.decision-dialog p { margin: 14px 0 0; max-width: 44ch; font-size: .94rem; line-height: 1.55; color: var(--muted); }
-.decision-dialog label { display: grid; gap: 7px; margin-top: 18px; font-size: .875rem; font-weight: 600; }
-.decision-dialog textarea { width: 100%; }
-.decision-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+
+/* Search boxes: the browser's clear button, restyled as a small X that appears on hover or focus
+   (only while there is text to clear). Clearing fires the same change as deleting the text. */
+input[type='search']::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0 -2px 0 8px;
+  background-color: var(--muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / 14px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / 14px no-repeat;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+input[type='search']:hover::-webkit-search-cancel-button,
+input[type='search']:focus::-webkit-search-cancel-button { opacity: .75; }
+input[type='search']::-webkit-search-cancel-button:hover { opacity: 1; background-color: var(--ink); }

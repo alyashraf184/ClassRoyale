@@ -24,21 +24,57 @@
 .swap-card header h2, .swap-card header h3 { margin: 0; }
 .swap-card header > span { color: var(--muted); font-size: .85rem; }
 .swap-actions { align-items: center; justify-content: start; }
+.swap-card .swap-request-description { margin: 8px 0 0; }
+.swap-schedule-date { display: flex; justify-content: flex-end; margin-top: 8px; color: var(--muted); font-size: .85rem; line-height: 1.3; }
 .swap-checks { display: grid; gap: 0; margin: 14px 0; border-block: 1px solid var(--line); }
 .swap-checks label { display: flex; align-items: center; gap: 10px; padding: 9px 0; }
 .swap-checks label + label { border-top: 1px solid var(--line); }
 .swap-checks button { margin-left: auto; }
 .swap-status { padding: 4px 8px; border-radius: 4px; background: var(--surface-soft); font-weight: 600; }
-.sc-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 14px; align-items: end; margin: 20px 0; }
-.sc-filters label, .slot-request-form label { display: grid; gap: 6px; color: var(--muted); font: 600 .84rem/1.4 var(--font-ui); }
-.sc-filters input, .slot-request-form textarea { width: 100%; }
-.slot-request-form { display: grid; gap: 16px; max-width: 640px; }
-.sc-table { width: 100%; border-collapse: collapse; }
-.sc-table th, .sc-table td { text-align: left; padding: .65rem .75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-.sc-table-wrap { overflow: auto; }
-.sc-clash { color: var(--negative); }
-.sc-ok { color: var(--positive); }
+.swap-groups-description { margin: 0; color: var(--muted); font-size: .9rem; }
+.swap-groups-description strong { color: var(--ink); }
+.swap-current-group, .swap-destination-field { display: grid; gap: 4px; min-width: 0; margin: 0; }
+.swap-current-group dt, .swap-destination-field label {
+  color: var(--muted);
+  font: 600 .875rem/1.4 var(--font-ui);
+}
+.swap-current-group dd {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+  font-weight: 650;
+}
+.swap-destination-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 16px;
+  margin: 14px 0 18px;
+}
+.swap-destination-field { flex: 1 1 8rem; max-width: 18rem; }
+.swap-destination-action { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-inline-start: auto; }
+.student-schedule-page .swap-schedule-heading { margin: 0 0 8px; font-size: 1.25rem; }
 @media (max-width: 540px) {
-  .swap-tabs { gap: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .swap-tabs { gap: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .swap-tabs button { font-size: .81rem; line-height: 1.35; }
 }
+
+/* Swap groups: the list of desired groups being collected (or the open request). */
+.swap-request-list { display: grid; gap: 10px; margin: 18px 0 22px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius-card, 10px); background: var(--surface-soft); }
+.swap-request-list-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.swap-request-list h2 { margin: 0; font: 650 1rem/1.35 var(--font-ui); }
+.swap-request-list p { margin: 0; color: var(--ink-soft, var(--muted)); font-size: .9rem; }
+.swap-request-note { color: var(--muted) !important; font-size: .85rem !important; }
+.swap-request-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.swap-request-chips li { display: inline-flex; align-items: center; border: 1px solid var(--line-strong, var(--line)); border-radius: 999px; background: var(--surface); font-size: .875rem; font-weight: 600; color: var(--ink); }
+.swap-request-chips li:not(:has(button)) { padding: 6px 12px; }
+.swap-chip-label { padding: 6px 4px 6px 12px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.swap-chip-label:hover { color: var(--accent); }
+.swap-chip-remove { display: grid; place-items: center; width: 26px; height: 26px; margin-right: 3px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.swap-chip-remove:hover:enabled { background: var(--surface-selected); color: var(--negative); }
+.swap-destination-action .action svg { flex: none; }

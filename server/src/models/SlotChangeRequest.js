@@ -17,6 +17,9 @@ const schema = new mongoose.Schema({
   courseName: { type: String, trim: true },
   componentType: { type: String, enum: SLOT_CHANGE_COMPONENTS, required: true },
   currentSlot: { type: slotSnapshot, required: true },
+  // The groups the student would accept, picked from the real alternatives (empty: any group that fits).
+  preferredGroups: { type: [slotSnapshot], default: [] },
+  // The student's reason for the change.
   preferenceNote: { type: String, trim: true, maxlength: 500, default: '' },
   status: { type: String, enum: SLOT_CHANGE_STATUSES, default: 'pending', required: true },
   withdrawnAt: { type: Date, default: null },

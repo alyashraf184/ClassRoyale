@@ -22,6 +22,7 @@ const REASONS = [
     unavailableReason: 'Requires more than 157 completed credit hours.' },
   { type: 'restricted_course_pair', label: 'Avoid a restricted CS, Math or Physics pair in the same term',
     unavailableReason: 'Requires a course in the same CS, Math or Physics family in the proposed term.' },
+  { type: 'other', label: 'Other' },
 ];
 
 function fail(message, status = 400) {
@@ -51,6 +52,7 @@ export function removalReasons(last, failedCourseCount, completedHours, courseCo
     second_makeup: Boolean(failed && last.examPeriod === 'first_makeup' && failedCourseCount >= 1 && failedCourseCount <= 2),
     completed_hours: completedHours > 157,
     restricted_course_pair: Boolean(inTerm && family && otherCodes.some((code) => restrictedFamily(code) === family)),
+    other: true,
   };
 }
 
@@ -125,7 +127,7 @@ export async function getMandatoryCourseRemovalRequestOptions(studentId) {
 }
 
 export async function listMandatoryCourseRemovalRequests({
-  search = '', advisorId = '', status = '', from = null, to = null,
+  search = '', advisorIds = [], statuses = [], from = null, to = null,
 } = {}) {
   search = search.trim();
   const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -138,8 +140,8 @@ export async function listMandatoryCourseRemovalRequests({
       { 'requestedBy.email': new RegExp(escapedSearch, 'i') },
     ],
   });
-  if (advisorId) conditions.push({ 'requestedBy.user': advisorId });
-  if (status) conditions.push({ status });
+  if (advisorIds.length) conditions.push({ 'requestedBy.user': { $in: advisorIds } });
+  if (statuses.length) conditions.push({ status: { $in: statuses } });
   if (from || to) {
     const submittedAt = {};
     if (from) submittedAt.$gte = from;
@@ -305,8 +307,10 @@ export async function createMandatoryCourseRemovalRequest(studentId, advisorId, 
   if (!mongoose.isValidObjectId(studentId)) fail('Advising student not found.', 404);
   if (!mongoose.isValidObjectId(advisorId)) fail('A valid Advisor is required.', 401);
   if (!mongoose.isValidObjectId(courseId)) fail('Select a valid mandatory course.');
-  if (!REASONS.some((item) => item.type === reasonType)) fail('Select a valid removal reason.');
-  if (typeof reason !== 'string' || reason.trim().length < 5 || reason.trim().length > 500) {
+  const category = REASONS.find((item) => item.type === reasonType);
+  if (!category) fail('Select a valid removal reason.');
+  const explanation = reasonType !== 'other' && (reason == null || reason === '') ? category.label : reason;
+  if (typeof explanation !== 'string' || explanation.trim().length < 5 || explanation.trim().length > 500) {
     fail('Provide a reason of 5 to 500 characters.');
   }
 
@@ -341,7 +345,7 @@ export async function createMandatoryCourseRemovalRequest(studentId, advisorId, 
     courseName: sourceCourse.name,
     requestedBy: { user: advisor._id, fullName: advisor.fullName, email: advisor.email },
     reasonType,
-    reason: reason.trim(),
+    reason: explanation.trim(),
     status: 'pending',
   };
   try {

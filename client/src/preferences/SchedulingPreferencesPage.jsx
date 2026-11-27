@@ -1,5 +1,8 @@
 import Button from '../components/Button.jsx';
+import IconButton from '../components/IconButton.jsx';
 import Dropdown from '../components/Dropdown.jsx';
+import { DragDropContext, Draggable, Droppable } from '@hello-pangea/dnd';
+import { Menu } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import '../advising/advising.css';
 import './preferences.css';
@@ -37,6 +40,43 @@ function summary(item) {
 let nextKey = 0;
 const withKey = (item) => ({ ...item, key: `preference-${nextKey += 1}` });
 
+function PreferenceList({ items, isOpen, saving, reordering, editingKey, fieldErrors, onDragStart, onDragEnd, onEdit, onRemove }) {
+  const canDrag = isOpen && !saving && items.length > 1;
+  return (
+    <DragDropContext onBeforeDragStart={onDragStart} onDragEnd={onDragEnd}>
+      <Droppable droppableId="ranked-preferences">
+        {(list) => <ol ref={list.innerRef} {...list.droppableProps} className="preferences-list preferences-sortable">
+          {items.map((item, index) => {
+            const error = fieldErrors[`items.${index}`];
+            const label = summary(item);
+            return <Draggable key={item.key} draggableId={item.key} index={index} isDragDisabled={!canDrag} disableInteractiveElementBlocking>
+              {(row, state) => <li ref={row.innerRef} {...row.draggableProps} className={error ? 'has-error' : undefined}
+                data-dragging={state.isDragging || undefined} data-dropping={state.isDropAnimating || undefined}>
+                {isOpen && <button type="button" {...row.dragHandleProps} className="preference-drag-handle" disabled={!canDrag}
+                  aria-label={`Reorder ${label}, priority ${index + 1}`} title="Drag to reorder">
+                  <Menu size={20} aria-hidden="true" />
+                </button>}
+                <span className="preferences-rank" aria-hidden="true">{index + 1}</span>
+                <div className="preferences-item-text">
+                  <span className="preferences-item-type">{TYPE_LABELS[item.type]}</span>
+                  <strong><span className="preferences-sr-only">Priority {index + 1}: </span>{label}</strong>
+                  {error && <span className="advising-directory-error" role="alert">{error}</span>}
+                </div>
+                {isOpen && <>
+                  <IconButton kind="edit" disabled={saving || reordering || (editingKey != null && editingKey !== item.key)}
+                    label={`Edit “${label}”`} aria-controls="preference-editor" onClick={(event) => onEdit(item, event.currentTarget)} />
+                  <IconButton kind="delete" disabled={saving || reordering} label={`Remove “${label}”`} onClick={() => onRemove(item)} />
+                </>}
+              </li>}
+            </Draggable>;
+          })}
+          {list.placeholder}
+        </ol>}
+      </Droppable>
+    </DragDropContext>
+  );
+}
+
 export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) {
   const [terms, setTerms] = useState([]);
   const [selectedTermId, setSelectedTermId] = useState('');
@@ -45,7 +85,14 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
   const [note, setNote] = useState('');
   const [version, setVersion] = useState(0);
   const [updatedAt, setUpdatedAt] = useState(null);
-  const [draft, setDraft] = useState(emptyDraft);
+  const [newDraft, setNewDraft] = useState(emptyDraft);
+  const [edit, setEdit] = useState(null);
+  const editingKey = edit?.key;
+  const draft = edit?.draft ?? newDraft;
+  function setDraft(next) {
+    if (edit) setEdit({ ...edit, draft: next });
+    else setNewDraft(next);
+  }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
@@ -55,9 +102,24 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
   const [fieldErrors, setFieldErrors] = useState({});
   const [message, setMessage] = useState('');
   const [moved, setMoved] = useState('');
+  const [reordering, setReordering] = useState(false);
   const heading = useRef(null);
+  const editorHeading = useRef(null);
+  const editButton = useRef(null);
+  const editorForm = useRef(null);
 
+  // Bring the editor into view, then focus its heading without a second scroll jump.
+  function revealEditor() {
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    editorForm.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    editorHeading.current?.focus({ preventScroll: true });
+  }
+
+  // The preferences as last loaded or saved, to spot and discard unsaved changes.
+  const [savedPreferences, setSavedPreferences] = useState(null);
   function applyPreferences(preferences) {
+    setEdit(null);
+    setSavedPreferences(preferences ?? null);
     setItems((preferences?.items ?? []).map(withKey));
     setNote(preferences?.note ?? '');
     setVersion(preferences?.version ?? 0);
@@ -65,6 +127,7 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
   }
 
   useEffect(() => { heading.current?.focus(); }, []);
+  useEffect(() => { if (editingKey) revealEditor(); }, [editingKey]);
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
@@ -92,7 +155,7 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
           setTerms(list.terms);
           setDetail(loaded);
           applyPreferences(loaded?.preferences);
-          setDraft(emptyDraft);
+          setNewDraft(emptyDraft);
         }
       } catch (failure) {
         if (!controller.signal.aborted) setError(failure.message);
@@ -105,12 +168,25 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
   }, [selectedTermId, refresh]);
 
   const isOpen = Boolean(detail?.isOpen);
+  const editingIndex = items.findIndex((item) => item.key === editingKey);
   const options = detail?.options ?? { days: [], offerings: [] };
   const draftOffering = options.offerings.find((offering) => offering.id === draft.courseOffering);
   const draftGroup = draftOffering?.groups.find((group) => `${group.groupType}|${group.groupNumber}` === draft.group);
   const draftReady = DAY_TYPES.includes(draft.type) ? Boolean(draft.day)
     : TIME_TYPES.includes(draft.type) ? Boolean(draft.startTime && draft.endTime && draft.startTime < draft.endTime)
       : Boolean(draftGroup);
+  const atLimit = !edit && items.length >= MAX_ITEMS;
+
+  const comparable = (list) => JSON.stringify(list.map(({ key: _key, ...item }) => item));
+  const hasUnsavedChanges = comparable(items) !== comparable(savedPreferences?.items ?? [])
+    || note !== (savedPreferences?.note ?? '');
+
+  function discardChanges() {
+    applyPreferences(savedPreferences);
+    setFieldErrors({});
+    setSaveError('');
+    setMessage('Unsaved changes discarded.');
+  }
 
   // Any edit makes earlier server messages stale, because they refer to list positions.
   function changeItems(update) {
@@ -120,32 +196,63 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
     setMessage('');
   }
 
-  function addPreference(event) {
+  function startEdit(item, button) {
+    if (editingKey === item.key) {
+      revealEditor();
+      return;
+    }
+    editButton.current = button;
+    setEdit({ key: item.key, draft: {
+      type: item.type, day: item.day ?? '', startTime: item.startTime ?? '', endTime: item.endTime ?? '',
+      courseOffering: item.courseOffering ?? '', group: item.groupType ? `${item.groupType}|${item.groupNumber}` : '',
+    } });
+  }
+
+  function closeEdit() {
+    setEdit(null);
+    editButton.current?.focus();
+    editButton.current = null;
+  }
+
+  function applyDraft(event) {
     event.preventDefault();
-    if (!isOpen || saving || !draftReady || items.length >= MAX_ITEMS) return;
+    if (!isOpen || saving || reordering || !draftReady || atLimit) return;
     const item = { type: draft.type, day: null, startTime: null, endTime: null, courseOffering: null, groupType: null, groupNumber: null, courseCode: null, courseName: null };
     if (DAY_TYPES.includes(draft.type)) item.day = draft.day;
     else if (TIME_TYPES.includes(draft.type)) Object.assign(item, { day: draft.day || null, startTime: draft.startTime, endTime: draft.endTime });
     else Object.assign(item, { courseOffering: draftOffering.id, groupType: draftGroup.groupType, groupNumber: draftGroup.groupNumber, courseCode: draftOffering.courseCode, courseName: draftOffering.courseName });
-    changeItems((current) => [...current, withKey(item)]);
-    setDraft({ ...emptyDraft, type: draft.type });
-    setMoved(`Added as priority ${items.length + 1}.`);
+    if (edit) {
+      changeItems((current) => current.map((entry) => entry.key === editingKey ? { ...entry, ...item } : entry));
+      setMoved(`Updated ${summary(item)}.`);
+      closeEdit();
+    } else {
+      changeItems((current) => [...current, withKey(item)]);
+      setNewDraft({ ...emptyDraft, type: draft.type });
+      setMoved(`Added as priority ${items.length + 1}.`);
+    }
   }
 
-  function move(index, offset) {
-    const target = index + offset;
-    if (target < 0 || target >= items.length) return;
+  function finishReorder({ source, destination }) {
+    setReordering(false);
+    if (!destination || source.index === destination.index) return;
     changeItems((current) => {
       const next = [...current];
-      [next[index], next[target]] = [next[target], next[index]];
+      const [item] = next.splice(source.index, 1);
+      next.splice(destination.index, 0, item);
       return next;
     });
-    setMoved(`${summary(items[index])} moved to priority ${target + 1}.`);
+  }
+
+  function removePreference(item) {
+    if (reordering) return;
+    if (item.key === editingKey) setEdit(null);
+    changeItems((current) => current.filter((entry) => entry.key !== item.key));
+    setMoved(`${summary(item)} removed.`);
   }
 
   async function save(event) {
     event.preventDefault();
-    if (!isOpen || saving || conflict) return;
+    if (!isOpen || saving || reordering || edit || conflict) return;
     setSaving(true);
     setSaveError('');
     setConflict(false);
@@ -186,7 +293,7 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
           <h1 id="scheduling-preferences-title" tabIndex={-1} ref={heading}>Scheduling preferences</h1>
         </div>
         <div className="advising-directory-actions">
-          <Button variant="quiet" type="button" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
+          <Button variant="quiet" type="button" disabled={loading || saving || reordering} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
           <Button variant="quiet" type="button" disabled={saving} onClick={onBack}>Back to overview</Button>
         </div>
       </div>
@@ -194,7 +301,7 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
       {terms.length > 0 && <p className="preferences-current-term"><span>Currently enrolled term</span><strong>{terms[0].name}</strong></p>}
       {loading ? <LoadingState label="Loading scheduling preferences" /> : error ? <div role="alert" className="advising-directory-error">
         <p>{error}</p><Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
-      </div> : !detail ? <p>No current or upcoming term is available for scheduling preferences yet.</p> : <form onSubmit={save} noValidate>
+      </div> : !detail ? <p>No current or upcoming term is available for scheduling preferences yet.</p> : <>
         <p className={`preferences-deadline ${isOpen ? 'is-open' : 'is-closed'}`} role="status">
           {isOpen ? `Open until ${deadlineLabel(detail.term.advisingDeadline)}, 23:59 (Cairo time)` : 'The advising deadline has passed — view only'}
         </p>
@@ -203,28 +310,17 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
           <h2 id="preferences-list-heading">Ranked preferences</h2>
           <p className="advising-filter-note">Priority 1 is your most important preference. {isOpen ? `You can list up to ${MAX_ITEMS}.` : ''}</p>
           {fieldErrors.items && <p className="advising-directory-error" role="alert">{fieldErrors.items}</p>}
-          {items.length === 0 ? <p>{isOpen ? 'No preferences added yet.' : 'No preferences were submitted for this term.'}</p> : <ol className="preferences-list">
-            {items.map((item, index) => <li key={item.key} className={fieldErrors[`items.${index}`] ? 'has-error' : ''}>
-              <span className="preferences-rank" aria-hidden="true">{index + 1}</span>
-              <div className="preferences-item-text">
-                <span className="preferences-item-type">{TYPE_LABELS[item.type]}</span>
-                <strong><span className="preferences-sr-only">Priority {index + 1}: </span>{summary(item)}</strong>
-                {fieldErrors[`items.${index}`] && <span className="advising-directory-error" role="alert">{fieldErrors[`items.${index}`]}</span>}
-              </div>
-              {isOpen && <div className="preferences-item-actions">
-                <Button compact type="button" disabled={index === 0 || saving} aria-label={`Move “${summary(item)}” up to priority ${index}`} onClick={() => move(index, -1)}>Move up</Button>
-                <Button compact type="button" disabled={index === items.length - 1 || saving} aria-label={`Move “${summary(item)}” down to priority ${index + 2}`} onClick={() => move(index, 1)}>Move down</Button>
-                <Button variant="danger-outline" compact type="button" disabled={saving} aria-label={`Remove “${summary(item)}”`} onClick={() => { changeItems((current) => current.filter((entry) => entry.key !== item.key)); setMoved(`${summary(item)} removed.`); }}>Remove</Button>
-              </div>}
-            </li>)}
-          </ol>}
+          {items.length === 0 ? <p>{isOpen ? 'No preferences added yet.' : 'No preferences were submitted for this term.'}</p> :
+            <PreferenceList items={items} isOpen={isOpen} saving={saving} reordering={reordering} editingKey={editingKey}
+              fieldErrors={fieldErrors} onEdit={startEdit} onRemove={removePreference}
+              onDragStart={() => setReordering(true)} onDragEnd={finishReorder} />}
           <p className="preferences-sr-only" role="status" aria-live="polite">{moved}</p>
         </section>
 
-        {isOpen && <section className="advising-detail-section" aria-labelledby="preferences-add-heading">
-          <h2 id="preferences-add-heading">Add preference</h2>
-          <fieldset disabled={saving} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-          <legend className="preferences-sr-only">New scheduling preference</legend>
+        {isOpen && <form id="preference-editor" ref={editorForm} className="advising-detail-section" aria-labelledby="preferences-add-heading" onSubmit={applyDraft}>
+          <h2 id="preferences-add-heading" tabIndex={-1} ref={editorHeading}>{edit ? `Edit preference · Priority ${editingIndex + 1}` : 'Add preference'}</h2>
+          <fieldset disabled={saving || reordering} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+          <legend className="preferences-sr-only">Preference details</legend>
           <div className="preferences-add">
             <div className="advising-search-field">
               <label htmlFor="preference-type">Type</label>
@@ -254,6 +350,7 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
                 <label htmlFor="preference-course">Course</label>
                 <Dropdown id="preference-course" value={draft.courseOffering} onChange={(event) => setDraft({ ...draft, courseOffering: event.target.value, group: '' })}>
                   <option value="">{options.offerings.length ? 'Select a course' : 'No published offerings yet'}</option>
+                  {edit && draft.courseOffering && !draftOffering && <option value={draft.courseOffering} disabled>{items[editingIndex].courseCode || 'Previous offering'} (unavailable)</option>}
                   {options.offerings.map((offering) => <option key={offering.id} value={offering.id}>{offering.courseCode} — {offering.courseName}</option>)}
                 </Dropdown>
               </div>
@@ -261,18 +358,20 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
                 <label htmlFor="preference-group">Group</label>
                 <Dropdown id="preference-group" value={draft.group} disabled={!draftOffering} onChange={(event) => setDraft({ ...draft, group: event.target.value })}>
                   <option value="">Select a group</option>
+                  {edit && draft.group && !draftGroup && <option value={draft.group} disabled>{draft.group.replace('|', ' ')} (unavailable)</option>}
                   {(draftOffering?.groups ?? []).map((group) => <option key={`${group.groupType}|${group.groupNumber}`} value={`${group.groupType}|${group.groupNumber}`}>
                     {group.groupType} {group.groupNumber} · {group.day} {group.startTime}–{group.endTime}
                   </option>)}
                 </Dropdown>
               </div>
             </>}
-            <Button type="button" disabled={!draftReady || items.length >= MAX_ITEMS || saving} onClick={addPreference}>Add preference</Button>
+            <Button type="submit" disabled={!draftReady || atLimit || saving}>{edit ? 'Apply changes' : 'Add preference'}</Button>
+            {edit && <Button variant="quiet" type="button" onClick={closeEdit}>Cancel</Button>}
           </div>
           {TIME_TYPES.includes(draft.type) && draft.startTime && draft.endTime && draft.startTime >= draft.endTime && <p className="advising-directory-error" role="alert">The start time must be before the end time.</p>}
-          {items.length >= MAX_ITEMS && <p className="advising-filter-note">You have reached the limit of {MAX_ITEMS} preferences.</p>}
+          {atLimit && <p className="advising-filter-note">You have reached the limit of {MAX_ITEMS} preferences.</p>}
           </fieldset>
-        </section>}
+        </form>}
 
         <section className="advising-detail-section" aria-labelledby="preferences-note-heading">
           <h2 id="preferences-note-heading">Note <span className="preferences-optional">(optional)</span></h2>
@@ -285,16 +384,17 @@ export default function SchedulingPreferencesPage({ onBack, onSessionExpired }) 
           {fieldErrors.note && <p className="advising-directory-error" role="alert">{fieldErrors.note}</p>}
         </section>
 
-        <div className="preferences-save">
-          {isOpen && <Button variant="primary" type="submit" disabled={saving || conflict}>{saving ? 'Saving…' : 'Save preferences'}</Button>}
+        <form className="preferences-save" onSubmit={save}>
+          {isOpen && <Button variant="primary" type="submit" disabled={saving || reordering || Boolean(edit) || conflict}>{saving ? 'Saving…' : 'Save preferences'}</Button>}
+          {isOpen && hasUnsavedChanges && <Button variant="quiet" type="button" disabled={saving || reordering} onClick={discardChanges}>Discard changes</Button>}
           {saveError && <div role="alert" className="advising-directory-error">
             <p>{saveError}</p>
             {conflict && <Button variant="quiet" type="button" onClick={() => setRefresh((value) => value + 1)}>Reload preferences</Button>}
           </div>}
           {message && <p className="admin-notice" role="status">{message}</p>}
           <p className="advising-filter-note">{updatedAt ? `Last updated: ${new Date(updatedAt).toLocaleString()}` : 'Not saved yet.'}</p>
-        </div>
-      </form>}
+        </form>
+      </>}
     </section>
   );
 }

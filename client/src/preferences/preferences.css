@@ -12,7 +12,24 @@
 .preferences-rank { flex: 0 0 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-selected); color: var(--accent); font-weight: 700; font-size: 14px; }
 .preferences-item-text { flex: 1 1 240px; min-width: 0; display: grid; gap: 3px; font-size: 14px; overflow-wrap: anywhere; }
 .preferences-item-type { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
-.preferences-item-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* The sortable list measures each card with its margin when making space for a drop. */
+.preferences-sortable { display: flex; flex-direction: column; gap: 0; }
+.preferences-sortable > li { flex-wrap: nowrap; margin-bottom: 10px; gap: 10px; }
+.preferences-sortable > li[data-dragging] { border-color: var(--accent); box-shadow: var(--shadow-menu); }
+.preference-drag-handle {
+  flex: 0 0 44px; height: 44px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: var(--radius-control); background: transparent; color: var(--muted); cursor: grab;
+}
+.preference-drag-handle:enabled:is(:hover, :focus-visible), [data-dragging] .preference-drag-handle {
+  background: var(--surface-selected); color: var(--accent);
+}
+.preference-drag-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.preference-drag-handle:disabled { opacity: .4; cursor: default; }
+[data-dragging] .preference-drag-handle { cursor: grabbing; }
+@media (prefers-reduced-motion: reduce) {
+  /* A completed transform transition signals the drop. Keep it effectively instantaneous. */
+  .preferences-sortable > li[data-dropping] { transition: transform 1ms linear !important; }
+}
 .preferences-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
 .preferences-add .advising-search-field { flex: 1 1 180px; }
 .preferences-optional { color: var(--muted); font-size: 14px; font-weight: 500; }
@@ -26,3 +43,16 @@
 .staff-preferences-panel .preferences-list { margin-top: 20px; }
 .preferences-unavailable { background: #fbf1dd; color: #805b17; white-space: nowrap; }
 .preferences-note-text { margin: 0; max-width: 85ch; font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Keep the editor clear of the sticky top bar when scrolled into view. */
+#preference-editor { scroll-margin-top: calc(var(--topbar-height) + 16px); }
+
+/* Requirement 58: last-update line and the collapsible summary beside the draft editor. */
+.preferences-updated { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+.draft-preferences { margin-top: 24px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); }
+.draft-preferences > summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 14px 16px; cursor: pointer; }
+.draft-preferences-title { font-weight: 700; }
+.draft-preferences-hint { color: var(--muted); font-size: 13px; }
+.draft-preferences-body { padding: 0 16px 16px; }
+.draft-preferences-body .preferences-list { margin-top: 12px; }
+.draft-preferences-note-heading { margin: 16px 0 6px; font-size: 14px; }
