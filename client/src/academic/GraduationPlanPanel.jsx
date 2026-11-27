@@ -255,7 +255,7 @@ export default function GraduationPlanPanel({ studentId, onBack, onSessionExpire
             ))}
           </Table>
           {isDraftOrNew && (
-            <div className="admin-form-actions">
+            <div className="admin-form-actions graduation-plan-actions">
               <Button variant="primary" type="submit" disabled={saving}>
                 {saving ? 'Saving…' : data.plan ? 'Save changes' : 'Create draft'}
               </Button>

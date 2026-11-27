@@ -49,6 +49,7 @@
 .exit-exam-form select { max-width: 420px; }
 .exit-exam-form-hint { margin: -10px 0 0; color: var(--muted); font-size: 13px; }
 .graduation-plan-submit-hint { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+.graduation-plan-actions { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
 .mandatory-totals { margin: 0; font-size: 16px; font-weight: 700; }
 .mandatory-badges { display: flex; flex-wrap: wrap; gap: 6px; }
 .mandatory-course-list {
