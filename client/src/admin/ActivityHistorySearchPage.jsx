@@ -1,6 +1,8 @@
 import Button from '../components/Button.jsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Filter, X } from 'lucide-react';
 import Dropdown from '../components/Dropdown.jsx';
+import { DirectoryChoiceFilter } from '../components/StudentDirectoryFilters.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 import { exportLimitMessage, saveCsvDownload } from './p7/download.js';
 import useDebouncedSearch from './p7/useDebouncedSearch.js';
@@ -16,6 +18,10 @@ const SEARCH_FIELDS = [
 ];
 
 const ROLE_LABELS = { advisor: 'Advisor', coordinator: 'Coordinator', administrator: 'Administrator' };
+// Requirement 124: action types and an inclusive date range (calendar days, university time).
+const ACTIONS = ['Processed', 'Reopened'];
+const EMPTY_DATES = { dateFrom: '', dateTo: '' };
+const EMPTY_FILTERS = { action: [], ...EMPTY_DATES };
 
 function formatDate(value) {
   if (!value) return 'Not recorded';
@@ -43,9 +49,31 @@ export default function ActivityHistorySearchPage({ onSessionExpired }) {
   // The search actually sent, applied SEARCH_DELAY_MS after the last change.
   const [search, setSearch] = useState({ q: '', field: 'any' });
 
+  const searchBox = useRef(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [dateInputs, setDateInputs] = useState(EMPTY_DATES);
+
   // Only a real change to the applied search starts a new search, never the first load,
   // so a page chosen meanwhile (e.g. "Next page" right after opening) is kept.
   useDebouncedSearch(searchText, searchField, search, setSearch, setPage);
+
+  // The list and the export send the same search and filters (requirement 126).
+  function queryParams() {
+    const params = new URLSearchParams();
+    if (search.q) {
+      params.set('q', search.q);
+      params.set('field', search.field);
+    }
+    for (const action of filters.action) params.append('action', action);
+    if (filters.dateFrom) params.set('dateFrom', filters.dateFrom);
+    if (filters.dateTo) params.set('dateTo', filters.dateTo);
+    return params;
+  }
+  function changeFilters(next) {
+    setFilters((current) => ({ ...current, ...next }));
+    setPage(1);
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -53,11 +81,9 @@ export default function ActivityHistorySearchPage({ onSessionExpired }) {
       setLoading(true);
       setError('');
       try {
-        const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
-        if (search.q) {
-          params.set('q', search.q);
-          params.set('field', search.field);
-        }
+        const params = queryParams();
+        params.set('page', String(page));
+        params.set('limit', String(PAGE_SIZE));
         const response = await fetch(`/api/activity-history-search?${params}`, {
           credentials: 'include', signal: controller.signal,
         });
@@ -80,12 +106,19 @@ export default function ActivityHistorySearchPage({ onSessionExpired }) {
     }
     loadHistory();
     return () => controller.abort();
-  }, [page, search, refresh, onSessionExpired]);
+  }, [page, search, filters, refresh, onSessionExpired]);
 
   function clearSearch() {
     setSearchText('');
     setSearchField('any');
   }
+  function clearAll() {
+    clearSearch();
+    setDateInputs(EMPTY_DATES);
+    changeFilters(EMPTY_FILTERS);
+  }
+  const activeFilterCount = (filters.action.length ? 1 : 0) + (filters.dateFrom || filters.dateTo ? 1 : 0) + (searchField !== 'any' ? 1 : 0);
+  const hasActiveFilters = Boolean(search.q || activeFilterCount);
 
   // Requirement 126: export every entry matching the displayed search (not only this page).
   const [exporting, setExporting] = useState(false);
@@ -93,18 +126,14 @@ export default function ActivityHistorySearchPage({ onSessionExpired }) {
   // Shown as a calm notice, not an error, when the export limit is reached (429).
   const [exportLimitNotice, setExportLimitNotice] = useState('');
   // An export error describes the previous search; clear it when the search changes.
-  useEffect(() => { setExportError(''); setExportLimitNotice(''); }, [search]);
+  useEffect(() => { setExportError(''); setExportLimitNotice(''); }, [search, filters]);
 
   async function exportHistory() {
     setExporting(true);
     setExportError('');
     setExportLimitNotice('');
     try {
-      const params = new URLSearchParams();
-      if (search.q) {
-        params.set('q', search.q);
-        params.set('field', search.field);
-      }
+      const params = queryParams();
       const response = await fetch(`/api/activity-history-search/export?${params}`, { credentials: 'include', cache: 'no-store' });
       if (response.status === 401) { onSessionExpired(); return; }
       if (response.status === 429) {
@@ -137,33 +166,53 @@ export default function ActivityHistorySearchPage({ onSessionExpired }) {
           <Button
             type="button"
             disabled={exporting || loading || !!error || pagination.total === 0}
-            title={search.q ? `Export all ${pagination.total} entries matching “${search.q}”` : `Export all ${pagination.total} entries`}
+            title={hasActiveFilters ? `Export all ${pagination.total} entries matching the search and filters` : `Export all ${pagination.total} entries`}
             onClick={exportHistory}
           >{exporting ? 'Exporting…' : 'Export CSV'}</Button>
           <Button variant="quiet" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
         </div>
       </div>
-      <p className="workflow-dashboard-intro">Schedule processing and reopening activity for advising students, newest first.</p>
+      <p className="workflow-dashboard-intro">Schedule processing and reopening activity for advising students, newest first. Search by student ID, staff name or GUC email; filter by action and date. Export downloads every entry matching the search and filters.</p>
       {exportError && <p className="form-error" role="alert">{exportError}</p>}
       {exportLimitNotice && <p className="admin-notice" role="status">{exportLimitNotice}</p>}
 
-      <form className="mandatory-removal-search" role="search" onSubmit={(event) => event.preventDefault()}>
-        <label htmlFor="activity-history-search">Search
-          <input
-            id="activity-history-search"
-            type="search"
-            placeholder="Student ID, staff name or GUC email"
-            maxLength={MAX_SEARCH_LENGTH}
-            value={searchText}
-            onChange={(event) => setSearchText(event.target.value)}
-          />
-        </label>
-        <label htmlFor="activity-history-search-field">Search in
+      <form className="student-directory-filters mandatory-removal-toolbar" role="search" onSubmit={(event) => {
+        event.preventDefault();
+        setSearch({ q: searchText.trim(), field: searchText.trim() ? searchField : 'any' });
+        setPage(1);
+      }}>
+        <div className="mandatory-removal-query">
+          <input ref={searchBox} id="activity-history-search" aria-label="Search schedule activity history" type="search"
+            placeholder="Search by student ID, staff name or GUC email" maxLength={MAX_SEARCH_LENGTH}
+            value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+          {searchText && <button type="button" className="mandatory-removal-query-clear" aria-label="Clear search"
+            onClick={() => { setSearchText(''); searchBox.current?.focus(); }}><X size={16} aria-hidden="true" /></button>}
+        </div>
+        <Button type="button" aria-expanded={filtersOpen} aria-controls="activity-history-filters" onClick={() => setFiltersOpen((open) => !open)}>
+          <Filter size={17} aria-hidden="true" /> Filters{activeFilterCount > 0 && ` (${activeFilterCount})`}
+        </Button>
+      </form>
+      <form id="activity-history-filters" className="student-directory-filter-menu" aria-label="Filter schedule activity history" hidden={!filtersOpen}
+        onSubmit={(event) => { event.preventDefault(); changeFilters(dateInputs); }}>
+        <DirectoryChoiceFilter id="activity-history-action" label="Action" allLabel="All actions"
+          items={ACTIONS.map((value) => ({ value, label: value }))} selected={filters.action}
+          onChange={(action) => changeFilters({ action })} />
+        <div className="advising-search-field">
+          <label htmlFor="activity-history-search-field">Search in</label>
           <Dropdown id="activity-history-search-field" value={searchField} onChange={(event) => setSearchField(event.target.value)}>
             {SEARCH_FIELDS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </Dropdown>
+        </div>
+        <label htmlFor="activity-history-from">From
+          <input id="activity-history-from" type="date" value={dateInputs.dateFrom} max={dateInputs.dateTo || undefined}
+            onChange={(event) => setDateInputs((current) => ({ ...current, dateFrom: event.target.value }))} />
         </label>
-        {(searchText || searchField !== 'any') && <Button variant="quiet" type="button" onClick={clearSearch}>Clear search</Button>}
+        <label htmlFor="activity-history-to">Through
+          <input id="activity-history-to" type="date" value={dateInputs.dateTo} min={dateInputs.dateFrom || undefined}
+            onChange={(event) => setDateInputs((current) => ({ ...current, dateTo: event.target.value }))} />
+        </label>
+        <Button variant="primary" type="submit" disabled={loading}>Apply dates</Button>
+        {hasActiveFilters && <Button variant="quiet" type="button" disabled={loading} onClick={clearAll}>Clear filters</Button>}
       </form>
 
       {firstLoad && <LoadingState label="Loading schedule activity history" />}
@@ -171,14 +220,16 @@ export default function ActivityHistorySearchPage({ onSessionExpired }) {
         <p>{error}</p>
         <Button type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</Button>
       </div>}
-      {!firstLoad && !error && !history.length && (search.q ? <div className="admin-empty" role="status">
-        <p>No schedule activity matches “{search.q}”{search.field !== 'any' && ` in ${fieldLabel.toLowerCase()}`}.</p>
-        {search.field !== 'staffName' && <p>Student IDs must match exactly; staff emails match from the start of the address.</p>}
-        <Button variant="quiet" type="button" onClick={clearSearch}>Clear search</Button>
+      {!firstLoad && !error && !history.length && (hasActiveFilters ? <div className="admin-empty" role="status">
+        <p>{search.q
+          ? <>No schedule activity matches “{search.q}”{search.field !== 'any' && ` in ${fieldLabel.toLowerCase()}`}{activeFilterCount > 0 && ' with these filters'}.</>
+          : 'No schedule activity matches these filters.'}</p>
+        {search.q && search.field !== 'staffName' && <p>Student IDs must match exactly; staff emails match from the start of the address.</p>}
+        <Button variant="quiet" type="button" onClick={clearAll}>Clear filters</Button>
       </div> : <p className="admin-empty">No schedule activity has been recorded yet.</p>)}
       {!firstLoad && !error && history.length > 0 && <>
         <p className="mandatory-totals" role="status">
-          Showing {firstShown}–{lastShown} of {pagination.total} {pagination.total === 1 ? 'entry' : 'entries'}
+          Showing {firstShown}–{lastShown} of {pagination.total} {pagination.total === 1 ? 'entry' : 'entries'}{search.q ? ` for “${search.q}”` : ''}
         </p>
         <div className="admin-table-wrap">
           <table className="admin-table workflow-dashboard-table">

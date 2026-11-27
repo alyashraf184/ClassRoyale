@@ -15,6 +15,7 @@ import Course from '../models/Course.js';
 import CourseOffering from '../models/CourseOffering.js';
 import { assessBachelorProjectCourseMix } from '../services/bachelorProjectRules.js';
 import { releaseCourseSeats } from '../services/releaseCourseSeats.js';
+import { notifyReversalNeeded } from '../services/coordinatorNotificationService.js';
 
 const router = Router();
 
@@ -368,8 +369,11 @@ router.delete('/students/:id/terms/:termId/courses/:courseCode', async (request,
         );
       }
 
-      return { draftId: draft._id };
+      return { draftId: draft._id, courseId: courseToRemove.course };
     });
+
+    // Requirement 120: a removed course that paid or deferred extra hours cover needs reversal.
+    await notifyReversalNeeded(studentId, [result.courseId]);
 
     return response.json({
       message: 'Course removed from the open draft schedule.',

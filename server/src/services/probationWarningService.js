@@ -69,6 +69,12 @@ export async function evaluateProbationWarning(studentId, sendEmail = sendProbat
     return { sent: false, reason: 'terms-not-completed' };
   }
 
+  // Requirement 118: one warning per unbroken run of probation semesters, sent after its second
+  // semester. A third (or later) probation semester in the same run does not warn again.
+  for (let index = 1; index < standings.length && standings[index].standing === PROBATION; index += 1) {
+    if (standings[index].probationWarning?.status === 'sent') return { sent: false, reason: 'already-warned' };
+  }
+
   const secondTerm = standings[0];
   if (!secondTerm.probationWarning) {
     await AcademicStanding.updateOne(

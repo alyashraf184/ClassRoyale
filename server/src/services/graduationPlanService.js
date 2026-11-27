@@ -9,6 +9,7 @@ import { buildAcademicHistory } from './academicHistoryService.js';
 import { calculateCreditHourAllowance } from './advisingStudentOverview.js';
 import { notifyAdvisor } from './advisorNotificationService.js';
 import { notifyStudent } from './studentNotificationService.js';
+import { notifyCoordinatorsSafely } from './coordinatorNotificationService.js';
 import { DEFAULT_CREDIT_HOUR_LIMIT, evaluatePlanAssignments } from '../validation/graduationPlanValidation.js';
 
 function fail(message, status = 400) {
@@ -226,6 +227,12 @@ export async function submitGraduationPlan(planId, advisorId) {
     if (error.code === 11000) fail('This student already has a graduation plan awaiting a Coordinator decision.', 409);
     throw error;
   }
+  // Requirement 120: the submitted plan now awaits a Coordinator decision.
+  await notifyCoordinatorsSafely({
+    eventKey: `graduation-plan-submitted:${plan._id}:${submittedAt.toISOString()}`,
+    title: 'Graduation plan submitted',
+    message: `${plan.advisor.fullName} submitted a graduation plan for ${plan.studentName}${plan.studentId ? ` (${plan.studentId})` : ''}. It awaits your decision.`,
+  });
   return planSummary(plan);
 }
 
@@ -365,23 +372,29 @@ export async function decideGraduationPlan(planId, coordinatorId, { decision, re
   });
 
   const outcomeLabel = result.outcome;
+  // Keys include the decision time: a plan rejected and resubmitted is decided again.
+  const decisionKey = `${planId}:${new Date(result.decidedAt).toISOString()}`;
+  const note = responseNote.trim();
   const notifications = [notifyAdvisor({
     advisorId: result.advisorId,
-    eventKey: `graduation-plan-decided-advisor:${planId}`,
+    eventKey: `graduation-plan-decided-advisor:${decisionKey}`,
     title: `Graduation plan ${outcomeLabel}`,
-    message: outcomeLabel === 'accepted'
+    message: (outcomeLabel === 'accepted'
       ? 'The Coordinator accepted the graduation plan you submitted.'
-      : 'The Coordinator rejected the graduation plan you submitted; it has returned to your drafts.',
+      : 'The Coordinator rejected the graduation plan you submitted; it has returned to your drafts.')
+      + ` Coordinator's note: ${note}`.slice(0, 600),
   })];
-  if (outcomeLabel === 'accepted') {
-    notifications.push(notifyStudent({
-      studentId: result.studentId,
-      eventKey: `graduation-plan-decided-student:${planId}`,
-      title: 'Graduation plan accepted',
-      message: 'Your Advisor’s graduation plan for you was accepted by the Coordinator.',
-    }));
-  }
-  await Promise.all(notifications);
+  // Requirement 117: the student hears about either decision. A rejected plan is a draft again,
+  // so its content stays private (requirement 106); only the outcome is shared.
+  notifications.push(notifyStudent({
+    studentId: result.studentId,
+    eventKey: `graduation-plan-decided-student:${decisionKey}`,
+    title: outcomeLabel === 'accepted' ? 'Graduation plan accepted' : 'Graduation plan returned to your Advisor',
+    message: outcomeLabel === 'accepted'
+      ? 'Your Advisor’s graduation plan for you was accepted by the Coordinator. You can view it under Graduation plan.'
+      : 'The Coordinator returned your graduation plan to your Advisor for changes. You will be notified when a plan is accepted.',
+  }));
+  await Promise.all(notifications.map((promise) => promise.catch((error) => console.error('Unable to send graduation-plan notification:', error.message))));
 
   return result.planSummary;
 }

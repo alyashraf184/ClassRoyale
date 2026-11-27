@@ -1,5 +1,6 @@
 import { ACTIVITY_HISTORY_SOURCE } from './activityHistorySources.js';
 import { escapeRegex, positiveInteger } from '../utils/p7Helpers.js';
+import { startOfDay } from './financialRecordQuery.js';
 
 // Requirement 125 (Person 7): turns request query parameters into a schedule activity
 // history query. Requirement 126 (export the displayed history) reuses it unchanged, so the
@@ -10,6 +11,8 @@ export const MAX_ACTIVITY_HISTORY_PAGE_SIZE = 100;
 // `any` (the default) matches any of the three.
 export const ACTIVITY_HISTORY_SEARCH_FIELDS = ['any', 'studentId', 'staffName', 'staffEmail'];
 export const MAX_ACTIVITY_HISTORY_SEARCH_LENGTH = 100;
+// Requirement 124: the recorded action types.
+export const ACTIVITY_HISTORY_ACTIONS = ['Processed', 'Reopened'];
 
 // `code` is INVALID_INPUT; routes answer it with 400.
 export class ActivityHistoryError extends Error {
@@ -49,7 +52,39 @@ function searchCondition({ text, field }) {
   return field === 'any' ? { $or: Object.values(byField) } : byField[field];
 }
 
-export function buildActivityHistoryQuery(params = {}) {
+// Requirement 124: action types (one or several) to include.
+function readActions(value) {
+  const values = value === undefined ? [] : Array.isArray(value) ? value : [value];
+  if (values.some((item) => typeof item !== 'string' || !ACTIVITY_HISTORY_ACTIONS.includes(item))) {
+    invalid(`action must be one of: ${ACTIVITY_HISTORY_ACTIONS.join(', ')}.`);
+  }
+  return [...new Set(values)];
+}
+
+// Requirement 124: an inclusive date range of calendar days (YYYY-MM-DD) in the university's
+// time zone, exactly as the financial records filter reads it.
+function readDay(value, name) {
+  if (value === undefined || value === '') return null;
+  if (typeof value !== 'string') invalid(`${name} must be a single date.`);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) invalid(`${name} must be a date written as YYYY-MM-DD.`);
+  const [year, month, day] = match.slice(1).map(Number);
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) invalid(`${name} is not a real date.`);
+  return { text: value.trim(), year, month, day };
+}
+
+function readDateRange(params, timeZone) {
+  const from = readDay(params.dateFrom, 'dateFrom');
+  const to = readDay(params.dateTo, 'dateTo');
+  if (from && to && from.text > to.text) invalid('dateFrom must be on or before dateTo.');
+  const range = {};
+  if (from) range.$gte = startOfDay(from.year, from.month, from.day, timeZone);
+  if (to) range.$lt = startOfDay(to.year, to.month, to.day + 1, timeZone);
+  return Object.keys(range).length ? range : null;
+}
+
+export function buildActivityHistoryQuery(params = {}, { timeZone = process.env.UNIVERSITY_TIMEZONE ?? 'Africa/Cairo' } = {}) {
   const page = params.page === undefined ? 1 : positiveInteger(params.page, 'page', invalid);
   const requestedLimit = params.limit === undefined
     ? DEFAULT_ACTIVITY_HISTORY_PAGE_SIZE
@@ -61,6 +96,10 @@ export function buildActivityHistoryQuery(params = {}) {
   const conditions = [];
   const search = readSearch(params);
   if (search.text) conditions.push(searchCondition(search));
+  const actions = readActions(params.action);
+  if (actions.length) conditions.push({ [ACTIVITY_HISTORY_SOURCE.fields.action]: { $in: actions } });
+  const range = readDateRange(params, timeZone);
+  if (range) conditions.push({ [ACTIVITY_HISTORY_SOURCE.fields.createdAt]: range });
 
   return {
     filter: conditions.length ? { $and: conditions } : {},

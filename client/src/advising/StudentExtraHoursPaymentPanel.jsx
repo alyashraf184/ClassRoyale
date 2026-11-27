@@ -216,10 +216,18 @@ export default function StudentExtraHoursPaymentPanel({ onBack, onSessionExpired
                 <div className="payment-receipt">
                   <h4>{req.status === 'Deferred' ? 'Deferred-Payment Confirmation' : 'Payment Receipt'}</h4>
                   <p><strong>Status:</strong> {req.status === 'Paid' ? 'Paid in Full' : 'Deferred to Next Installment'}</p>
-                  <p><strong>Payment Method:</strong> {req.settlementOption}</p>
-                  <p><strong>Amount:</strong> {egp(req.totalCostMinor)}</p>
+                  {req.status === 'Deferred' ? <>
+                    {/* Requirement 92: the installment the charge was added to. */}
+                    <p><strong>Installment:</strong> {req.installment?.label ?? 'Next university installment'}
+                      {req.installment?.dueDate && ` (due ${new Date(req.installment.dueDate).toLocaleDateString()})`}</p>
+                    <p><strong>Amount due:</strong> {egp(req.totalCostMinor)}</p>
+                  </> : <>
+                    <p><strong>Payment Method:</strong> {req.settlementOption === 'Gateway' ? 'Card (payment gateway)' : req.settlementOption}</p>
+                    <p><strong>Amount:</strong> {egp(req.totalCostMinor)}</p>
+                  </>}
                   <p><strong>Reference:</strong> {req.paymentReference || 'N/A'}</p>
-                  <p><strong>Date:</strong> {new Date(req.updatedAt).toLocaleString()}</p>
+                  <p><strong>{req.status === 'Deferred' ? 'Confirmation date' : 'Date'}:</strong> {new Date(req.settledAt ?? req.updatedAt).toLocaleString()}</p>
+                  {req.appliedCourseCodes?.length > 0 && <p><strong>Added to your draft schedule:</strong> {req.appliedCourseCodes.join(', ')}</p>}
                   <Button onClick={() => window.print()}>Print / Download Receipt</Button>
                 </div>
               )}

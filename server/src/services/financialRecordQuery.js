@@ -81,7 +81,7 @@ function timeZoneOffsetMs(ms, timeZone) {
 }
 
 // The instant a calendar day starts in `timeZone`.
-function startOfDay(year, month, day, timeZone) {
+export function startOfDay(year, month, day, timeZone) {
   const midnightUtc = Date.UTC(year, month - 1, day);
   const first = midnightUtc - timeZoneOffsetMs(midnightUtc, timeZone);
   const second = midnightUtc - timeZoneOffsetMs(first, timeZone);

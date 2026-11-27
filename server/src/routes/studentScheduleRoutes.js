@@ -261,6 +261,8 @@ for (const action of ['process', 'reopen']) {
         const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
         const student = await User.findOne({ _id: req.params.id, role: 'advising_student' }).session(session);
         if (!student) fail(404, 'Advising student not found.');
+        // Requirement 123: every processing and reopening is recorded with the student ID.
+        if (!student.studentProfile?.studentId) fail(400, `${student.fullName} has no student ID, so this action cannot be recorded in the schedule activity history. Add the student ID to the profile first.`);
         const processed = student.studentProfile?.processedSchedule;
         const draft = await ScheduleDraft.findOne({ student: student._id, finalizedAt: action === 'process' ? null : processed?.processedAt ?? null })
           .sort({ updatedAt: -1, _id: -1 }).session(session);

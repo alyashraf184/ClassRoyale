@@ -15,8 +15,12 @@ export function reminderDaysRemaining(deadline, now = new Date()) {
   return Math.round((deadlineDate - today) / 86400000);
 }
 
-async function createReminder(userId, schedules, daysRemaining) {
-  const eventKey = `advising-deadline:${daysRemaining}:${userId}`;
+// Requirement 121: one reminder per user, deadline date and day count, so every term's deadline
+// gets its own 7-, 3- and 1-day reminders.
+const reminderKey = (deadlineDay, daysRemaining, userId) => `advising-deadline:${deadlineDay}:${daysRemaining}:${userId}`;
+
+async function createReminder(userId, schedules, daysRemaining, deadlineDay) {
+  const eventKey = reminderKey(deadlineDay, daysRemaining, userId);
   const termNames = [...new Set(schedules.map(({ term }) => term.name))].sort();
   const scheduleCount = schedules.length;
   const termLabel = termNames.length === 1 ? termNames[0] : `${termNames.length} terms`;
@@ -58,18 +62,19 @@ export async function scanAdvisingDeadlineReminders({ now = new Date() } = {}) {
     const recipients = new Set(coordinators.map((coordinator) => String(coordinator._id)));
     const advisor = draft.student.studentProfile?.assignedAdvisor;
     if (advisor?.isActive && advisor.role === 'advisor') recipients.add(String(advisor._id));
+    const deadlineDay = new Date(draft.term.advisingDeadline).toISOString().slice(0, 10);
     for (const userId of recipients) {
-      const key = `${daysRemaining}:${userId}`;
-      const group = reminderGroups.get(key) ?? { userId, daysRemaining, schedules: [] };
+      const key = `${deadlineDay}:${daysRemaining}:${userId}`;
+      const group = reminderGroups.get(key) ?? { userId, daysRemaining, deadlineDay, schedules: [] };
       group.schedules.push({ term: draft.term, student: draft.student });
       reminderGroups.set(key, group);
     }
   }
   let sent = 0;
   for (const group of reminderGroups.values()) {
-    const eventKey = `advising-deadline:${group.daysRemaining}:${group.userId}`;
+    const eventKey = reminderKey(group.deadlineDay, group.daysRemaining, group.userId);
     const before = await Notification.exists({ eventKey });
-    await createReminder(group.userId, group.schedules, group.daysRemaining);
+    await createReminder(group.userId, group.schedules, group.daysRemaining, group.deadlineDay);
     if (!before) sent += 1;
   }
   return { scanned: openDrafts.length, sent };

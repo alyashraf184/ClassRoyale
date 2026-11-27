@@ -9,6 +9,7 @@ import { buildMandatoryCandidates } from './mandatoryCandidatesService.js';
 import { buildAdvisingStudentOverview } from './advisingStudentOverview.js';
 import { programForMajor } from './academicHistoryService.js';
 import { releaseCourseSeats } from './releaseCourseSeats.js';
+import { notifyReversalNeeded } from './coordinatorNotificationService.js';
 import { SLOT_TYPES } from './scheduleMeetings.js';
 import { assessBachelorProjectCourseMix, bachelorProjectCourseIssueMessage } from './bachelorProjectRules.js';
 
@@ -178,7 +179,7 @@ export async function saveMandatoryCourseSelection(studentId, { revision, course
     fail('Select a valid list of mandatory courses.');
   }
 
-  return mongoose.connection.transaction(async (session) => {
+  const saved = await mongoose.connection.transaction(async (session) => {
     const context = await loadContext(studentId, session);
     if (!context) fail('Open advising draft not found.', 404);
     const { draft, candidates, candidateIdSet } = context;
@@ -251,6 +252,10 @@ export async function saveMandatoryCourseSelection(studentId, { revision, course
     } }, { session, runValidators: true });
     if (!result.matchedCount) fail('The draft changed. Refresh before editing.', 409);
     const updated = await ScheduleDraft.findById(draft._id).select('updatedAt').session(session);
-    return { draftId: draft._id, revision: updated.updatedAt.toISOString(), wasReadyForReview, changed: true };
+    return { draftId: draft._id, revision: updated.updatedAt.toISOString(), wasReadyForReview, changed: true,
+      removedCourseIds: removedCourses.map((course) => course.course) };
   });
+  // Requirement 120: a deselected course that paid or deferred extra hours cover needs reversal.
+  if (saved.removedCourseIds?.length) await notifyReversalNeeded(studentId, saved.removedCourseIds, 'was dropped from the mandatory courses in the draft');
+  return saved;
 }

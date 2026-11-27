@@ -7,6 +7,7 @@ import User from '../models/User.js';
 import { buildMandatoryCandidates } from './mandatoryCandidatesService.js';
 import { notifyAdvisor } from './advisorNotificationService.js';
 import { notifyStudent } from './studentNotificationService.js';
+import { notifyCoordinatorsSafely } from './coordinatorNotificationService.js';
 
 const SOURCE_MODEL = 'ExitExamRequest';
 
@@ -118,6 +119,12 @@ export async function createExitExamRequest(studentId, advisorId, { reasonType, 
     if (error.code === 11000) fail('An exit-exam request is already pending or approved for this student.', 409);
     throw error;
   }
+  // Requirement 120: the request awaits a Coordinator decision.
+  await notifyCoordinatorsSafely({
+    eventKey: `exit-exam-requested:${requestId}`,
+    title: 'Exit-exam request awaiting decision',
+    message: `${advisor.fullName} requested an exit exam in ${eligibility.course.code} for ${eligibility.student.fullName}${eligibility.student.studentId ? ` (${eligibility.student.studentId})` : ''}.`,
+  });
   return { id: requestId, status: 'pending', courseCode: eligibility.course.code };
 }
 

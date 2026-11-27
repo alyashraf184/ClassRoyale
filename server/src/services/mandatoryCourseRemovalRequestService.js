@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { notifyCoordinatorsSafely } from './coordinatorNotificationService.js';
 import AdvisingRequest from '../models/AdvisingRequest.js';
 import AcademicRecord from '../models/AcademicRecord.js';
 import Course from '../models/Course.js';
@@ -363,5 +364,11 @@ export async function createMandatoryCourseRemovalRequest(studentId, advisorId, 
     if (error.code === 11000) fail('A pending removal request already exists for this course.', 409);
     throw error;
   }
+  // Requirement 120: the request awaits a Coordinator decision.
+  await notifyCoordinatorsSafely({
+    eventKey: `mandatory-removal-requested:${requestId}`,
+    title: 'Mandatory-course removal request',
+    message: `${advisor.fullName} requested removing ${sourceCourse.code} from ${student.fullName}${student.studentProfile?.studentId ? ` (${student.studentProfile.studentId})` : ''}'s mandatory courses.`,
+  });
   return { id: requestId, status: 'pending', courseCode: sourceCourse.code };
 }

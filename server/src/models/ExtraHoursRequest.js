@@ -33,6 +33,20 @@ const extraHoursRequestSchema = new mongoose.Schema(
     // Requirement 91: the Stripe (test-mode) Checkout session for a card payment. Only the
     // session id is kept: card numbers, CVVs and gateway credentials never reach the platform.
     gatewaySessionId: { type: String, trim: true, default: null },
+    // When the student paid or deferred (requirements 91-92, 94, 98): unlike updatedAt, it does
+    // not move when the request changes later (for example on a refund).
+    settledAt: { type: Date, default: null },
+    // Requirement 92: the installment a deferred charge was added to.
+    installment: {
+      type: new mongoose.Schema({
+        label: { type: String, trim: true, required: true },
+        term: { type: mongoose.Schema.Types.ObjectId, ref: 'Term', default: null },
+        dueDate: { type: Date, default: null },
+      }, { _id: false }),
+      default: null,
+    },
+    // Requirements 91-92: the courses added to the open draft when the request was settled.
+    appliedCourseCodes: { type: [String], default: [] },
   },
   { timestamps: true, collection: 'extra_hours_requests' }
 );

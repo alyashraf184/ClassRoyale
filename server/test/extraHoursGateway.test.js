@@ -144,6 +144,7 @@ test('requirement 91: paying an approved extra-hours request by wallet, gateway 
       assert.equal(confirmed.body.request.status, 'Paid');
       assert.equal(confirmed.body.request.settlementOption, 'Gateway');
       assert.equal(confirmed.body.request.paymentReference, 'pi_test_123');
+      assert.ok(confirmed.body.request.settledAt);
       const again = await call(user, `/${request._id}/gateway/confirm`, 'POST', { sessionId });
       assert.equal(again.status, 200);
       assert.equal(again.body.request.paymentReference, 'pi_test_123');
@@ -174,6 +175,9 @@ test('requirement 91: paying an approved extra-hours request by wallet, gateway 
       assert.equal(deferred.status, 200);
       assert.equal(deferred.body.request.status, 'Deferred');
       assert.equal(deferred.body.request.settlementOption, 'Installment');
+      // Requirement 92: linked to the next installment (this test has no later term) and dated.
+      assert.equal(deferred.body.request.installment.label, 'Next university installment');
+      assert.ok(deferred.body.request.settledAt);
       assert.match(await reference(request), /^INST-/);
     });
   } finally {

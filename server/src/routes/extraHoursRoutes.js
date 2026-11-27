@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { postWalletTransaction, WalletError } from '../services/walletService.js';
-import { notifyWalletTransaction } from '../services/studentNotificationService.js';
+import { notifyStudent, notifyWalletTransaction } from '../services/studentNotificationService.js';
+import { coordinatorLabel, notifyCoordinatorsSafely } from '../services/coordinatorNotificationService.js';
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { createExtraHoursRequest, getExtraHoursOptions } from '../services/extraHoursService.js';
@@ -9,8 +10,14 @@ import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
 import { sendError } from '../utils/userFacingError.js';
 import { readStudentDirectoryFilters } from '../utils/studentDirectoryFilters.js';
 import { createCheckoutSession, retrieveCheckoutSession } from '../services/paymentGateway.js';
+import { applySettledCourses, nextInstallmentFor } from '../services/extraHoursSettlement.js';
 
 const router = Router();
+
+// Notifications never undo the action that triggered them: failures are logged, not thrown.
+async function notifyStudentSafely(notification) {
+  try { await notifyStudent(notification); } catch (error) { console.error('Unable to notify student:', error.message); }
+}
 const staffAccess = [requireAuth, requireRole('advisor', 'coordinator')];
 
 // Req 84: Advisor loads student options
@@ -47,6 +54,16 @@ router.post('/', requireAuth, requireRole('advisor'), async (req, res) => {
     }
 
     const request = await createExtraHoursRequest(req.authenticatedUserId, studentId, termId, courses);
+    // Requirement 120: the request awaits a Coordinator decision.
+    const [student, advisor] = await Promise.all([
+      User.findById(request.student).select('fullName studentProfile.studentId').lean(),
+      User.findById(req.authenticatedUserId).select('fullName').lean(),
+    ]);
+    await notifyCoordinatorsSafely({
+      eventKey: `extra-hours-requested:${request._id}`,
+      title: 'Extra-hours request awaiting decision',
+      message: `${advisor?.fullName ?? 'An Advisor'} requested ${request.totalCreditHours} extra hours (${request.courses.map((course) => course.courseCode).join(', ')}) for ${coordinatorLabel(student)}.`,
+    });
     
     return res.status(201).json({ 
       message: 'Extra hours request created successfully.', 
@@ -149,6 +166,15 @@ router.patch('/:id/decision', requireAuth, requireRole('coordinator'), async (re
       { new: true, runValidators: true }
     );
     if (!request) return res.status(409).json({ error: 'Request is no longer pending.' });
+    // Requirement 117: the student hears the Coordinator's decision.
+    await notifyStudentSafely({
+      studentId: request.student,
+      eventKey: `extra-hours-decision:${request._id}`,
+      title: decision === 'Approved' ? 'Extra-hours request approved' : 'Extra-hours request rejected',
+      message: decision === 'Approved'
+        ? `Your extra-hours request (${request.courses.map((course) => course.courseCode).join(', ')}) was approved. Choose how to pay it under Extra-hours payments.`
+        : `Your extra-hours request (${request.courses.map((course) => course.courseCode).join(', ')}) was rejected.${note ? ` Coordinator's note: ${String(note).slice(0, 400)}` : ''}`,
+    });
     return res.json({ message: `Request ${decision.toLowerCase()}.`, request });
   } catch (error) {
     return sendError(res, error, 'processing decision', 500);
@@ -211,15 +237,29 @@ router.patch('/:id/settle', requireAuth, requireRole('advising_student'), async 
         request.paymentReference = `WALLET-${payment.transaction._id}`;
       } else {
         request.paymentReference = `INST-${request._id.toString().slice(-8).toUpperCase()}`;
+        // Requirement 92: the outstanding charge is linked to the next installment.
+        request.installment = await nextInstallmentFor(request.term, session);
       }
 
-      // Requirement 92: Deferred is the outstanding charge on the next installment.
       request.status = settlementOption === 'Installment' ? 'Deferred' : 'Paid';
       request.settlementOption = settlementOption;
+      request.settledAt = new Date();
+      // Requirements 91-92: the approved courses apply as soon as the request is settled.
+      request.appliedCourseCodes = (await applySettledCourses(request, session)).applied;
       await request.save({ session });
       return { request, payment };
     });
 
+    // Requirement 117: a deferred charge is confirmed to the student (wallet payments are
+    // announced by the wallet notification below).
+    if (result.request.status === 'Deferred') {
+      await notifyStudentSafely({
+        studentId: result.request.student,
+        eventKey: `extra-hours-deferred:${result.request._id}`,
+        title: 'Extra hours added to your next installment',
+        message: `EGP ${(result.request.totalCostMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })} for your extra hours was added to the ${result.request.installment?.label ?? 'next university installment'} (reference ${result.request.paymentReference}).`,
+      });
+    }
     if (result.payment?.created) {
       try { await notifyWalletTransaction(result.request.student, result.payment.transaction); } catch (e) {}
     }
@@ -251,16 +291,30 @@ router.post('/:id/gateway/confirm', requireAuth, requireRole('advising_student')
     }
 
     const reference = typeof checkout.payment_intent === 'string' ? checkout.payment_intent : checkout.payment_intent?.id ?? checkout.id;
-    const paid = await ExtraHoursRequest.findOneAndUpdate(
-      { _id: request._id, status: 'Awaiting Payment Choice', gatewaySessionId: sessionId },
-      { $set: { status: 'Paid', settlementOption: 'Gateway', paymentReference: reference } },
-      { new: true },
-    );
+    // Requirement 91: marking the request paid and applying its courses happen together.
+    const paid = await mongoose.connection.transaction(async (session) => {
+      const updated = await ExtraHoursRequest.findOneAndUpdate(
+        { _id: request._id, status: 'Awaiting Payment Choice', gatewaySessionId: sessionId },
+        { $set: { status: 'Paid', settlementOption: 'Gateway', paymentReference: reference, settledAt: new Date() } },
+        { new: true, session },
+      );
+      if (!updated) return null;
+      updated.appliedCourseCodes = (await applySettledCourses(updated, session)).applied;
+      await updated.save({ session });
+      return updated;
+    });
     if (!paid) {
       const current = await ExtraHoursRequest.findById(request._id);
       if (current?.status === 'Paid') return res.json({ message: 'Payment already confirmed.', request: current });
       return res.status(409).json({ error: 'Request not awaiting payment.' });
     }
+    // Requirement 117: the student is told the card payment went through.
+    await notifyStudentSafely({
+      studentId: paid.student,
+      eventKey: `extra-hours-paid:${paid._id}`,
+      title: 'Extra-hours payment received',
+      message: `Your card payment of EGP ${(paid.totalCostMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })} for extra hours was confirmed (reference ${reference}).`,
+    });
     return res.json({ message: 'Payment confirmed by the gateway.', request: paid });
   } catch (error) {
     if (error.status) return res.status(error.status).json({ error: error.message });
