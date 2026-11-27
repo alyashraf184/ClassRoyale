@@ -59,7 +59,10 @@ export default function GraduationPlanPanel({ studentId, onBack, onSessionExpire
         if (controller.signal.aborted) return;
         setData(result);
         const nextSlotByCode = {};
-        for (const course of result.plan?.assignments ?? []) nextSlotByCode[course.courseCode] = course.termSlot;
+        const stale = new Set((result.staleAssignments ?? []).map((item) => item.courseCode));
+        for (const course of result.plan?.assignments ?? []) {
+          if (!stale.has(course.courseCode)) nextSlotByCode[course.courseCode] = course.termSlot;
+        }
         setSlotByCode(nextSlotByCode);
       } catch (failure) {
         if (!controller.signal.aborted) setError(failure.message);
@@ -132,7 +135,9 @@ export default function GraduationPlanPanel({ studentId, onBack, onSessionExpire
 
   const [confirmDialog, askConfirm] = useConfirm();
   // The assignments as last saved, to spot and discard unsaved changes.
-  const savedSlotByCode = Object.fromEntries((data?.plan?.assignments ?? []).map((course) => [course.courseCode, course.termSlot]));
+  const staleCodes = new Set((data?.staleAssignments ?? []).map((item) => item.courseCode));
+  const savedSlotByCode = Object.fromEntries((data?.plan?.assignments ?? [])
+    .filter((course) => !staleCodes.has(course.courseCode)).map((course) => [course.courseCode, course.termSlot]));
   const sortedEntries = (value) => JSON.stringify(Object.entries(value).filter(([, slot]) => slot).sort());
   const hasUnsavedAssignments = sortedEntries(slotByCode) !== sortedEntries(savedSlotByCode);
 
@@ -195,6 +200,21 @@ export default function GraduationPlanPanel({ studentId, onBack, onSessionExpire
             {data.plan.lastDecision && ` Coordinator response: ${data.plan.lastDecision.responseNote}`}
           </p>
         )}
+        {/* Requirement 113: a rejected plan returns here as a draft, with the Coordinator's note. */}
+        {data.plan?.returnedForChanges && (
+          <div className="graduation-plan-returned" role="status">
+            <strong>Returned by the Coordinator for changes</strong>
+            <p>{data.plan.lastDecision.decidedByName}{data.plan.lastDecision.decidedAt && `, ${new Date(data.plan.lastDecision.decidedAt).toLocaleString()}`}: {data.plan.lastDecision.responseNote}</p>
+            <p>Correct the plan below and submit it again.</p>
+          </div>
+        )}
+        {data.staleAssignments?.length > 0 && (
+          <div className="graduation-plan-returned" role="status">
+            <strong>Some saved assignments no longer apply</strong>
+            <ul>{data.staleAssignments.map((item) => <li key={item.courseCode}>{item.courseCode} ({SLOT_LABELS[item.termSlot] ?? item.termSlot}) is {item.reason}.</li>)}</ul>
+            {data.plan?.status === 'draft' && <p>Save the plan to remove them.</p>}
+          </div>
+        )}
 
         <section className="advising-detail-section" aria-labelledby="graduation-plan-limit-heading">
           <h2 id="graduation-plan-limit-heading">Per-term credit-hour limit</h2>
@@ -247,7 +267,12 @@ export default function GraduationPlanPanel({ studentId, onBack, onSessionExpire
                   {isDraftOrNew ? (
                     <Dropdown value={slotByCode[course.code] ?? ''} onChange={(event) => setSlot(course.code, event.target.value)}>
                       <option value="">Not assigned</option>
-                      {SLOTS.map((slot) => <option key={slot} value={slot}>{SLOT_LABELS[slot]}</option>)}
+                      {SLOTS.map((slot) => {
+                        const placeable = course.eligibleSlots.includes(slot) || slotByCode[course.code] === slot;
+                        return <option key={slot} value={slot} disabled={!placeable}>
+                          {SLOT_LABELS[slot]}{placeable ? '' : ' (not offered, or prerequisites not met)'}
+                        </option>;
+                      })}
                     </Dropdown>
                   ) : (SLOT_LABELS[course.assignedSlot] ?? 'Not assigned')}
                 </td>
@@ -285,7 +310,7 @@ export default function GraduationPlanPanel({ studentId, onBack, onSessionExpire
                   {submitting ? 'Submitting…' : 'Submit plan'}
                 </Button>
               )}
-              {data.plan && <Button variant="danger-outline" disabled={deleting} onClick={() => setIsConfirmingDelete(true)}>
+              {data.plan?.status === 'draft' && <Button variant="danger-outline" disabled={deleting} onClick={() => setIsConfirmingDelete(true)}>
                 {deleting ? 'Deleting…' : 'Delete draft'}
               </Button>}
             </div>

@@ -74,3 +74,8 @@
 .mandatory-removal-actions form { gap: 12px; }
 .mandatory-removal-actions textarea { width: 100%; min-width: 0; resize: vertical; }
 .mandatory-removal-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Requirement 113: a plan returned by the Coordinator, and saved assignments that went stale. */
+.graduation-plan-returned { margin: 12px 0; padding: 12px 14px; border-radius: 8px; border-left: 3px solid #d9a400;
+  background: color-mix(in srgb, #d9a400 12%, transparent); }
+.graduation-plan-returned p, .graduation-plan-returned ul { margin: 4px 0 0; }

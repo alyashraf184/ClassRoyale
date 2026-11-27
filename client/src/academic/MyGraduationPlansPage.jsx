@@ -128,7 +128,9 @@ export default function MyGraduationPlansPage({ onSessionExpired, onBack, backLa
               <tr key={plan.id}>
                 <th scope="row">{plan.student.fullName}<span className="student-directory-subtext">{plan.student.studentId || 'Student ID not provided'}</span></th>
                 <td>{formatDate(plan.submittedAt)}</td>
-                <td><span className={statusClass(plan.status)}>{statusLabel(plan.status)}</span></td>
+                <td>{plan.returnedForChanges
+                  ? <span className="staff-status staff-status-negative" title={plan.lastDecision?.responseNote}>Rejected · returned for changes</span>
+                  : <span className={statusClass(plan.status)}>{statusLabel(plan.status)}</span>}</td>
                 <td><Button variant="quiet" type="button" onClick={() => setSelectedId(plan.id)}>Open details</Button></td>
               </tr>
             ))}</tbody>

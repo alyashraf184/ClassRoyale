@@ -35,7 +35,9 @@ async function loadEligibility(studentId) {
   const activeRequest = mostRecentRequest && ['pending', 'approved'].includes(mostRecentRequest.status) ? mostRecentRequest : null;
   const lastDecision = mostRecentRequest && mostRecentRequest.status === 'rejected' ? mostRecentRequest : null;
 
-  const failed = candidates.mandatory.filter((course) => course.reasons.includes('failed'));
+  // Requirement 108: a failed course the student is retaking right now is not a remaining
+  // failed course: it may still be passed before graduation.
+  const failed = candidates.mandatory.filter((course) => course.reasons.includes('failed') && !course.currentlyEnrolled);
   let course = null;
   if (failed.length === 1) {
     const catalogueCourse = await Course.findOne({ code: failed[0].courseCode }).select('code name creditHours').lean();

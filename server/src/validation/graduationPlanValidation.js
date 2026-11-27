@@ -9,8 +9,12 @@ const SLOT_ORDER = Object.fromEntries(TERM_SLOTS.map((slot, index) => [slot, ind
 // course code (if any) covered by an approved exit exam, work out whether the plan is valid
 // and ready to submit. Nothing here touches the database, so it is easy to test and reuse
 // between create (103), update (104) and submit (107).
-export function evaluatePlanAssignments({ remaining, assignments, limit, exitExamCourseCode = null }) {
+// inProgressCodes: courses the student is taking now. They finish before the plan's terms
+// begin, so they count as completed prerequisites (requirement 103).
+export function evaluatePlanAssignments({ remaining, assignments, limit, exitExamCourseCode = null, inProgressCodes = [] }) {
   const remainingByCode = new Map(remaining.map((course) => [course.code, course]));
+  const inProgress = new Set(inProgressCodes.map((code) => String(code).toUpperCase()));
+  const satisfied = (prerequisite) => prerequisite.passed || inProgress.has(String(prerequisite.code).toUpperCase());
   const fieldErrors = {};
   const seenCodes = new Set();
   const assignmentsByCode = new Map();
@@ -53,7 +57,7 @@ export function evaluatePlanAssignments({ remaining, assignments, limit, exitExa
     const eligibleSlots = TERM_SLOTS.filter((slot) => {
       if (!course.offeringSeasons.includes(SLOT_SEASON[slot])) return false;
       return course.prerequisites.every((prerequisite) => {
-        if (prerequisite.passed) return true;
+        if (satisfied(prerequisite)) return true;
         const prerequisiteSlot = assignmentsByCode.get(prerequisite.code);
         return prerequisiteSlot != null && SLOT_ORDER[prerequisiteSlot] < SLOT_ORDER[slot];
       });
@@ -70,7 +74,7 @@ export function evaluatePlanAssignments({ remaining, assignments, limit, exitExa
       continue;
     }
     const unmetPrerequisites = course.prerequisites.filter((prerequisite) => {
-      if (prerequisite.passed) return false;
+      if (satisfied(prerequisite)) return false;
       const prerequisiteSlot = assignmentsByCode.get(prerequisite.code);
       return !(prerequisiteSlot != null && SLOT_ORDER[prerequisiteSlot] < SLOT_ORDER[assignedSlot]);
     });

@@ -36,7 +36,32 @@ async function loadPlanBasis(studentId) {
   if (!history) return null;
   const { limit, isFallback, allowance } = await resolveCreditHourLimit(history);
   const exitExam = await ExitExamRequest.findOne({ student: studentId, status: 'approved' }).select('courseCode').lean();
-  return { history, limit, limitIsFallback: isFallback, allowance, exitExamCourseCode: exitExam?.courseCode ?? null };
+  return {
+    history, limit, limitIsFallback: isFallback, allowance, exitExamCourseCode: exitExam?.courseCode ?? null,
+    inProgressCodes: history.current.map((course) => course.courseCode),
+  };
+}
+
+// Evaluates a plan's STORED assignments. A stored assignment can go stale after it was saved:
+// the course was passed or is now being taken (no longer remaining), or an exit exam was
+// approved for it. Those are set aside and reported instead of failing the whole evaluation,
+// so the plan can still be shown, corrected and deleted.
+function evaluateStoredPlan(basis, storedAssignments) {
+  const remainingCodes = new Set(basis.history.remaining.map((course) => course.code));
+  const assignments = toInputAssignments(storedAssignments);
+  const stale = assignments.filter((assignment) => !remainingCodes.has(assignment.courseCode) || assignment.courseCode === basis.exitExamCourseCode);
+  const evaluation = evaluatePlanAssignments({
+    remaining: basis.history.remaining,
+    assignments: assignments.filter((assignment) => !stale.includes(assignment)),
+    limit: basis.limit, exitExamCourseCode: basis.exitExamCourseCode, inProgressCodes: basis.inProgressCodes,
+  });
+  const staleAssignments = stale.map((assignment) => ({
+    courseCode: assignment.courseCode, termSlot: assignment.termSlot,
+    reason: assignment.courseCode === basis.exitExamCourseCode
+      ? 'covered by an approved exit exam'
+      : 'no longer a remaining course (passed or being taken now)',
+  }));
+  return { ...evaluation, staleAssignments, canSubmit: Boolean(evaluation.canSubmit) && staleAssignments.length === 0 };
 }
 
 function toInputAssignments(storedAssignments) {
@@ -55,6 +80,8 @@ function planSummary(plan) {
     })),
     submittedAt: plan.submittedAt,
     acceptedAt: plan.acceptedAt,
+    // Requirement 113: a rejected plan returns to its Advisor's drafts for correction.
+    returnedForChanges: plan.status === 'draft' && plan.lastDecision?.decision === 'rejected',
     lastDecision: plan.lastDecision ? {
       decision: plan.lastDecision.decision, responseNote: plan.lastDecision.responseNote,
       decidedByName: plan.lastDecision.decidedByName, decidedAt: plan.lastDecision.decidedAt,
@@ -73,10 +100,7 @@ export async function getGraduationPlanForAdvisor(studentId, advisorId) {
   if (!basis) return null;
 
   const plan = await GraduationPlan.findOne({ student: studentId, 'advisor.user': advisorId }).lean();
-  const assignments = plan ? toInputAssignments(plan.assignments) : [];
-  const evaluation = evaluatePlanAssignments({
-    remaining: basis.history.remaining, assignments, limit: basis.limit, exitExamCourseCode: basis.exitExamCourseCode,
-  });
+  const evaluation = evaluateStoredPlan(basis, plan?.assignments ?? []);
 
   return {
     student: {
@@ -128,7 +152,7 @@ export async function createGraduationPlan(studentId, advisorId, { assignments =
   const advisor = await requireActiveAdvisor(advisorId);
 
   const evaluation = evaluatePlanAssignments({
-    remaining: basis.history.remaining, assignments, limit: basis.limit, exitExamCourseCode: basis.exitExamCourseCode,
+    remaining: basis.history.remaining, assignments, limit: basis.limit, exitExamCourseCode: basis.exitExamCourseCode, inProgressCodes: basis.inProgressCodes,
   });
   if (!evaluation.isValid) fail('Please correct the highlighted assignments.', 400);
 
@@ -175,7 +199,7 @@ export async function updateGraduationPlan(planId, advisorId, { assignments } = 
   const basis = await loadPlanBasis(plan.student);
   if (!basis) fail('Advising student not found.', 404);
   const evaluation = evaluatePlanAssignments({
-    remaining: basis.history.remaining, assignments, limit: basis.limit, exitExamCourseCode: basis.exitExamCourseCode,
+    remaining: basis.history.remaining, assignments, limit: basis.limit, exitExamCourseCode: basis.exitExamCourseCode, inProgressCodes: basis.inProgressCodes,
   });
   if (!evaluation.isValid) fail('Please correct the highlighted assignments.', 400);
 
@@ -197,10 +221,10 @@ export async function submitGraduationPlan(planId, advisorId) {
 
   const basis = await loadPlanBasis(plan.student);
   if (!basis) fail('Advising student not found.', 404);
-  const evaluation = evaluatePlanAssignments({
-    remaining: basis.history.remaining, assignments: toInputAssignments(plan.assignments),
-    limit: basis.limit, exitExamCourseCode: basis.exitExamCourseCode,
-  });
+  const evaluation = evaluateStoredPlan(basis, plan.assignments);
+  if (evaluation.staleAssignments.length) {
+    fail(`Update the plan first: ${evaluation.staleAssignments.map((item) => `${item.courseCode} is ${item.reason}`).join('; ')}.`, 409);
+  }
   if (!evaluation.canSubmit) {
     const error = new Error(
       'This plan is not ready to submit: every remaining course must be assigned to a term, or '
@@ -259,7 +283,10 @@ export async function getAcceptedGraduationPlanForStudent(studentId) {
 // regardless of whether they are still awaiting a decision or already decided. Private
 // drafts are never included here - only requirement 103's own-draft endpoint shows those.
 export async function listGraduationPlansForAdvisor(advisorId) {
-  const plans = await GraduationPlan.find({ 'advisor.user': advisorId, status: { $ne: 'draft' } })
+  // Requirement 110: submitted and decided plans, plus plans returned by a rejection (they are
+  // drafts again but still need this Advisor's attention). Ordinary drafts stay private.
+  const plans = await GraduationPlan.find({ 'advisor.user': advisorId,
+    $or: [{ status: { $ne: 'draft' } }, { 'lastDecision.decision': 'rejected' }] })
     .sort({ submittedAt: -1, createdAt: -1 }).lean();
   return { plans: plans.map((plan) => planSummary(plan)) };
 }
@@ -334,6 +361,22 @@ export async function decideGraduationPlan(planId, coordinatorId, { decision, re
   if (!['accept', 'reject'].includes(decision)) fail('Choose accept or reject.');
   if (typeof responseNote !== 'string' || responseNote.trim().length < 5 || responseNote.trim().length > 500) {
     fail('Provide a response note of 5 to 500 characters.');
+  }
+
+  if (decision === 'accept') {
+    const submitted = await GraduationPlan.findById(planId).select('student assignments status').lean();
+    if (submitted?.status === 'submitted') {
+      const basis = await loadPlanBasis(submitted.student);
+      const evaluation = basis ? evaluateStoredPlan(basis, submitted.assignments) : null;
+      if (evaluation && !evaluation.canSubmit) {
+        const reasons = [
+          ...evaluation.staleAssignments.map((item) => `${item.courseCode} is ${item.reason}`),
+          ...evaluation.unassigned.map((course) => `${course.code} is not assigned`),
+          ...evaluation.issues,
+        ];
+        fail(`This plan no longer matches the student's record, so it cannot be accepted: ${reasons.join('; ')}. Reject it so the Advisor can update it.`, 409);
+      }
+    }
   }
 
   const result = await mongoose.connection.transaction(async (session) => {
