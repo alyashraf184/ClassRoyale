@@ -9,26 +9,27 @@ const overview = ['home', 'Overview', LayoutDashboard];
 const schedule = ['schedule', 'My schedule', CalendarDays];
 const deadlines = ['deadlines', 'Deadline Rescue Center', CalendarRange];
 const priorityBox = ['advisor-priority', 'Advisor Priority Box', ListChecks];
+const sandbox = ['semester-sandbox', 'Semester Sandbox', CalendarDays];
 const extraHours = ['request-extra-hours', 'Request extra hours', FileClock];
 const staffChanges = ['staff-slot-changes', 'Slot-change requests', ClipboardList];
 
 const workspaces = {
   normal_student: [
-    ['Schedule', [overview, schedule, deadlines, ['swap-requests', 'Swap requests', ArrowLeftRight]]],
+    ['Schedule', [overview, schedule, deadlines, sandbox, ['swap-requests', 'Swap requests', ArrowLeftRight]]],
   ],
   advising_student: [
-    ['Schedule', [overview, schedule, deadlines, ['scheduling-preferences', 'Scheduling preferences', ClipboardList], ['slot-changes', 'Slot-change requests', ArrowLeftRight]]],
+    ['Schedule', [overview, schedule, deadlines, sandbox, ['scheduling-preferences', 'Scheduling preferences', ClipboardList], ['slot-changes', 'Slot-change requests', ArrowLeftRight]]],
     ['Academic record', [['academic-history', 'Academic history', History], ['graduation-plan', 'Graduation plan', GraduationCap], ['exit-exam-status', 'Exit-exam requests', FileClock]]],
     ['Finance', [['wallet', 'My wallet', CreditCard], ['student-extra-hours', 'Extra-hours payments', FileClock]]],
   ],
   teaching_assistant: [['Teaching', [overview]]],
   advisor: [
-    ['Advising', [overview, priorityBox, ['advising-students', 'Student directory', Users], ['my-graduation-plans', 'Graduation plans', GraduationCap]]],
+    ['Advising', [overview, priorityBox, sandbox, ['advising-students', 'Student directory', Users], ['my-graduation-plans', 'Graduation plans', GraduationCap]]],
     ['Requests', [staffChanges, extraHours]],
   ],
   // Coordinators: daily views on their own, the rest grouped into pages with tabs (StaffWorkspace).
   coordinator: [
-    ['Coordination', [overview, priorityBox, ['workflow-dashboard', 'Pending work', ListChecks], ['students', 'Student directory', Users]]],
+    ['Coordination', [overview, priorityBox, sandbox, ['workflow-dashboard', 'Pending work', ListChecks], ['students', 'Student directory', Users]]],
     ['Decisions', [['requests', 'Requests', Inbox]]],
     ['Setup', [['advisors', 'Advisors', UserCog], ['standard-schedules', 'Standard schedules', CalendarRange]]],
     ['Records', [['records', 'Records', Receipt]]],
