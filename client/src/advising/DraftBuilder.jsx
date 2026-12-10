@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import ScheduleComparison from '../comparison/ScheduleComparison.jsx';
+import { snapshotSchedule } from '../comparison/scheduleComparison.js';
 import { ClipboardCheck, Lock, Plus, Trash2 } from 'lucide-react';
 import Button from '../components/Button.jsx';
 import Dropdown from '../components/Dropdown.jsx';
@@ -259,6 +261,11 @@ function SlotsStep({ data, saving, onAction }) {
 
 export default function DraftBuilder({ studentId, data, saving, actionError, actionMessage, onAction, onReload, onSessionExpired, askConfirm }) {
   const { schedule, review } = data;
+  const comparisonBaseline = useRef(null);
+  const comparisonKey = `${studentId}:${review.draftId}`;
+  if (comparisonBaseline.current?.key !== comparisonKey) {
+    comparisonBaseline.current = { key: comparisonKey, schedule: snapshotSchedule(schedule) };
+  }
   const canEdit = review.canEdit;
   const mandatoryDone = review.mandatoryCourseSelectionCompleted;
   const courseCount = schedule.courses.length;
@@ -282,6 +289,9 @@ export default function DraftBuilder({ studentId, data, saving, actionError, act
 
   return (
     <div className="draft-builder no-print">
+      <ScheduleComparison before={comparisonBaseline.current.schedule} after={schedule} busy={saving}
+        beforeLabel="When this draft editor opened" afterLabel="Latest saved draft"
+        note="Changes here autosave. This comparison updates after each successful save against the draft when you opened this editor. It is a comparison, not an undo or an unsaved preview. Leaving this editor starts a new baseline next time." />
       {review.creditHours && (
         <div className="draft-credit-bar">
           <DraftCreditSummary {...review.creditHours} />

@@ -5,6 +5,7 @@ import LoadingState from '../components/LoadingState.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import { withReason } from '../utils/apiErrors.js';
 import ScheduleGrid, { meetingsFor } from '../swaps/ScheduleGrid.jsx';
+import ScheduleComparison from '../comparison/ScheduleComparison.jsx';
 import {
   call, COMPONENTS, COMPONENT_LABEL, ComponentTag, GroupOption, SlotCard, SlotMove, usableFirst, StatusPill, formatDate, formatDateTime, meetingText, slotText,
 } from './slotChangeUi.jsx';
@@ -178,6 +179,9 @@ export default function StudentSlotChangePage({ onBack, onSessionExpired }) {
               </form>
             )}
 
+            {previewGroup && <ScheduleComparison before={{ courses: data.schedule }} after={{ courses: previewCourses }}
+              beforeLabel="Your current schedule" afterLabel={`If Group ${previewGroup.groupNumber} is approved`}
+              note="Preview only: your schedule has not changed. If you select several acceptable groups, this compares the most recently selected group. Your Advisor chooses the final replacement and rechecks seats and clashes." />}
             <details className="sc-schedule-toggle" open={Boolean(previewGroup) || undefined}>
               <summary>{previewGroup ? `Your week with Group ${previewGroup.groupNumber}` : 'Show my weekly schedule'}</summary>
               <ScheduleGrid courses={previewCourses} highlight={chosenSlot ? { courseCode: chosenCourse.courseCode, type: selected.type } : null} />
