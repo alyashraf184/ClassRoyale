@@ -6,6 +6,7 @@ import useNavigationState from '../hooks/useNavigationState.js';
 import { useCallback, useEffect, useState } from 'react';
 import ScheduleGrid from './ScheduleGrid.jsx';
 import SwapGroupsTab from './SwapGroupsTab.jsx';
+import SwapMatchAlertsPanel from './SwapMatchAlertsPanel.jsx';
 import './swaps.css';
 
 // Requirements 35-39: swap requests for Normal Students.
@@ -70,6 +71,7 @@ export default function SwapRequestsPage({ activeTab, onTabChange, onBack, onSes
         void act(`/api/swap-requests/${swapTarget.id}/complete`, null, 'Swap completed. Your schedule has changed.');
       }} />}
     <div className="page-heading-row"><h1>Swap requests</h1><Button variant="quiet" type="button" onClick={onBack}>Back to overview</Button></div>
+    <SwapMatchAlertsPanel onSessionExpired={onSessionExpired} />
     <div className="swap-tabs" role="tablist" aria-label="Schedule swap views">
       {tabs.map(([key, label]) =>
         <button key={key} id={`swap-tab-${key}`} type="button" role="tab" aria-selected={tab === key}

@@ -29,6 +29,7 @@ import graduationPlanRoutes from './routes/graduationPlanRoutes.js';
 import walletRoutes from './routes/walletRoutes.js';
 import swapDestinationRoutes from './routes/swapDestinationRoutes.js';
 import swapRequestRoutes from './routes/swapRequestRoutes.js';
+import swapMatchAlertRoutes from './routes/swapMatchAlertRoutes.js';
 import slotChangeRoutes from './routes/slotChangeRoutes.js';
 
 // Latest team additions
@@ -95,6 +96,7 @@ app.use('/api/standard-schedules', standardScheduleRoutes);
 app.use('/api/student-schedule', studentScheduleRoutes);
 app.use('/api/student-schedule/me/swap-destinations', swapDestinationRoutes);
 app.use('/api/swap-requests', swapRequestRoutes);
+app.use('/api/swap-match-alerts', swapMatchAlertRoutes);
 app.use('/api/slot-change-requests', slotChangeRoutes);
 app.use('/api/advisors', advisorRoutes);
 app.use('/api/advising-students', advisingStudentRoutes);
