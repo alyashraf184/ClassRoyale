@@ -22,6 +22,7 @@ import LoadingState from './components/LoadingState.jsx';
 import NotificationBadge from './components/NotificationBadge.jsx';
 import HomeOverview from './components/HomeOverview.jsx';
 import WorkspaceNav from './components/WorkspaceNav.jsx';
+import DeadlineRescuePage from './deadlines/DeadlineRescuePage.jsx';
 import PlannerArtwork from './components/PlannerArtwork.jsx';
 import StudyBackground from './components/StudyBackground.jsx';
 import useLoadingReveal from './hooks/useLoadingReveal.js';
@@ -889,6 +890,8 @@ export default function App() {
           onNavigate={setCurrentView}
           onSessionExpired={clearSession}
         />
+      ) : currentView === 'deadlines' && ['normal_student', 'advising_student'].includes(user?.role) ? (
+        <DeadlineRescuePage onNavigate={setCurrentView} onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
       ) :currentView === 'advising-students' && user?.role === 'advisor' ? (
         <AdvisingStudentsPage onBack={() => setCurrentView('home')} onSessionExpired={clearSession} />
       ) : currentView === 'request-extra-hours' && user?.role === 'advisor' ? (

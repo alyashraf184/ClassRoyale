@@ -7,15 +7,16 @@ import {
 
 const overview = ['home', 'Overview', LayoutDashboard];
 const schedule = ['schedule', 'My schedule', CalendarDays];
+const deadlines = ['deadlines', 'Deadline Rescue Center', CalendarRange];
 const extraHours = ['request-extra-hours', 'Request extra hours', FileClock];
 const staffChanges = ['staff-slot-changes', 'Slot-change requests', ClipboardList];
 
 const workspaces = {
   normal_student: [
-    ['Schedule', [overview, schedule, ['swap-requests', 'Swap requests', ArrowLeftRight]]],
+    ['Schedule', [overview, schedule, deadlines, ['swap-requests', 'Swap requests', ArrowLeftRight]]],
   ],
   advising_student: [
-    ['Schedule', [overview, schedule, ['scheduling-preferences', 'Scheduling preferences', ClipboardList], ['slot-changes', 'Slot-change requests', ArrowLeftRight]]],
+    ['Schedule', [overview, schedule, deadlines, ['scheduling-preferences', 'Scheduling preferences', ClipboardList], ['slot-changes', 'Slot-change requests', ArrowLeftRight]]],
     ['Academic record', [['academic-history', 'Academic history', History], ['graduation-plan', 'Graduation plan', GraduationCap], ['exit-exam-status', 'Exit-exam requests', FileClock]]],
     ['Finance', [['wallet', 'My wallet', CreditCard], ['student-extra-hours', 'Extra-hours payments', FileClock]]],
   ],

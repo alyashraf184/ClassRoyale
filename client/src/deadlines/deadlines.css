@@ -1,0 +1,25 @@
+.deadline-rescue { max-width: 1180px; margin-inline: auto; }
+.deadline-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.deadline-intro, .deadline-context { color: var(--muted); }
+.deadline-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 24px 0; }
+.deadline-summary > div { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); }
+.deadline-summary strong { font-size: 1.5rem; }
+.deadline-summary span { flex-basis: 100%; color: var(--muted); font-size: .9rem; }
+.deadline-list { display: grid; gap: 18px; }
+.deadline-card { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--radius-card); padding: clamp(18px, 3vw, 26px); background: var(--surface); }
+.deadline-card.is-closed { border-left-color: var(--muted); }
+.deadline-card.is-today, .deadline-card.is-soon { border-left-color: var(--warning, #af7828); }
+.deadline-card-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
+.deadline-card h2, .deadline-card h3 { margin: 0; }
+.deadline-state { display: inline-block; padding: 5px 10px; background: var(--surface-soft); border-radius: 5px; font-size: .85rem; font-weight: 650; }
+.deadline-date { font-weight: 600; }
+.deadline-next { border-top: 1px solid var(--line); padding-top: 14px; margin: 16px 0; }
+.deadline-next p { margin: 7px 0; }
+.deadline-card .action { display: inline-flex; align-items: center; gap: 9px; }
+.deadline-task-section, .deadline-milestones { margin-top: 32px; }
+.deadline-task-section .deadline-card + .deadline-card { margin-top: 14px; }
+.deadline-milestones dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.deadline-milestones dl > div { padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-card); }
+.deadline-milestones dt { color: var(--muted); }
+.deadline-milestones dd { margin: 6px 0 0; font-weight: 600; }
+@media (max-width: 600px) { .deadline-summary { gap: 8px; } .deadline-summary > div { padding: 12px; } .deadline-summary span { font-size: .8rem; } .deadline-milestones dl { grid-template-columns: 1fr; } }
