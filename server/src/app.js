@@ -31,6 +31,7 @@ import swapDestinationRoutes from './routes/swapDestinationRoutes.js';
 import swapRequestRoutes from './routes/swapRequestRoutes.js';
 import swapMatchAlertRoutes from './routes/swapMatchAlertRoutes.js';
 import deadlineRescueRoutes from './routes/deadlineRescueRoutes.js';
+import advisorPriorityRoutes from './routes/advisorPriorityRoutes.js';
 import slotChangeRoutes from './routes/slotChangeRoutes.js';
 
 // Latest team additions
@@ -99,6 +100,7 @@ app.use('/api/student-schedule/me/swap-destinations', swapDestinationRoutes);
 app.use('/api/swap-requests', swapRequestRoutes);
 app.use('/api/swap-match-alerts', swapMatchAlertRoutes);
 app.use('/api/deadline-rescue', deadlineRescueRoutes);
+app.use('/api/advisor-priority', advisorPriorityRoutes);
 app.use('/api/slot-change-requests', slotChangeRoutes);
 app.use('/api/advisors', advisorRoutes);
 app.use('/api/advising-students', advisingStudentRoutes);

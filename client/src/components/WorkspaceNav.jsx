@@ -8,6 +8,7 @@ import {
 const overview = ['home', 'Overview', LayoutDashboard];
 const schedule = ['schedule', 'My schedule', CalendarDays];
 const deadlines = ['deadlines', 'Deadline Rescue Center', CalendarRange];
+const priorityBox = ['advisor-priority', 'Advisor Priority Box', ListChecks];
 const extraHours = ['request-extra-hours', 'Request extra hours', FileClock];
 const staffChanges = ['staff-slot-changes', 'Slot-change requests', ClipboardList];
 
@@ -22,12 +23,12 @@ const workspaces = {
   ],
   teaching_assistant: [['Teaching', [overview]]],
   advisor: [
-    ['Advising', [overview, ['advising-students', 'Student directory', Users], ['my-graduation-plans', 'Graduation plans', GraduationCap]]],
+    ['Advising', [overview, priorityBox, ['advising-students', 'Student directory', Users], ['my-graduation-plans', 'Graduation plans', GraduationCap]]],
     ['Requests', [staffChanges, extraHours]],
   ],
   // Coordinators: daily views on their own, the rest grouped into pages with tabs (StaffWorkspace).
   coordinator: [
-    ['Coordination', [overview, ['workflow-dashboard', 'Pending work', ListChecks], ['students', 'Student directory', Users]]],
+    ['Coordination', [overview, priorityBox, ['workflow-dashboard', 'Pending work', ListChecks], ['students', 'Student directory', Users]]],
     ['Decisions', [['requests', 'Requests', Inbox]]],
     ['Setup', [['advisors', 'Advisors', UserCog], ['standard-schedules', 'Standard schedules', CalendarRange]]],
     ['Records', [['records', 'Records', Receipt]]],
