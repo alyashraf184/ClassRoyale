@@ -3,12 +3,15 @@ import PlannerArtwork from './PlannerArtwork.jsx';
 import { destinationIcon } from './WorkspaceNav.jsx';
 
 const schedule = ['schedule', 'My schedule', 'View your timetable, rooms and course groups.'];
+const deadlines = ['deadlines', 'Deadline Rescue Center', 'See your deadlines, blockers and next actions.'];
+const priorityBox = ['advisor-priority', 'Advisor Priority Box', 'Find actionable cases by deadline urgency and time waiting.'];
+const sandbox = ['semester-sandbox', 'Semester Sandbox', 'Try and compare temporary plans without changing your real schedule.'];
 const destinations = {
-  normal_student: [schedule, ['swap-requests', 'Swap requests', 'Browse groups and manage your swap requests.']],
-  advising_student: [schedule, ['scheduling-preferences', 'Scheduling preferences', 'Rank your courses and preferred slots.'], ['academic-history', 'Academic history', 'Review courses, grades and transcripts.']],
+  normal_student: [schedule, deadlines, sandbox, ['swap-requests', 'Swap requests', 'Browse groups and manage your swap requests.']],
+  advising_student: [schedule, deadlines, sandbox, ['scheduling-preferences', 'Scheduling preferences', 'Rank your courses and preferred slots.'], ['academic-history', 'Academic history', 'Review courses, grades and transcripts.']],
   teaching_assistant: [['profile', 'My profile', 'View your teaching account and university contact details.']],
-  advisor: [['advising-students', 'Student directory', 'Open an advising record or review a draft schedule.'], ['my-graduation-plans', 'Graduation plans', 'Review the plans you advise.'], ['staff-slot-changes', 'Slot-change requests', 'Review requested timetable changes.']],
-  coordinator: [['workflow-dashboard', 'Pending work', 'See every student’s workflow status and what is waiting on whom.'], ['requests', 'Requests', 'Decide slot changes, removals, exit exams, graduation plans and extra hours.'], ['students', 'Student directory', 'Search for a student and open their record.']],
+  advisor: [['advising-students', 'Student directory', 'Open an advising record or review a draft schedule.'], priorityBox, sandbox, ['my-graduation-plans', 'Graduation plans', 'Review the plans you advise.'], ['staff-slot-changes', 'Slot-change requests', 'Review requested timetable changes.']],
+  coordinator: [['workflow-dashboard', 'Pending work', 'See every student’s workflow status and what is waiting on whom.'], priorityBox, sandbox, ['requests', 'Requests', 'Decide slot changes, removals, exit exams, graduation plans and extra hours.'], ['students', 'Student directory', 'Search for a student and open their record.']],
   administrator: [['students', 'Student directory', 'Search students and manage account status.'], ['courses', 'Course catalogue', 'Manage courses, prerequisites and CSV imports.'], ['course-offerings', 'Course offerings', 'Build, duplicate and publish offerings for a term.'], ['terms', 'Academic terms', 'Set term dates and the advising and swap deadlines.']],
 };
 

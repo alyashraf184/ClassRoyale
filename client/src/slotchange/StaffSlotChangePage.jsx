@@ -8,6 +8,7 @@ import { Change, useConfirm } from '../components/ConfirmDialog.jsx';
 import { withReason } from '../utils/apiErrors.js';
 import { semesterLabel } from '../utils/semester.js';
 import ScheduleGrid, { meetingsFor } from '../swaps/ScheduleGrid.jsx';
+import ScheduleComparison from '../comparison/ScheduleComparison.jsx';
 import '../admin/admin.css';
 import '../advising/advising.css';
 import {
@@ -349,6 +350,10 @@ function RequestReview({ requestId, onClose, onSessionExpired }) {
         )}
       </>}
 
+      {request.status === 'pending' && choice && data.schedule.length > 0 && <ScheduleComparison
+        before={{ courses: data.schedule }} after={{ courses: preview }}
+        beforeLabel="Current student schedule" afterLabel={`If Group ${choice.groupNumber} is approved`}
+        note="Preview only. Selecting a group does not change the schedule. Approval still rechecks capacity, clashes and the current request." />}
       {data.schedule.length > 0 && (
         <section aria-labelledby="sc-preview-heading">
           <h3 id="sc-preview-heading" className="sc-section-heading">

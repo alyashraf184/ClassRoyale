@@ -1,0 +1,6 @@
+.swap-match-alerts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 0 0 24px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+.swap-match-alerts > div:first-child { flex: 1 1 340px; }
+.swap-match-alerts h2 { margin: 0 0 8px; font-size: 1.1rem; }
+.swap-match-alerts p { margin: 6px 0; }
+.swap-match-alerts-note { color: var(--muted); font-size: .85rem; }
+.swap-match-alerts > p, .swap-match-alerts > [role='alert'] { flex-basis: 100%; }

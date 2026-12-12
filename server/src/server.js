@@ -3,6 +3,7 @@ import { connectDatabase } from './config/database.js';
 import mongoose from 'mongoose';
 import { scanProbationWarnings } from './services/probationWarningService.js';
 import { scanAdvisingDeadlineReminders } from './services/advisingDeadlineReminderService.js';
+import { startSwapMatchAlertWorker } from './services/swapMatchAlertService.js';
 
 const port = Number(process.env.PORT) || 5000;
 const configuredProbationScanInterval = Number(process.env.PROBATION_SCAN_INTERVAL_MS);
@@ -35,7 +36,7 @@ async function startServer() {
   console.log('Connected to MongoDB');
 
   const { default: app } = await import('./app.js');
-  app.listen(port, () => {
+  const server = app.listen(port, () => {
     console.log(`API listening on http://localhost:${port}`);
     console.log(`Probation warning scheduler enabled: startup plus every ${PROBATION_SCAN_INTERVAL} ms.`);
     void runProbationWarningScan('startup');
@@ -44,6 +45,10 @@ async function startServer() {
     scanTimer.unref();
     const reminderTimer = setInterval(() => void runAdvisingDeadlineReminderScan('scheduled'), PROBATION_SCAN_INTERVAL);
     reminderTimer.unref();
+    const stopSwapMatchAlerts = startSwapMatchAlertWorker();
+    server.once('close', stopSwapMatchAlerts);
+    process.once('SIGINT', () => { stopSwapMatchAlerts(); process.exit(0); });
+    process.once('SIGTERM', () => { stopSwapMatchAlerts(); process.exit(0); });
   });
 }
 
